@@ -1,0 +1,26 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chuddle • Unity review</title>
+<style>
+body{background:#111718;color:#fff3de;font:16px/1.5 system-ui;margin:2vh auto;width:min(1200px,94vw)}
+h1{font:32px Georgia;margin:0 0 12px}nav{display:flex;gap:8px;flex-wrap:wrap}
+button{cursor:pointer;padding:9px 14px;border:1px solid #59645e;border-radius:5px;background:#1e2726;color:#ffedd4;font:inherit}
+button[aria-pressed=true]{background:#ffc673;color:#161610}img{display:block;width:100%;margin:14px 0;aspect-ratio:16/9}
+input{width:100%;accent-color:#ffc673}p{color:#c0cfc8;margin:8px 0}b{color:#ffc673}
+</style>
+<h1>Titan Hunt • Chuddle</h1><nav></nav>
+<a id="full"><img alt="Unity gameplay capture"></a>
+<input type="range" min="0" value="0" aria-label="Review frame"><b></b><p></p>
+<script>
+const groups=[
+['Cracking','Maw-Crack4 Maw-Crack9 Maw-Crack15 Maw-Patches Maw-Strip','Staged damage at ticks 4, 9, 15 and 21. The last frame shows a separate full strip.'],
+['Impact','Maw-Slam Maw-Shell Maw-Bite Maw-Chip Maw-Open','Daniel faces twelve hatchlings. A near-broken plate was staged for Chomp.'],
+['Feeding','Maw-Meat Maw-Chew Maw-Grown','A scavenger was placed near the dropped piece. Look to the right of Daniel for the bite and growth.'],
+['Crossing','Sink-41 Rise-41 Sink-61 Rise-61 Rise-101 Rise-141','The same 68° approach before and after at steps 41 and 61. The last two frames follow the new route beyond the old pit.'],
+['Court','Maw-Gate Maw-Second Maw-Circle','The first approach and the second claw. The final frame uses staged shell loss.']
+];
+let files;
+const get=s=>document.querySelector(s),bar=get('input');
+function display(){let name=files[+bar.value];get('img').src=get('#full').href=name+'.jpg';get('b').textContent=(1+Number(bar.value))+' / '+files.length+'   •   '+name+'   ·   Drag or use arrow keys to compare frames'}
+groups.forEach(([title,names,note],i)=>{let button=document.createElement('button');button.textContent=title;get('nav').append(button);button.onclick=()=>{for(let b of get('nav').children)b.setAttribute('aria-pressed',b===button);files=names.split(' ');bar.value=0;bar.max=files.length-1;get('p').textContent=note;display()};if(!i)button.click()});
+bar.oninput=display;document.onkeydown=e=>{if(e.target!==bar && ['ArrowLeft','ArrowRight'].includes(e.key)){bar.value=Number(bar.value)+(e.key==='ArrowRight'?1:-1);display()}};
+</script></html>

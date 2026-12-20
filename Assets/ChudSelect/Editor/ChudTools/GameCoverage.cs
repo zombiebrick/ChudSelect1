@@ -151,7 +151,7 @@ namespace ChudSelect.Editor
         {
             if(!game.Titan){Require(game.Brood.Length==0,"brood outside Hunt");return;}
             Step(game,399-game.HuntTick);
-            Require(game.Brood.Length==6 && game.Brood[0].Hp==0,"early hatch");
+            Require(game.Brood.Length==SharedBattle.BroodLimit && game.Brood[0].Hp==0,"early hatch");
             Step(game,1);
             var p=game.Me;
             var q=game.Brood[0];
@@ -178,7 +178,7 @@ namespace ChudSelect.Editor
             Step(game,game.Impact+94-game.HuntTick);
             Step(game,-game.Age+20);
             Require(!game.SweepAttack && game.Side==1 && game.Exposed && game.BridgeDown,"no stuck vertical strike");
-            Require(Array.Exists(game.Brood,q=>q.Hp>0 && q.Born==game.Impact+18),"no strike wave");
+            Require(Array.FindAll(game.Brood,q=>q.Hp>0).Length>=8 && Array.Exists(game.Brood,q=>q.Hp>0 && q.Born==game.Impact+18),"no strike wave");
             Require(!Array.Exists(game.Limbs,q=>q.Hp>0) && game.HookAt==0,"phantom leg");
             // Damage two widely separated regions with ordinary attacks. The
             // first breach must never allow damage through a neighbouring plate.
@@ -196,6 +196,7 @@ namespace ChudSelect.Editor
                         p.Deck=section==6?game.TineTop(26,1.6f):game.WalkingFloor(p.X,p.Z);
                         game.Step(1f/60,0,0,0,i%30<15,false,false,p.Champion=="pickle" && i==0?1:0,click:i%30==0);
                     }
+                    Require(Array.Exists(game.Meat,m=>m.Born>0 && m.Plate==6),"no edible wrist fragment");
                     Require(game.PlateHealth(section)<1 && game.PlateHealth(3)==1 && game.PlateHealth(6)==0 && game.ShellOpen,
                         "phase "+phase+" age "+game.Age+" wrong section "+section+" struck "+game.HitPlate+" hp "+game.PlateHealth(section));
                     // A burger burn ticks once on newly exposed tissue during the same simulation tick.
@@ -406,10 +407,13 @@ namespace ChudSelect.Editor
                 for(int i=0;i<50 && (!p.RidingTine || p.Deck-b.AimY<=3);i++)b.Step(1f/60,b.Side,0,0,false,true,false,0);
                 Require(p.RidingTine && p.Deck-b.AimY>3,"failed to walk up the tine "+p.X+","+p.Z+" y="+p.Deck+" aim="+b.AimX+","+b.AimZ+" y="+b.AimY);
                 Require(x==b.Claw.X && z==b.Claw.Z,"one climber moved the shared claw");
+                // Isolate expenditure from a cleave reloading venom on the same tick.
+                foreach(var larva in b.Brood)larva.Hp=0;
+                float before=b.ShellHealth;
                 p.Venom=3;
                 for(int i=0;i<90 && p.Venom>0;i++)
                     b.Step(1f/60,0,0,90*b.Side,i<12,false,false,0);
-                Require(p.Venom==0,"loaded strike failed");
+                Require(p.Venom==0 && b.ShellHealth<before,"loaded strike failed "+p.Venom+" shell "+b.ShellHealth);
             });
             Rule(report,"Melee requires vertical contact with the pincer",b=>{
                 if(!b.Titan || b.Me.Champion=="burger" || b.Me.Champion=="crab")return;
@@ -454,13 +458,23 @@ namespace ChudSelect.Editor
             });
             Rule(report,"Hatch, evade, roll past bite",BiteTitan);
             Rule(report,"Independent plates, flesh and mutation",ClawStages);
-            Rule(report,"Ravine fall ends solo hunt",game=>{
+            Rule(report,"Walk both hollows without losing heading or life",game=>{
                 if(!game.Titan)return;
                 Step(game,140-game.HuntTick);
-                game.Me.X=-8;game.Me.Z=4;
-                Require(game.InRavine(-8,4) && game.InRavine(8,-6) && game.WalkingFloor(12,5)>3,"missing chasm or orchard");
-                Step(game,20);
-                Require(game.Me.Hp==0 && game.Winner==1,"solo fell and survived");
+                var p=game.Me;
+                foreach(int side in new[]{-1,1})
+                {
+                    p.X=side*4;p.Z=side<0?4:-6;p.Deck=game.WalkingFloor(p.X,p.Z);
+                    float z=p.Z,hp=p.Hp;
+                    for(int i=0;i<80 && side*p.X<11;i++)
+                    {
+                        float x=p.X,y=p.Deck;
+                        game.Step(1f/60,side,0,side*90,false,true,false,0);
+                        float dx=p.X-x,dy=p.Deck-y;
+                        Require(Math.Abs(p.Z-z)<.01f && dx*dx+dy*dy<.095f,"lateral drift or surface speed spike");
+                    }
+                    Require(p.Hp==hp && game.Winner<0 && side*p.X>10,"unwalkable hollow "+p.X);
+                }
             });
             Rule(report,"Ground attacks require contact",CourtPrimary);
             Rule(report,"Uncaught claw shockwave",BacklashTitan);

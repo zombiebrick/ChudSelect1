@@ -118,7 +118,7 @@ static partial class OnlineChecks
                 player.Venom=(i+1+pass)&3;
                 player.RidingTine=((i+pass)&1)==0;
             }
-            for(int i=0;i<game.Brood.Length;i++)game.Brood[i].Flash=(i*3+pass)*.01f;
+            for(int i=0;i<game.Brood.Length;i++)game.Brood[i].Flash=((i*3+pass)%19)*.01f;
             for(int n=0;n<12;n++)
             {
                 if(n%3==0)frame.Invoke(game,null);
@@ -202,7 +202,9 @@ static partial class OnlineChecks
         var ally=a.Players[1];
         ally.X=-8;ally.Z=4;
         Pump(32);
-        Check(ally.Hp==0 && b.Me.Hp==0 && b.Winner<0 && Math.Abs(b.Me.X+4.15f)<.02f,"guest falls and waits on a safe bank");
+        Check(ally.Hp>0 && b.Me.Hp>0,"guest survives walking into hollow");
+        a.DownHunter(ally);Pump(8);
+        Check(ally.Hp==0 && b.Me.Hp==0 && b.Winner<0,"guest downed in hollow");
         Pump(300);
         Check(ally.Hp==0 && b.Me.Hp==0 && a.Winner<0,"no timed respawn in co-op");
         a.Me.X=ally.X;a.Me.Z=ally.Z-1;
@@ -215,7 +217,9 @@ static partial class OnlineChecks
         End();
         Start("titan","rat","pickle");
         a.Me.X=8;a.Me.Z=-6;Pump(28);
-        Check(a.Me.Hp==0 && b.Players[0].Hp==0 && a.Winner<0,"host can fall too");
+        Check(a.Me.Hp>0,"host survives hollow");
+        a.DownHunter(a.Me);Pump(8);
+        Check(a.Me.Hp==0 && b.Players[0].Hp==0 && a.Winner<0,"host can be downed too");
         a.Players[1].X=a.Me.X;a.Players[1].Z=a.Me.Z+1;Pump(132);
         Check(a.Me.Hp>0 && b.Players[0].Hp>0,"guest can rescue host");
         End();
@@ -984,7 +988,18 @@ static partial class OnlineChecks
             Check(a.ShellOpen && b.ShellOpen && a.FleshHealth==1 && b.FleshHealth==1 &&
                   a.PlateHealth(0)==0 && b.PlateHealth(0)==0 && b.PlateHealth(7)==1,
                   "independent crack and intact upper arm on both peers");
-            Pump(20);
+            int scrap=Array.FindIndex(a.Meat,m=>m.Born>0 && !m.Eaten);
+            Check(scrap>=0 && a.Meat[scrap].Born>0 && b.Meat[scrap].Born==a.Meat[scrap].Born && !b.Meat[scrap].Eaten,"shell dropped edible scrap");
+            var feeder=a.Brood[SharedBattle.BroodLimit-1];
+            feeder.X=a.Meat[scrap].X;feeder.Z=a.Meat[scrap].Z;
+            feeder.Hp=feeder.MaxHp=48;feeder.Bite=0;feeder.Feeds=0;
+            feeder.Born=a.HuntTick;
+            Pump(32);
+            Check(!a.Meat[scrap].Eaten && !b.Meat[scrap].Eaten,"freshly landed tissue remains visible");
+            Pump(SharedBattle.FeedingAge-30);
+            var copy=b.Brood[SharedBattle.BroodLimit-1];
+            Check(a.Meat[scrap].Eaten && b.Meat[scrap].Eaten && feeder.Feeds==1 && copy.Feeds==1 && copy.Hp==107 &&
+                copy.Bite< -55,$"last swarm slot ate scrap once, grew and replicated {feeder.Feeds}/{copy.Feeds} HP {copy.Hp} bite {copy.Bite}");
             a.Me.X=a.AimX;a.Me.Z=a.AimZ-1.5f;
             a.Claw.Hp=(phase==0?a.Claw.MaxHp*.5f:0)+1;
             Pump(10,hostAttack:true);

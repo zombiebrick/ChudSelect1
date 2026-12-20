@@ -14,7 +14,7 @@ namespace ChudSelect.Frontend
             readonly int roll,twist,left,right,gape;
             readonly int breath,coil,strike,flinch,emerge,burst;
             int death=-1,lastTick=-1,lastBirth=-1;
-            float stride,lastX,lastZ;
+            float stride,lastX,lastZ,size=1.17f;
             Vector3 origin;
             Quaternion orientation;
 
@@ -70,13 +70,17 @@ namespace ChudSelect.Frontend
                     body.position=origin+orientation*new Vector3(side*fall*.82f,
                         (3.5f+variant)*fall*(1-fall)-fall*fall,fall*(variant-.5f));
                     body.rotation=orientation*Quaternion.Euler(fall*(65+110*variant),side*fall*95,side*fall*143);
-                    body.localScale=Vector3.one*1.17f*(1-SmoothStep(0,1,InverseLerp(.68f,1,fall)));
+                    body.localScale=Vector3.one*size*(1-SmoothStep(0,1,InverseLerp(.68f,1,fall)));
                     coat.SetColor("_Tint",new Color(.19f,1.3f,.15f)*Clamp01(1-6*fall));
                     if(fall>=1)body.gameObject.SetActive(false);
                     return;
                 }
                 death=-1;
-                body.localScale=Vector3.one*1.17f;
+                bool eating=p.Bite< -55;
+                float gulp=eating?InverseLerp(-88,-55,p.Bite):1;
+                float chew=eating?Sin(gulp*PI*4)*.5f+.5f:0;
+                size=1.17f+.48f*(p.Feeds-1+SmoothStep(0,1,gulp));
+                body.localScale=new Vector3(1+.13f*chew,1-.18f*chew,1+.05f*chew)*size;
                 if(!body.gameObject.activeSelf)body.gameObject.SetActive(true);
                 if(lastTick!=tick || lastBirth!=p.Born)
                 {
@@ -88,30 +92,32 @@ namespace ChudSelect.Frontend
                 float age=tick-p.Born;
                 float phase=age*.34f+slot*2.4f;
                 float wind=p.Bite>0?InverseLerp(31,1,p.Bite):0;
-                float snap=p.Bite<0?1-InverseLerp(-55,-42,p.Bite):0;
+                float snap=!eating && p.Bite<0?1-InverseLerp(-55,-42,p.Bite):0;
                 float walk=stride*(1-Max(wind,snap));
                 float air=.5f+.5f*Sin(age*.087f+slot*2.41f);
                 float start=1-SmoothStep(0,1,age/16f);
                 float recoil=Clamp01(p.Flash*6);
                 Pose(burst,0);
                 Pose(breath,air*(1-wind));
-                Pose(coil,wind*wind);
-                Pose(strike,snap*snap);
+                float spring=p.Bite>0?InverseLerp(8,1,p.Bite):0;
+                float arc=Sin(PI*spring);
+                Pose(coil,wind*wind*(1-spring));
+                Pose(strike,Max(spring,snap*snap));
                 Pose(flinch,recoil);
                 Pose(emerge,start);
                 Pose(roll,Sin(phase)*(.4f+.56f*walk));
                 Pose(twist,Cos(phase)*(.4f+.56f*walk));
                 Pose(left,Max(0,Sin(phase))*walk);
                 Pose(right,Max(0,-Sin(phase))*walk);
-                Pose(gape,Max(SmoothStep(0,1,wind*1.4f),(.085f*air+.21f*recoil)*(1-snap)));
+                Pose(gape,eating?chew:Max(SmoothStep(0,1,wind*1.4f),(.085f*air+.21f*recoil)*(1-snap)));
                 var heading=Quaternion.Euler(0,p.Yaw,0);
                 float rise=SmoothStep(-1,0,age/14);
-                body.position=new Vector3(p.X,game.WalkingFloor(p.X,p.Z)+p.Y+rise+.19f*wind+.11f*snap,p.Z)+heading*Vector3.forward*(.65f*snap-.1f*wind);
+                body.position=new Vector3(p.X,game.WalkingFloor(p.X,p.Z)+p.Y+rise+.67f*arc+.09f*walk*Abs(Sin(phase))+.09f*wind+.11f*snap,p.Z)+heading*Vector3.forward*(.34f*snap-.28f*wind*(1-spring));
                 // Blender's +Y mouth imports facing -Z. Apply the axis correction
                 // after the lunge so the open jaw points along the attack cone.
-                body.rotation=heading*Quaternion.Euler(-24*wind+14*snap,4*Sin(phase),4*Cos(phase))*Quaternion.Euler(0,180,0);
-                coat.SetColor("_Tint",new Color(1.2f,.13f,.019f)*wind*wind+Color.white*Clamp01(p.Flash*5));
-                coat.SetFloat("_Glow",.11f+.23f*snap);
+                body.rotation=heading*Quaternion.Euler(-27*wind+32*spring+17*snap+21*chew,(4+walk*5)*Sin(phase),(4+6*walk)*Cos(phase))*Quaternion.Euler(0,180,0);
+                coat.SetColor("_Tint",new Color(.012f,.047f,.047f)+new Color(1.2f,.13f,.019f)*wind*wind+Color.white*Clamp01(p.Flash*5));
+                coat.SetFloat("_Glow",.25f+.23f*snap+.22f*p.Feeds+.6f*chew);
             }
 
             public void Dispose()
@@ -122,7 +128,7 @@ namespace ChudSelect.Frontend
         }
 
         float aftermath;
-        readonly Larva[] swarm=new Larva[6];
+        readonly Larva[] swarm=new Larva[SharedBattle.BroodLimit];
         public TitanBrood(Transform root)
         {
             var source=Resources.Load<GameObject>("Titan/Hatchling");

@@ -46,14 +46,27 @@ Shader "ChudSelect/Vespers"
     float band=floor(uv.y*3);
     return 30-((frac(uv.y*3)-.024)/.952*(band>0?19:11)+(band>0?11:0));
  }
+ // Separate fault lines and flaking thresholds. Plate boundaries follow the
+ // carapace grain. Newly detached facets uncover the muscle underneath.
  float lesion(float2 uv){
     float at=axial(uv);
-    float ragged=(valueNoise(float2(uv.x*20,at*2))-.5)*.67;
+    float2 p=float2(uv.x*18,at);
+    float coarse=valueNoise(p*.73);
+    float chips=valueNoise(p*4.3);
+    float ragged=(coarse-.5)*1.65+(chips-.5)*.48;
     int cell=(int)clamp(floor((at+ragged)*.25),0.,7.);
     float loss=cell<4?_Rend[cell%4]:_Wrist[cell%4];
-    float2 patch=float2(uv.x*10,at*.65);
-    float crack=valueNoise(patch)+.36*valueNoise(patch*4)+.22*abs(frac(uv.x*17+ragged)-.5);
-    return loss*1.59-.15-crack;
+    float2 f=p*float2(1.19,1.56)+float2(.47*ragged,coarse*.54);
+    f.x+=f.y*.38;
+    float2 grid=frac(f);
+    float fault=min(min(grid.x,1-grid.x),min(grid.y,1-grid.y));
+    float diagonal=step(grid.x,grid.y);
+    fault=min(fault,abs(grid.x-grid.y)*.707);
+    float fragment=hash21(floor(f)+diagonal*13.3);
+    float threshold=.11+.44*coarse+.27*fragment+.15*chips;
+    threshold-=.46*(1-smoothstep(.0,.025+.14*loss,fault));
+    // Retain a scattering of chips until the final fracture.
+    return loss-clamp(1.38*threshold-.055,.035+.12*chips,.99);
  }
  V vert(float3 p:POSITION,float3 n:NORMAL,float2 uv:TEXCOORD0,float2 detail:TEXCOORD1,half4 paint:COLOR){
     if(_Kind==1 || _Kind==15){
@@ -61,9 +74,9 @@ Shader "ChudSelect/Vespers"
         float grow=smoothstep(.0,.27,_Throb.y-.71*(1-saturate(at/30)));
         float ridges=pow(saturate(cos(uv.x*37.699+at*.6)),6)*pow(saturate(sin(at*1.7)),2);
         float flare=grow*(.16+1.47*ridges);
-        float pulse=sin(at*4.8+uv.x*69+_Time.y*2)*.04;
-        if(_Kind==15)flare+=-.22+.16*_Throb.x+pulse;
-        else if(_Throb.w>.5)flare+=smoothstep(-.33,.02,lesion(uv))*.11;
+        float pulse=(valueNoise(float2(uv.x*21,at+_Time.y*.8))-.5)*.13;
+        if(_Kind==15)flare+=-.37+.23*_Throb.x+pulse;
+        else if(_Throb.w>.5)flare+=smoothstep(-.045,.06,lesion(uv))*.25;
         p+=n*flare*smoothstep(.1,2,at);
     }
     V o;o.ws=TransformObjectToWorld(p);o.pos=TransformWorldToHClip(o.ws);
@@ -116,24 +129,30 @@ Shader "ChudSelect/Vespers"
     float dist=distance(i.ws,_WorldSpaceCameraPos);
     if(_Kind!=14)ClearShoulders(i,dist);
     if(_Kind==15){
-        // Wet spiral muscle under a translucent film. Bright sap runs down the fibres.
+        // Closed inner skin stays behind the chipped rim even at grazing angles.
         Light sun=HeroMainLight(i.ws);
-        clip(lesion(i.uv)+.35);
-        float2 muscleUV=i.uv*float2(5,12);
-        float seam=valueNoise(muscleUV*float2(7,3));
-        muscleUV+=.057*seam;
+        float2 st=i.uv*float2(1,3);
+        float2 drift=float2(valueNoise(st*5.4),valueNoise(st*7.9+11.2));
+        float2 muscleUV=st+.061*drift;
         half3 fibre=SAMPLE_TEXTURE2D(_Paint,sampler_Paint,muscleUV).rgb;
-        float web=1-smoothstep(.04,.097,abs(sin(muscleUV.x*5+sin(muscleUV.y*8)+fibre.g*.46)));
-        float wave=sin(i.ws.y*4+_Time.y*6+fibre.g*5);
-        float liquid=web*smoothstep(.15,.87,wave);
-        half3 raw=fibre*fibre*half3(1.81,.73,.39)+half3(.061,.004,.008);
-        raw*=.31+1.09*smoothstep(.11,.88,seam);
-        raw=lerp(raw,half3(.081,.021,.025)+half3(.4,1,.038)*(.27+liquid),web);
-        float3 film=normalize(n+.24*(fibre.r-.64)*v+.16*(seam-.5)*sun.direction);
-        float wet=pow(saturate(dot(film,normalize(v+sun.direction))),23);
-        half3 blood=raw*(.33+.79*saturate(dot(n,sun.direction))*sun.shadowAttenuation+.54*_Throb.x);
-        blood+=half3(1,.7,.46)*(wet*1.31+pow(1-saturate(dot(v,film)),3)*.28);
-        blood+=half3(.035,.006,.007)*(1+_Throb.x)*(1-web)+_Throb.z*half3(.61,.37,.11);
+        half3 detailFibre=SAMPLE_TEXTURE2D(_Paint,sampler_Paint,muscleUV.yx*2.83+st*.17).rgb;
+        half3 raw=fibre*(.75+.76*detailFibre.r)*half3(1.17,.72,.98);
+        // Screen derivatives convert relief in the baked folds into wet normals.
+        float relief=.115*fibre.r+.026*detailFibre.r;
+        float3 dx=ddx(i.ws),dy=ddy(i.ws);
+        float3 a=cross(dy,n),b=cross(n,dx);
+        float det=dot(dx,a);
+        float3 slope=(a*ddx(relief)+b*ddy(relief))*sign(det)/max(abs(det),.00001);
+        float3 film=normalize(n-slope*min(1.,rsqrt(max(.001,dot(slope,slope)))));
+        float facing=saturate(dot(film,v));
+        float direct=saturate(.35+.65*dot(film,sun.direction))*sun.shadowAttenuation;
+        float3 h=normalize(v+sun.direction);
+        float wet=pow(saturate(dot(film,h)),38);
+        float rimWet=pow(1-facing,3);
+        half3 blood=raw*(.51+.91*direct+.44*_Throb.x);
+        blood+=half3(.94,.75,.65)*(wet*1.28+rimWet*.33)*(.23+fibre.r);
+        blood+=half3(.12,.004,.013)*fibre.r*(1+_Throb.x);
+        blood+=_Throb.z*(.28+detailFibre.r)*half3(.64,.32,.13);
         return half4(blood,1);
     }
     if(_Kind==14){
@@ -337,8 +356,8 @@ Shader "ChudSelect/Vespers"
         if(_Throb.w>.5){
             float edge=-lesion(i.uv);
             clip(edge);
-            col*=.24+.76*smoothstep(.02,.085,edge);
-            col+=half3(.51,.30,.047)*(1-smoothstep(0,.029,edge));
+            col*=.24+.76*smoothstep(.008,.046,edge);
+            col+=half3(.68,.29,.082)*(1-smoothstep(0,.018,edge));
         }
         haze=.16*smoothstep(20,72,dist);
     }else{

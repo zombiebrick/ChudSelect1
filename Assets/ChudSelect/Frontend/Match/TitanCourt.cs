@@ -477,6 +477,8 @@ namespace ChudSelect.Frontend
             muscle.enabled=false;
         }
         Vector3 molt;
+        readonly float[] peeled=new float[SharedBattle.ShellSections];
+        int lastRendTick=-1;
         void Cardiac(float age,float release)
         {
             float mutation=b.MutationAge;
@@ -494,8 +496,15 @@ namespace ChudSelect.Frontend
             }
             Vector4 near=Vector4.zero,farPlates=Vector4.zero;
             bool gashed=false;
+            // Advance fracture independently on each plate. Guest snapshots
+            // may skip damage levels. Do not jump straight to a naked pincer.
+            int elapsed=b.HuntTick-lastRendTick;
+            bool reset=lastRendTick<0 || elapsed<0;
+            lastRendTick=b.HuntTick;
             for(int i=0;i<SharedBattle.ShellSections;i++){
-                float loss=1-b.PlateHealth(i);
+                float target=1-b.PlateHealth(i);
+                float loss=peeled[i]=reset || target<peeled[i]?target:
+                    MoveTowards(peeled[i],target,elapsed/18f);
                 gashed|=loss>.001f;
                 if(i<4)near[i]=loss;else farPlates[i-4]=loss;
             }
@@ -1050,7 +1059,7 @@ namespace ChudSelect.Frontend
             if(b.HuntTick<(b.Trial==0?205:112))
             {
                 hunt?.HitHud(w,h);
-                if(b.Trial==0 && b.HuntTick>0)Caption(x,45,570,"Watch the sky   •   Stay clear of the ravines",Parchment,16);
+                if(b.Trial==0 && b.HuntTick>0)Caption(x,45,570,"Watch the sky   •   Move through the hollows",Parchment,16);
                 return;
             }
             bool threatened=b.Strike>0 && b.Age<0 && b.Age>=-SharedBattle.LockLead && b.Danger(b.Me.X,b.Me.Z) && (!b.SweepAttack || Abs(b.Me.Deck+b.Me.Y-b.AimY)<=1.1f);

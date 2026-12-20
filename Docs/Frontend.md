@@ -17,10 +17,10 @@ Choose **Solo play** or form a private party, then open the mode picker in the l
 
 * Walk through the castle with your party. Chuddle rises behind the ridge. The bell tower takes the first hit.
 * Once a claw hits the court, attack anywhere along it. Each of eight shell sections breaks separately. The same wound stays open when that claw returns. Follow the green spray and strike exposed muscle to drain the claw’s health. Run onto the embedded tip to reach higher armour.
-* Watch your flanks. Hatchlings swarm the embedded claw. Cleave a group to charge venom for your next strike.
+* Watch your flanks. Hatchlings swarm the embedded claw. Cleave a group to charge venom for your next strike. Stop hatchlings feeding on torn muscle before they grow larger and hit harder.
 * The main claw locks 44 ticks before impact. Roll during the final 16 ticks when prompted. A successful roll avoids that blow and its returning crest for your hunter only.
 * Destroying the first claw triggers a three-second mutation. The opposite claw lands more often and pulls out sooner. Destroy it to win.
-* Follow the hills around both ravines or sprint and jump across. Falling is lethal. In solo, defeat ends the attempt. With friends, your rescue point appears on the bank.
+* The hollows are walkable in both directions. Ground speed follows the slope. In solo, defeat ends the attempt. With friends, your rescue point stays where you fell.
 * Stand still within three metres of a fallen friend for two seconds to revive them. Movement, attacks and taking damage interrupt progress. They return with 45% health and a small shield. If the last hunter falls, the party loses.
 * The optional amulet by the church stairs activates at 60% total health. Collect it to heal living allies and boost party damage. Use matching builds for replicated wounds and rescue progress.
 

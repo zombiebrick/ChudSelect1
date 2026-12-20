@@ -416,58 +416,28 @@ namespace ChudSelect.Frontend
         public static float Relief(float x,float z)
         {
             float a=Abs(x);
-            if(z< -28 || z>37 || a>34)return 0;
+            if(z< -28 || z>37 || a>37)return 0;
             float u=Grade((z-(x<0?-1:4))/(x<0?21:16));
             float spine=11-5*u+(x<0?1:-1)*u*(1-u)*5;
             float flank=Grade((a-2.55f)/2.25f)*Grade((9-Abs(a-spine))/6);
             float outcrop=(float)(Sin(.83*x+z*.35)+.53*Sin(1.79*z-x*.61)+.3*Sin(2.7*x+z));
-            float choir=(5.97f*u+outcrop*u*(1-u)*1.36f)*flank*Grade((23-z)/2.6f);
+            float choir=(5.97f*u+outcrop*u*(1-u)*.38f)*flank*Grade((26-z)/5.5f);
             float gully=(a-9.5f-.19f*z)/6,drain=(z+3)/10;
-            float ditch=1.52f*Grade(1-gully*gully-drain*drain);
+            float ditch=1.34f*Grade(1-gully*gully-drain*drain);
             float bank=(a-24)/9,run=(z-4)/9;
             // Slopes beside the entry nave, interrupted by an ancient streambed.
             float slope=(a-9-.11f*(z+19))/6.7f,south=(z+19)/8.5f;
-            float ridge=(float)(3.9+.57*Sin(.67*x-.38*z)+.32*Cos(.41*x+.58*z));
-            float orchard=(a-12.7f)/4.9f,spur=(z-5)/7;
+            float ridge=(float)(3.3+.24*Sin(.67*x-.38*z)+.15*Cos(.41*x+.58*z));
+            float orchard=(a-12.7f)/6.3f,spur=(z-5)/7;
             float downs=(a-27)/6,brook=(z+14)/11;
+            // Broad vegetated channels. Use this same surface for feet, meadow and scars.
+            float channel=(a-8-.45f*(float)Sin(.45f*z))/3.8f;
+            float bend=(z-(x<0?4:-6))/7.2f;
+            float hollow=.58f*Grade(1-channel*channel-bend*bend);
             return Max(choir,4.65f*Grade(1-orchard*orchard-spur*spur))
                    +ridge*Grade(1-slope*slope-south*south)
-                   -ditch+5.94f*Grade(1-bank*bank-run*run)
+                   -hollow-ditch+5.94f*Grade(1-bank*bank-run*run)
                    -1.38f*Grade(1-downs*downs-brook*brook);
-        }
-
-        // The same curved polar coordinates are authored in Ravine/cut.py.
-        public float RavineRadius(float x,float z)
-        {
-            if(Trial!=0 || Abs(x)<4 || Abs(x)>12 || z< -13 || z>12)return 2;
-            float t=(z-(x<0?4:-6))/(x<0?6.7f:5);
-            float dx=(Abs(x)-8-.6f*(float)Sin(4.5f*t)-.21f*(float)Sin(10*t))/2.16f;
-            return (float)Sqrt(dx*dx+t*t);
-        }
-        public bool InRavine(float x,float z)=>RavineRadius(x,z)<1;
-
-        // Hold a jumping hunter at launch elevation. Grounded feet commit to a
-        // fall. Rescue and downed-player gameplay stay on the accessible bank.
-        bool DropIntoRavine(BattlePlayer p,float x,float z)
-        {
-            if(p.Hp<=0){p.FallTicks=0;return false;}
-            if(p.FallTicks==0)
-            {
-                if(!InRavine(p.X,p.Z) || p.Y>.05f || p.Airborne)return false;
-                p.GripTicks=p.RollTicks=0;
-                p.Mantle=0;
-            }
-            else {p.X=x;p.Z=z;}
-            p.FallTicks++;
-            p.Deck-=p.FallTicks*.04f;
-            if(p.FallTicks>=16)
-            {
-                p.X=p.X<0?-4.15f:4.15f;
-                p.Deck=WalkingFloor(p.X,p.Z);
-                p.FallTicks=0;
-                DownHunter(p);
-            }
-            return true;
         }
 
         public float ScarHeight(float x,float z)
@@ -598,15 +568,11 @@ namespace ChudSelect.Frontend
             }
             float bound=Max(1,Length(AimX,AimZ)/CourtRadius);
             AimX/=bound;AimZ/=bound;
-            // Keep the puncture and the first plate inside the arena and on
-            // the same bank. Shift the tip when a predicted hit straddles a pit.
+            // Keep the puncture and first plate inside the arena.
             if(Trial==0)
             {
                 float limit=(float)Sqrt(Max(0,CourtRadius*CourtRadius-AimZ*AimZ));
                 if(limit>=3)AimX=Side*Min(AimX*Side,limit-3);
-                for(int n=0;n<9 && (InRavine(AimX,AimZ) || InRavine(AimX+Side*3,AimZ) ||
-                    InRavine(AimX+Side*1.5f,AimZ));n++)
-                    AimX+=target.X*Side>8?Side:-Side;
             }
             // A sweep follows the occupied level, including the open arch
             // below a roof. Do not redirect a gable strike to the choir.
@@ -996,11 +962,78 @@ namespace ChudSelect.Frontend
                 if(Length(rx+t*dx,rz+t*dz)<3.45f){p.X=x;p.Z=z;}
             }
         }
+        public const int BroodLimit=12;
+        public struct Morsel
+        {
+            public float X,Z;
+            public int Born,Plate;
+            public bool Eaten;
+        }
+        public readonly Morsel[] Meat=new Morsel[6];
+        int nextMeat,lastMeat;
+        public const int FeedingAge=78; // 30 ticks in flight, then a visible pulse before consumption.
+        void Shed(int plate,bool split)
+        {
+            if(!split && HuntTick-lastMeat<32)return;
+            lastMeat=HuntTick;
+            float x=PlateX(plate);
+            float z=AimZ+((nextMeat&1)==0?-1:1)*(2.8f+.22f*plate);
+            float distance=Length(x,z);
+            if(distance>CourtRadius-1)
+            {
+                float scale=(CourtRadius-1)/distance;
+                x*=scale;z*=scale;
+            }
+            Meat[nextMeat]=new Morsel{X=x,Z=z,Born=HuntTick,Plate=plate};
+            nextMeat=(nextMeat+1)%Meat.Length;
+        }
+
+        // Only the closest scavenger commits to a scrap. Others keep hunting.
+        bool Scavenge(BattlePlayer q)
+        {
+            if(q.Feeds>=2 || q.Bite>0)return false;
+            float best=13;
+            int pick=-1;
+            for(int i=0;i<Meat.Length;i++)
+            {
+                var m=Meat[i];
+                int age=HuntTick-m.Born;
+                if(m.Eaten || m.Born<=0 || age<0 || age>=480)continue;
+                float d=Length(q.X-m.X,q.Z-m.Z);
+                if(d>=best)continue;
+                bool closest=true;
+                foreach(var r in Brood)
+                {
+                    if(r==q || r.Hp<=0 || r.Feeds>=2 || r.Bite>0)continue;
+                    if(Length(r.X-m.X,r.Z-m.Z)<d){closest=false;break;}
+                }
+                if(closest){pick=i;best=d;}
+            }
+            if(pick<0)return false;
+            var food=Meat[pick];
+            q.Yaw=(float)Atan2(food.X-q.X,food.Z-q.Z)/Rad;
+            if(best>.84f)
+            {
+                float pace=(q.Slow>0?2:7)*Dt;
+                q.X+=Dx(q.Yaw)*pace;q.Z+=Dz(q.Yaw)*pace;
+                BoundCourt(q);
+            }
+            else
+            {
+                if(HuntTick-food.Born<FeedingAge)return true;
+                Meat[pick].Eaten=true;
+                q.Feeds++;
+                q.MaxHp=q.Hp=48+59*q.Feeds;
+                q.Bite=-88;
+            }
+            return true;
+        }
+
         public BattlePlayer[] Brood {get;private set;}=System.Array.Empty<BattlePlayer>();
         static BattlePlayer Hatchling(int slot)=>new BattlePlayer { Id=-201-slot,Team=1,Champion="hatchling",Name="Chuddle spawn",MaxHp=85 };
         void PrepareBrood()
         {
-            Brood=new BattlePlayer[6];
+            Brood=new BattlePlayer[BroodLimit];
             for(int i=0;i<Brood.Length;i++)Brood[i]=Hatchling(i);
         }
 
@@ -1013,13 +1046,18 @@ namespace ChudSelect.Frontend
                 if(Trial==0)q.MaxHp=48;
                 q.Hp=q.MaxHp;q.Born=HuntTick;
                 q.X=x+(i%2==0?-1:1)*(1+i*.44f);q.Z=z-i*.48f;
-                if(InRavine(q.X,q.Z))q.X=q.X<0?-4:4;
+                if(Trial==0)
+                {
+                    float arc=i*2.4f+HuntTick*.017f;
+                    q.X=x+(1+i%4)*(float)Cos(arc);
+                    q.Z=z+(1+i%4)*(float)Sin(arc);
+                }
                 BoundCourt(q);
                 q.Yaw=180;count--;
             }
         }
 
-        readonly int[] broodReturns=new int[6];
+        readonly int[] broodReturns=new int[BroodLimit];
         void Swarm(BattlePlayer p,int side)
         {
             // Two compact files. Change the angle of each reinforcement,
@@ -1028,7 +1066,7 @@ namespace ChudSelect.Frontend
             if(Length(p.X,p.Z)>CourtRadius-12)
                 heading=(float)Atan2(-p.X,-p.Z)/Rad;
             float dx=Dx(heading),dz=Dz(heading);
-            for(int i=0;i<Brood.Length;i++)
+            for(int i=0;i<6;i++)
             {
                 var old=Brood[i];
                 if(old.Hp>0 || HuntTick<broodReturns[i])continue;
@@ -1053,7 +1091,7 @@ namespace ChudSelect.Frontend
                 if(Winner>=0)return;
                 if(q==first || q.Hp<=0 || Distance(first,q)>3.85f ||
                     Abs(WalkingFloor(q.X,q.Z)+q.Y-floor)>1.65f)continue;
-                Hurt(source,q,q.MaxHp*2,slot:slot,broodSplash:true);
+                Hurt(source,q,q.Feeds>0?55:q.MaxHp*2,slot:slot,broodSplash:true);
             }
         }
 
@@ -1070,11 +1108,11 @@ namespace ChudSelect.Frontend
                 {
                     // The first pack crosses from the broken west tower. Later
                     // packs spill out of fresh impacts, away from the blade tip.
-                    if(HuntTick==400)Hatch(Min(6,Players.Count+2),-8,2);
+                    if(HuntTick==400)Hatch(Min(10,Players.Count+6),-8,2);
                     if(Exposed && (Age==18 || Age==147))
                     {
                         float flank=Age==18?1:-1;
-                        Hatch(Min(6,Players.Count+(SecondClaw?3:1)),Clamp(AimX-Side*4,39),Clamp(AimZ+flank*6,39));
+                        Hatch(Min(BroodLimit,Players.Count+(SecondClaw?11:8)),AimX-Side*4,AimZ+flank*6);
                     }
                 }
                 else if(HuntTick==400)Hatch(Players.Count,-23,9);
@@ -1095,18 +1133,29 @@ namespace ChudSelect.Frontend
                 if(q.Bite>0)
                 {
                     // Facing locks during the tell. Jump, sidestep, roll or interrupt.
+                    if(Trial==0 && q.Bite<=7)
+                    {
+                        q.X+=Dx(q.Yaw)*.153f;q.Z+=Dz(q.Yaw)*.153f;
+                        BoundCourt(q);
+                    }
                     if(--q.Bite!=0)continue;
                     q.Bite=-55;
                     foreach(var p in Players)
                     {
                         if(p.Build==null || p.Hp<=0 || Abs(p.Deck+p.Y-WalkingFloor(q.X,q.Z))>.74f || !HitArea(p,q.X,q.Z,q.Yaw,2.15f,.48f))continue;
                         if(p.Evading)continue;
-                        Hurt(q,p,52);
+                        Hurt(q,p,Trial==0?24+q.Feeds*25:52);
                         break;
                     }
                     continue;
                 }
-                if(q.Bite<0 && ++q.Bite< -38)continue;
+                if(q.Bite< -55){if(++q.Bite==-55)q.Bite=-35;continue;}
+                if(q.Bite<0 && ++q.Bite< -38)
+                {
+                    if(Trial==0){q.X-=Dx(q.Yaw)*.055f;q.Z-=Dz(q.Yaw)*.055f;BoundCourt(q);}
+                    continue;
+                }
+                if(Trial==0 && Scavenge(q))continue;
                 BattlePlayer prey=null;
                 float best=float.MaxValue;
                 foreach(var p in Players)
@@ -1117,15 +1166,16 @@ namespace ChudSelect.Frontend
                 }
                 if(prey==null)continue;
                 q.Yaw=(float)Atan2(prey.X-q.X,prey.Z-q.Z)/Rad;
-                if(best<1.55f)
+                if(best<(Trial==0?2.25f:1.55f))
                 {
                     // Keep the final claw tell and its first recovery frames readable.
                     // A bite already in flight always resolves at its advertised time.
-                    if(q.Bite==0 && !(Trial==0 && Strike>0 && Age>=-44 && Age<=-15))q.Bite=30;
-                    continue;
+                    if(q.Bite==0 && !(Trial==0 && Strike>0 && Age>=-44 && Age<=-15)){q.Bite=30;continue;}
+                    if(Trial!=0)continue;
                 }
-                float pace=(q.Slow>0?2.2f:Trial==3?6.4f:4.65f)*Dt;
+                float pace=(q.Slow>0?2.2f:Trial==3?6.4f:Trial==0?6.8f+.35f*(q.Id%4)+q.Feeds*.7f:4.65f)*Dt;
                 float heading=q.Yaw+12*(float)Sin(HuntTick*.095+q.Id*2);
+                if(Trial==0)heading+=(q.Id%2==0?1:-1)*(best<2.25f?106:best<6?32:13);
                 float dx=Dx(heading),dz=Dz(heading);
                 foreach(var other in Brood)
                 {
@@ -1137,17 +1187,24 @@ namespace ChudSelect.Frontend
                 }
                 float scale=pace/Max(1,Length(dx,dz));
                 float nx=Clamp(q.X+dx*scale,CourtRadius),nz=Clamp(q.Z+dz*scale,CourtRadius);
-                if(InRavine(nx,nz))
-                {
-                    float slide=q.Z+(prey.Z>=q.Z?pace:-pace);
-                    if(!InRavine(q.X,slide))q.Z=slide;
-                    else q.X+=q.X>8 || q.X<0 && q.X> -8?pace:-pace;
-                }
-                else {q.X=nx;q.Z=nz;}
+                q.X=nx;q.Z=nz;
                 BoundCourt(q);
             }
         }
-        int HuntBytes=>30+4+28+6*15+23+2*(Players.Count-1);
+        int HuntBytes=>30+4+28+BroodLimit*9+Meat.Length*5+23+2*(Players.Count-1);
+        // Six actors plus the swarm must fit 720 raw bytes (960 base64).
+        // Two signed 12-bit coordinates at 5 cm precision cover the whole court.
+        void WriteFloorPoint(float x,float z)
+        {
+            int packed=((int)Round(x*20)+2048)|(((int)Round(z*20)+2048)<<12);
+            output.Write((byte)packed);output.Write((ushort)(packed>>8));
+        }
+        static void ReadFloorPoint(System.IO.BinaryReader r,out float x,out float z)
+        {
+            int packed=r.ReadByte()|(r.ReadUInt16()<<8);
+            x=((packed&4095)-2048)*.05f;
+            z=((packed>>12)-2048)*.05f;
+        }
         void WriteHunt()
         {
             output.Write(HookAt);output.Write((byte)HookMode);output.Write((sbyte)HookSide);output.Write(HookVictim);
@@ -1181,7 +1238,7 @@ namespace ChudSelect.Frontend
             output.Write(clearOfCrest);output.Write(BlessingTick);output.Write(Impact);output.Write(Strike);
             output.Write(RelicTick);output.Write(FrenzyTick);
             output.Write((short)Round(AimX*100));output.Write((short)Round(AimZ*100));
-            // Five hunters, six brood slots. Flash <= .18 occupies the low five bits.
+            // Five hunters, twelve brood slots. Flash <= .18 occupies the low five bits.
             int hunter=0;
             foreach(var q in Brood)
             {
@@ -1191,9 +1248,17 @@ namespace ChudSelect.Frontend
                     var h=Players[hunter++];
                     state=h.Venom|(h.RidingTine?4:0);
                 }
-                output.Write(q.Born);output.Write((short)Round(q.X*100));output.Write((short)Round(q.Z*100));
-                output.Write((short)Round(q.Y*100));output.Write((short)Round(q.Yaw*80));
+                output.Write((byte)(q.Born==0?0:1+Min(254,Max(0,HuntTick-q.Born))));
+                WriteFloorPoint(q.X,q.Z);
+                output.Write((byte)((q.Feeds<<6)|Min(63,Max(0,(int)Round(q.Y*6)))));
+                output.Write((byte)((int)Round(q.Yaw*256/360)&255));
                 output.Write((byte)Ceiling(Max(0,Min(q.MaxHp,q.Hp))));output.Write((sbyte)q.Bite);output.Write((byte)(Min(31,(int)Round(q.Flash*100))|(state<<5)));
+            }
+            foreach(var m in Meat)
+            {
+                WriteFloorPoint(m.X,m.Z);
+                int age=m.Born==0?0:Min(481,1+Max(0,HuntTick-m.Born));
+                output.Write((ushort)(age|(m.Plate<<9)|(m.Eaten?4096:0)));
             }
         }
         void ReadHunt(System.IO.BinaryReader r)
@@ -1240,8 +1305,11 @@ namespace ChudSelect.Frontend
             int hunter=0;
             foreach(var q in Brood)
             {
-                q.Born=r.ReadInt32();q.X=r.ReadInt16()*.01f;q.Z=r.ReadInt16()*.01f;
-                q.Y=r.ReadInt16()*.01f;q.Yaw=r.ReadInt16()/80f;
+                int age=r.ReadByte();
+                if(age<255 || q.Born<=0 || HuntTick-q.Born<254)q.Born=age==0?0:HuntTick-age+1;
+                ReadFloorPoint(r,out q.X,out q.Z);
+                int height=r.ReadByte();q.Feeds=height>>6;q.MaxHp=Trial==0?48+59*q.Feeds:85;
+                q.Y=(height&63)/6f;q.Yaw=r.ReadByte()*360f/256;
                 q.Hp=r.ReadByte();q.Bite=r.ReadSByte();int state=r.ReadByte();
                 q.Flash=(state&31)*.01f;
                 if(hunter<Players.Count)
@@ -1250,6 +1318,13 @@ namespace ChudSelect.Frontend
                     h.Venom=(state>>5)&3;
                     h.RidingTine=(state&128)!=0;
                 }
+            }
+            for(int i=0;i<Meat.Length;i++)
+            {
+                ReadFloorPoint(r,out Meat[i].X,out Meat[i].Z);
+                int bits=r.ReadUInt16(),age=bits&511;
+                Meat[i].Born=age==0 || age>480?0:HuntTick-age+1;
+                Meat[i].Plate=(bits>>9)&7;Meat[i].Eaten=(bits&4096)!=0;
             }
         }
     }

@@ -38,7 +38,7 @@ class HuntClimb
             {
                 var p=b.Me;
                 b.Step(1f/60,0,0,0,false,false,false,0);
-                // Old drainage approach is now a lethal ravine. Follow the dry
+                // Follow the dry
                 // inside bank then swing wide to join the head of the choir.
                 p.X=side*4;p.Z=-3;p.Deck=b.WalkingFloor(p.X,p.Z);
                 for(int i=0;i<220 && p.Z<20;i++)
@@ -63,10 +63,10 @@ class HuntClimb
             {
                 var p=b.Me;
                 p.X=-4.95f;p.Z=4;p.Deck=b.WalkingFloor(p.X,p.Z);
-                for(int i=0;i<46 && b.Winner<0;i++)
+                for(int i=0;i<80 && b.Winner<0;i++)
                     b.Step(1f/60,-1,0,-90,false,true,jump && i==0,0);
-                if(jump ? p.Hp<=0 || p.X> -10 : b.Winner!=1 || p.X!= -4.15f)
-                    throw new Exception($"{id} ravine crossing jump={jump} x={p.X} deck={p.Deck}");
+                if(p.Hp<=0 || p.X> -10 || Math.Abs(p.Z-4)>.01f || b.Winner>=0)
+                    throw new Exception($"{id} hollow crossing jump={jump} x={p.X} deck={p.Deck}");
             }
         }
     }

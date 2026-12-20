@@ -6,14 +6,14 @@ namespace ChudSelect
     // Keep camera orbit separate from the body heading sent to combat and Relay.
     public static class ChampionOrbit
     {
-        public static void Read(ref float yaw,ref float pitch,ref float zoom,float sensitivity,bool sword=false,float maxZoom=12f)
+        public static void Read(ref float yaw,ref float pitch,ref float zoom,float sensitivity,bool sword=false,float maxZoom=12f,bool arrowOrbit=true)
         {
             if(Cursor.lockState==CursorLockMode.Locked)
             {
                 yaw+=Input.GetAxisRaw("Mouse X")*2*sensitivity;
                 pitch=Clamp(pitch-Input.GetAxisRaw("Mouse Y")*1.6f*sensitivity,-10,sword?78:50);
             }
-            yaw+=((Input.GetKey(KeyCode.RightArrow)?1:0)-(Input.GetKey(KeyCode.LeftArrow)?1:0))*172*Time.deltaTime;
+            if(arrowOrbit)yaw+=((Input.GetKey(KeyCode.RightArrow)?1:0)-(Input.GetKey(KeyCode.LeftArrow)?1:0))*172*Time.deltaTime;
             zoom=Clamp(zoom-Input.mouseScrollDelta.y*.5f,3,maxZoom);
         }
         public static float Face(float pose,float aim,float x,float z,bool action,float dt)

@@ -214,7 +214,7 @@ class HuntRoutes
                         if(q.Hp<=0)continue;
                         living++;
                         float distance=(float)Sqrt(Pow(q.X-p.X,2)+Pow(q.Z-p.Z,2));
-                        if(distance>=nearest || primary || climb || route=="climb" && b.InRavine((q.X+p.X)/2,(q.Z+p.Z)/2))continue;
+                        if(distance>=nearest || primary || climb)continue;
                         nearest=distance;
                         tx=q.X;tz=q.Z;attackable=true;
                     }
@@ -231,7 +231,7 @@ class HuntRoutes
                     bool attack=ready && skill==0 && (primary || tick%32<27);
                     b.Step(1f/60,roll?0:moving?dx/r:0,roll?(start==0?-1:1):moving?dz/r:0,yaw,attack,moving,false,skill,click:attack&&!last,guard:roll);
                     if(p.RidingTine && Math.Abs(p.X-b.AimX)>8)rode=true;
-                    if(route=="climb" && b.Mutating && (p.RidingTine || b.InRavine(p.X,p.Z)))throw new Exception("unsafe dismount");
+                    if(route=="climb" && b.Mutating && (p.RidingTine || p.Deck<b.WalkingFloor(p.X,p.Z)-.25f))throw new Exception("unsafe dismount");
                     if(b.HookAt>0 || Array.Exists(b.Limbs,x=>x.Hp>0))throw new Exception("phantom limb");
                     if(b.Mutating)
                     {

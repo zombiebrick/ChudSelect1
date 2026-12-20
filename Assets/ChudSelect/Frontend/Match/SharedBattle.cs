@@ -29,7 +29,7 @@ namespace ChudSelect.Frontend
         public bool RidingTine;
         public readonly AramAugments Augments=new AramAugments();
         public int Level=1,Xp;
-        public int Born,Bite;
+        public int Born,Bite,Feeds;
         internal float Width=21,Depth=21;
         public bool CanUndo;
         internal int Purchases;
@@ -40,7 +40,6 @@ namespace ChudSelect.Frontend
         public int Id, Skill, Cast, Hits, Kills, Deaths, Team;
         public string Name, Champion;
         public float Deck;
-        internal int FallTicks;
         internal int GripTicks;
         internal float Mantle,LandingX,LandingZ;
         public float X,Y,Z,Yaw,Hp,MaxHp,Respawn,Stun,Slow,Burn,Shield,Speed,Flash,Damage,Buff;
@@ -496,7 +495,7 @@ namespace ChudSelect.Frontend
                 float dx=p.MoveX/len,dz=p.MoveZ/len;
                 float tx=p.X+dx*.86f,tz=p.Z+dz*.86f;
                 float top=Ledge(tx,tz);
-                if(top<=.4f || top<=p.Deck+.85f || top<=Ledge(x-dx*.85f,z-dz*.85f)+.85f)return false;
+                if(top<=ScarHeight(tx,tz)+.1f || top<=.4f || top<=p.Deck+.85f || top<=Ledge(x-dx*.85f,z-dz*.85f)+.85f)return false;
                 p.LandingX=tx;p.LandingZ=tz;
                 p.Mantle=top;
                 p.GripTicks=0;
@@ -517,9 +516,23 @@ namespace ChudSelect.Frontend
         }
         void UpdateDeck(BattlePlayer p,float x,float z)
         {
-            if(p.FallTicks>0 && DropIntoRavine(p,x,z))return;
             if((Trial==3 || Trial==0) && WalkTine(p))return;
-            if(InRavine(p.X,p.Z)){DropIntoRavine(p,x,z);return;}
+            // Spend the same stride on the surface as on level ground. Preserve
+            // the input heading and do not attenuate jumps, rolls or kit dashes.
+            if(Trial==0 && p.Mantle<=0 && p.Y<=.01f && !p.Airborne && p.RollTicks==0)
+            {
+                float dx=p.X-x,dz=p.Z-z,step=Length(dx,dz);
+                if(step>.0001f && step<.42f)
+                {
+                    float start=ScarHeight(x,z);
+                    if(Abs(start-p.Deck)<.28f)
+                    {
+                        float rise=ScarHeight(p.X,p.Z)-start;
+                        float scale=step/Length(step,rise);
+                        p.X=x+dx*scale;p.Z=z+dz*scale;
+                    }
+                }
+            }
             if(MantleStep(p,x,z))return;
             // Keep/build.py: 20 half-metre treads with 30 cm risers. The
             // six-metre platform behind them has an open passage below it.
@@ -726,9 +739,7 @@ namespace ChudSelect.Frontend
         internal void DownHunter(BattlePlayer p)
         {
             if(!Titan || p.Build==null || Winner>=0)return;
-            if(InRavine(p.X,p.Z))p.X=p.X<0?-4.15f:4.15f;
             p.Deck=WalkingFloor(p.X,p.Z);
-            p.FallTicks=0;
             p.Hp=p.Respawn=p.Speed=p.Y=p.Vertical=0;
             p.RollTicks=p.Command=p.GripTicks=0;p.Mantle=0;
             p.Deaths++;
@@ -739,7 +750,7 @@ namespace ChudSelect.Frontend
 
         static bool Helping(BattlePlayer ally,BattlePlayer fallen)=>
             ally.Build!=null && ally.Hp>0 && ally.Timeout>0 && ally.Y<.15f && ally.Stun<=0 &&
-            ally.FallTicks==0 && ally.RollTicks==0 && ally.Speed<.75f && !ally.Attack && !ally.Jump && ally.Command==0 &&
+            ally.RollTicks==0 && ally.Speed<.75f && !ally.Attack && !ally.Jump && ally.Command==0 &&
             ally.Pose<=0 && ally.Flash<=0 && Abs(ally.Deck-fallen.Deck)<1.65f &&
             Distance(ally,fallen)<=RescueReach;
 
@@ -1634,7 +1645,7 @@ namespace ChudSelect.Frontend
         void Hurt(BattlePlayer source,BattlePlayer target,float amount,bool direct=true,int slot=-1,int marks=0,DamageKind? type=null,
             BriarImpact briar=BriarImpact.None,bool titanCounter=false,bool broodSplash=false,int section=-1)
         {
-            if((Trial==3 || Trial==0 && Titan) && target.Id<=-201 && target.Id>=-206 && target.Hp<=0)return;
+            if((Trial==3 || Trial==0 && Titan) && target.Id<=-201 && target.Id>=-200-BroodLimit && target.Hp<=0)return;
             if(Titan && JointDamage(source,target,amount,direct,slot))return;
             bool bypass=titanCounter && Titan && target==Claw;
             if(Titan && target==Claw)
@@ -1702,8 +1713,13 @@ namespace ChudSelect.Frontend
                 {
                     dealt=Min(amount-blocked,PlateCapacity-removed[section]);
                     removed[section]+=dealt;
+                    if(removed[section]>=PlateCapacity)Shed(section,true);
                 }
-                else dealt=Min(dealt,Max(0,target.Hp-ClawBase));
+                else
+                {
+                    dealt=Min(dealt,Max(0,target.Hp-ClawBase));
+                    if(dealt>0 && direct)Shed(section,false);
+                }
             }
             if(dealt>0 && (!target.DamagePending || direct))
             {
@@ -1728,6 +1744,7 @@ namespace ChudSelect.Frontend
                     {
                         FrenzyTick=HuntTick;
                         Array.Clear(removed,0,ShellSections);
+                        Array.Clear(Meat,0,Meat.Length);
                         HitPlate=burningPlate=0;
                         target.Burn=0;target.FireFrom=null;
                         Impact=HuntTick;
@@ -1761,9 +1778,9 @@ namespace ChudSelect.Frontend
             target.Bind=default;
             if(target.Id!=0)
             {
-                if((Trial==3 || Trial==0 && Titan) && target.Id<=-201 && target.Id>=-206)
+                if((Trial==3 || Trial==0 && Titan) && target.Id<=-201 && target.Id>=-200-BroodLimit)
                     broodReturns[-201-target.Id]=HuntTick+35;
-                if(Titan && target.Id<=-201 && target.Id>=-206 && source.Build!=null && source.Hp>0 && !titanCounter)
+                if(Titan && target.Id<=-201 && target.Id>=-200-BroodLimit && source.Build!=null && source.Hp>0 && !titanCounter)
                 {
                     if(Trial!=0)Hurt(source,Claw,Trial==3?10:60,slot:0,titanCounter:true);
                     if(Trial==0)

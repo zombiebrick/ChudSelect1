@@ -17,8 +17,6 @@ namespace ChudSelect.Frontend
         readonly Mesh original, terrain, rubble;
         readonly GameObject lip;
         readonly Material stone;
-        readonly Material schist;
-        readonly GameObject faults;
         readonly Texture2D field;
         readonly Color32[] mask=new Color32[N*N];
         readonly float[] elevations=new float[N*N];
@@ -47,7 +45,7 @@ namespace ChudSelect.Frontend
                 float relief=SharedBattle.Relief(u,v);
                 elevations[i]=relief;
                 mask[i]=new Color(0,0,0,(relief+2)/8);
-                vertices[i]=inverse.MultiplyPoint3x4(new Vector3(u,Excavate(i,u,v,relief),v));
+                vertices[i]=inverse.MultiplyPoint3x4(new Vector3(u,relief,v));
                 uv[i]=new Vector2(.5f+u/143,.5f+v/143);
                 if(x==N-1 || z==N-1 || u*u+v*v>71.2f*71.2f)continue;
                 triangles.Add(i);triangles.Add(i+N);triangles.Add(i+1);
@@ -73,32 +71,6 @@ namespace ChudSelect.Frontend
             stone.SetColor("_Tint",new Color(.68f,.54f,.41f));
             stone.SetFloat("_Kind",3);
             lip.AddComponent<MeshRenderer>().sharedMaterial=stone;
-            if(b.Trial==0)
-            {
-                faults=Instantiate(Resources.Load<GameObject>("Titan/Ravine"));
-                schist=new Material(Resources.Load<Shader>("Titan/Schist"));
-                schist.SetTexture("_Stone",stone.GetTexture("_Stone"));
-                schist.SetTexture("_Patina",stone.GetTexture("_Patina"));
-                foreach(var r in faults.GetComponentsInChildren<MeshRenderer>())
-                {
-                    r.sharedMaterial=schist;
-                    r.gameObject.layer=renderer.gameObject.layer;
-                    r.localBounds=new Bounds(r.localBounds.center,r.localBounds.size+Vector3.one*16);
-                }
-            }
-        }
-
-        float Excavate(int i,float x,float z,float height)
-        {
-            float radius=battle.RavineRadius(x,z);
-            if(radius>=1.4f)return height;
-            // Retain the rim elevation for the Blender cliff shader while pulling
-            // the underlying meadow and ground cover beneath the shaft.
-            var pixel=mask[i];
-            pixel.a=(byte)RoundToInt(255*Clamp01((height+2)/8));
-            if(radius<1.13f)pixel.r=255;
-            mask[i]=pixel;
-            return height-11*SmoothStep(0,1,InverseLerp(1.13f,.82f,radius));
         }
 
         public void Present()
@@ -117,7 +89,7 @@ namespace ChudSelect.Frontend
                     int i=z*N+x;
                     float y=battle.ScarHeight(u,v);
                     elevations[i]=y;
-                    vertices[i]=inverse.MultiplyPoint3x4(new Vector3(u,Excavate(i,u,v,y),v));
+                    vertices[i]=inverse.MultiplyPoint3x4(new Vector3(u,y,v));
                     var delta=new Vector2(u-s.X,v-s.Z)/(s.Radius*1.32f);
                     float depth=1-delta.magnitude;
                     if(depth>mask[i].r/255f)
@@ -149,7 +121,7 @@ namespace ChudSelect.Frontend
                 int cell=Clamp(RoundToInt((p.x+Edge)/Step),0,N-1)
                     +N*Clamp(RoundToInt((p.z+Edge)/Step),0,N-1);
                 p.y=elevations[cell];
-                bool emit=p.y>=0 && p.x*p.x+p.z*p.z<70*70 && !battle.InRavine(p.x,p.z) && occupied.Add(cell);
+                bool emit=p.y>=0 && p.x*p.x+p.z*p.z<70*70 && occupied.Add(cell);
                 // Sheared uneven pentagons with a chipped bevel and buried foot.
                 for(int k=0;k<5;k++)
                 {
@@ -186,8 +158,6 @@ namespace ChudSelect.Frontend
                 Shader.SetGlobalTexture("_TitanCut",null);
             }
             Destroy(field);Destroy(terrain);Destroy(lip);Destroy(rubble);Destroy(stone);
-            if(faults)Destroy(faults);
-            if(schist)Destroy(schist);
         }
     }
 }

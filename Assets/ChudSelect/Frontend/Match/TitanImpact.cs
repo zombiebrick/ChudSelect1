@@ -14,7 +14,7 @@ namespace ChudSelect.Frontend
         readonly AudioSource rupture;
         readonly AudioClip wound,sever;
         readonly int[] lastCut=new int[4];
-        readonly int[] broodSerial=new int[6];
+        readonly int[] broodSerial=new int[SharedBattle.BroodLimit];
         int clawSerial,nextContact;
         readonly AudioSource valley,undertow,shell;
         readonly AudioClip rooks,breath,scissor,bedrock,strain;

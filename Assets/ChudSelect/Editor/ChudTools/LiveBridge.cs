@@ -53,7 +53,7 @@ namespace ChudSelect.Editor
             public float lightWeight,inhaleWeight,drag,channel,rush,exhale,dig;
             public int pack;
             public bool divine;
-            public float bossHp,shellRatio,fleshRatio; public int mutationAge; public int roll,rollCooldown; public bool evading; public int mog,flex,clash,guard,blocks,stamina,lockout,attempts,defences,maceFrame,maceSwing; public float facing;
+            public float bossHp,shellRatio,fleshRatio; public int mutationAge,feeding,broodAlive; public int roll,rollCooldown; public bool evading; public int mog,flex,clash,guard,blocks,stamina,lockout,attempts,defences,maceFrame,maceSwing; public float facing;
             public float maxHp;
             public bool ok;
             public string result,hero,phase;
@@ -240,6 +240,8 @@ namespace ChudSelect.Editor
                 bossHp=arena?arena.WorkshopBattle?.Claw?.Hp??0:0,
                 shellRatio=arena?arena.WorkshopBattle?.ShellHealth??0:0,
                 fleshRatio=arena?arena.WorkshopBattle?.FleshHealth??0:0,
+                feeding=arena && arena.WorkshopBattle?.Brood!=null?Array.FindAll(arena.WorkshopBattle.Brood,v=>v.Hp>0 && v.Feeds>0).Length:0,
+                broodAlive=arena && arena.WorkshopBattle?.Brood!=null?Array.FindAll(arena.WorkshopBattle.Brood,v=>v.Hp>0).Length:0,
                 mutationAge=arena?arena.WorkshopBattle?.MutationAge??-1:-1,
                 roll=p?.RollTicks??0,rollCooldown=p?.RollCooldown??0,evading=p?.Evading??false,stamina=p?.GuardStamina??0,lockout=p?.GuardCooldown??0,blocks=arena?arena.BlockCues:0,clash=p?.ClashTicks??0,guard=p?.GuardTicks??0,hero=p?.Champion,hits=p?.Hits??0,hp=p?.Hp??0,maxHp=p?.MaxHp??0,damage=p?.Damage??0,
                 x=p?.X??0,y=p?.Y??0,z=p?.Z??0,deck=p?.Deck??0,
@@ -302,13 +304,13 @@ namespace ChudSelect.Editor
             switch(q.command)
             {
                 case "run":
-                    if(!new[]{"idle","look","tap","hold","q","charge","e","c","r","jump","spin","drill","roll","block","gauntlet","crouch","win","lose","retry","plate","finishclaw","bank","strip"}.Contains(q.action) ||
+                    if(!new[]{"idle","look","tap","hold","q","charge","e","c","r","jump","spin","drill","roll","block","gauntlet","crouch","win","lose","retry","plate","finishclaw","bank","strip","scavenge"}.Contains(q.action) ||
                         q.ticks<1 || q.ticks>600 || Math.Abs(q.x)>1 || Math.Abs(q.z)>1)
                         throw new ArgumentException("Check action, ticks (1-600) and movement (-1 to 1)");
                     if((q.action=="win" || q.action=="lose") && (!arena.WorkshopBattle.Titan ||
                         arena.WorkshopBattle.EnteringCourt || arena.WorkshopBattle.Winner>=0))
                         throw new ArgumentException("Step into an active Titan court first");
-                    if(q.action=="strip" || q.action=="plate" || q.action=="finishclaw" || q.action=="bank")
+                    if(q.action=="scavenge" || q.action=="strip" || q.action=="plate" || q.action=="finishclaw" || q.action=="bank")
                     {
                         var test=arena.WorkshopBattle;
                         if(!test.Titan || test.Trial!=0 || test.EnteringCourt || test.Winner>=0 || test.Mutating)
@@ -317,7 +319,18 @@ namespace ChudSelect.Editor
                         else
                         {
                             if(!test.Exposed)throw new ArgumentException("Wait for the claw to land");
-                            if(q.action=="strip")
+                            if(q.action=="scavenge")
+                            {
+                                int index=Array.FindIndex(test.Meat,m=>m.Born>0 && !m.Eaten);
+                                if(index<0)throw new ArgumentException("Break a plate first");
+                                var meal=test.Meat[index];
+                                var scavenger=test.Brood[test.Brood.Length-1];
+                                scavenger.X=meal.X+3;scavenger.Z=meal.Z;
+                                scavenger.Hp=scavenger.MaxHp=48;scavenger.Bite=0;
+                                scavenger.Born=test.HuntTick;scavenger.Feeds=0;
+                                test.Me.X=meal.X-2;test.Me.Z=meal.Z-2;
+                            }
+                            else if(q.action=="strip")
                             {
                                 for(int i=0;i<SharedBattle.ShellSections;i++)test.WorkshopPlate(i,q.x==0?0:i==1 || i==4 || i==7?0:i==3?.45f:1);
                                 test.Me.X=test.AimX+test.Side*14;test.Me.Z=test.AimZ-14;

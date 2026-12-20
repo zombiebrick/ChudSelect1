@@ -97,9 +97,11 @@ namespace ChudSelect.Frontend
         public P.PickleCombat SwordState=>pickle?pickle.State:null;
         readonly MatchParticles matchParticles;
         Vector3 previousSwordRoot;
+        readonly SharedBattle court;
         public BattleActor(BattlePlayer p,Transform root,Camera camera,Material material,BattlePlayer me,Transform trainingDummy=null,
-            MatchParticles effects=null)
+            MatchParticles effects=null,SharedBattle hunt=null)
         {
+            court=hunt;
             matchParticles=effects;
             Id=p.Id;
             matchCamera=camera;
@@ -591,6 +593,19 @@ namespace ChudSelect.Frontend
             lastMace=frame;
         }
 
+        void Footprint(float radius)
+        {
+            float deck=court==null?0:State.Deck;
+            bool contour=court!=null && !State.RidingTine && Abs(court.ScarHeight(Position.x,Position.z)-deck)<.4f;
+            for(int i=0;i<48;i++)
+            {
+                float a=i*2*PI/47;
+                float x=Position.x+Cos(a)*radius,z=Position.z+Sin(a)*radius;
+                float y=contour?Clamp(court.ScarHeight(x,z),deck-.72f,deck+.72f):deck;
+                halo.SetPosition(i,new Vector3(x,y+.09f,z));
+            }
+        }
+
         void DrawFx()
         {
             halo.enabled=State.ClashTicks==0 && life>0 && !(pickle && State.Canopy>0);
@@ -612,13 +627,9 @@ namespace ChudSelect.Frontend
                 pickle.ReadyBlade(charged?glow+.49f:ready?glow:0);
             }
             area?.Sample(State,color);
+            if(halo.enabled)Footprint(size);
             if(kingView && State.MaceFrame>=0)
             {
-                for(int j=0;j<48;j++)
-                {
-                    float angle=j*2*PI/47;
-                    halo.SetPosition(j,new Vector3(Position.x,.09f,Position.z)+new Vector3(Cos(angle),0,Sin(angle))*size);
-                }
                 arc.enabled=false;
                 return;
             }
@@ -628,13 +639,10 @@ namespace ChudSelect.Frontend
                 arc.widthMultiplier=.055f*(1-t);
                 arc.startColor=arc.endColor=color;
             }
-            Vector3 center=Position;
-            center.y=.09f;
+            if(!arc.enabled)return;
             for(int j=0;j<48;j++)
             {
                 float f=j/47f;
-                halo.SetPosition(j,center+new Vector3(Cos(f*2*PI),0,Sin(f*2*PI))*size);
-                if(!arc.enabled)continue;
                 bool sweep=slot==1||slot==5;
                 float a=sweep?Lerp(-67,67,f)+38*(t-.5f):f*360;
                 float reach=sweep?Lerp(1.3f,4.6f,t):Lerp(.6f,slot==4?6.4f:3.8f,t);

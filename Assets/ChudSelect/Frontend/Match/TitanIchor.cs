@@ -20,10 +20,11 @@ namespace ChudSelect.Frontend
         string damageText;
         float damage;
         readonly List<Vector2> offsets=new List<Vector2>(8000);
-        readonly Burst[] bursts=new Burst[10];
-        readonly int[] broodBirth=new int[6];
-        readonly float[] broodHealth=new float[6];
-        readonly bool[] broodLive=new bool[6];
+        readonly Burst[] bursts=new Burst[14];
+        int clawBurst=10;
+        readonly int[] broodBirth=new int[SharedBattle.BroodLimit];
+        readonly float[] broodHealth=new float[SharedBattle.BroodLimit];
+        readonly bool[] broodLive=new bool[SharedBattle.BroodLimit];
         readonly int[] woundsSeen=new int[4];
         readonly float[] flash=new float[5];
         int serial,next;
@@ -47,6 +48,7 @@ namespace ChudSelect.Frontend
             surface.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
             surface.receiveShadows=false;
             surface.sharedMaterial=ink=CombatArt.Paint(Motif.Batch);
+            LoadFragments();
             surface.enabled=false;
         }
 
@@ -72,14 +74,25 @@ namespace ChudSelect.Frontend
             if(cut && part>=0)fountains[part]=burst;
             stains[stainIndex]=burst;
             stainIndex=(stainIndex+1)%stains.Length;
-            bursts[next]=burst;
-            next=(next+1)%bursts.Length;
+            // A cleave can kill ten hatchlings on the same tick as an armour
+            // break. Reserve four slots for the claw itself.
+            if(part>=0)
+            {
+                bursts[clawBurst]=burst;
+                clawBurst=clawBurst==bursts.Length-1?10:clawBurst+1;
+            }
+            else
+            {
+                bursts[next]=burst;
+                next=(next+1)%10;
+            }
         }
 
         float Trail(int tick)=>Lerp(chip,health,SmoothStep(0,1,InverseLerp(10,39,tick-lastLoss)));
 
         int dripAt;
         int opened,lastPlate;
+        readonly float[] lost=new float[SharedBattle.ShellSections];
         bool firstTorn,lastTorn;
         void ReadHealth(SharedBattle b)
         {
@@ -165,7 +178,13 @@ namespace ChudSelect.Frontend
                 bool last=b.Winner==0 && !lastTorn;
                 int mask=0;
                 for(int i=0;i<SharedBattle.ShellSections;i++){
-                    if(b.PlateHealth(i)>.001f)continue;
+                    float loss=1-b.PlateHealth(i);
+                    if(loss>lost[i] && b.Exposed){
+                        var chipOrigin=new Vector3(b.PlateX(i),b.TineTop((i+.5f)*b.PlateLength),b.AimZ);
+                        Spall(chipOrigin,b.HuntTick,i,loss>=.999f);
+                    }
+                    lost[i]=loss;
+                    if(loss<.999f)continue;
                     mask|=1<<i;
                     float run=(i+.5f)*b.PlateLength;
                     var split=new Vector3(b.PlateX(i),b.TineTop(run)-.16f,b.AimZ);
@@ -233,7 +252,7 @@ namespace ChudSelect.Frontend
                 broodBirth[i]=q.Born;broodHealth[i]=q.Hp;
                 if(!wounded)continue;
 
-                Spray(new Vector3(q.X,b.WalkingFloor(q.X,q.Z)+q.Y+.5f,q.Z),b.HuntTick,killed?1.04f:.64f,cut:killed);
+                Spray(new Vector3(q.X,b.WalkingFloor(q.X,q.Z)+q.Y+.5f,q.Z),b.HuntTick,killed?.69f:.44f,cut:killed);
             }
         }
 
@@ -295,7 +314,7 @@ namespace ChudSelect.Frontend
             float seed=Repeat(i*.713f+wound.start*.079f,1);
             float sign=i%2==0?1:-1;
             var side=Vector3.Cross(Vector3.up,wound.axis);
-            float lift=fountain?8+seed*9:4+seed*6;
+            float lift=(fountain?6+seed*7:3+seed*5)*Min(1,wound.size);
             float bias=Sin(wound.start*1.3f+i*7.56f);
             Vector3 velocity=side*(sign*(fountain?1.1f+seed*5:4+i*.86f)+bias*2.1f)
                 +wound.axis*(.7f+seed+bias*2)+Vector3.up*lift;
@@ -316,7 +335,7 @@ namespace ChudSelect.Frontend
                 }
                 int n=v.Count;
                 Vertex(p-normal*width,new Color(.004f,.18f,.032f,a),-1,s);
-                Vertex(p+normal*(width*.43f)+wound.axis*(width*.28f),new Color(.29f,1.29f+.39f*seed,.04f,a),.4f,s);
+                Vertex(p+normal*(width*.43f)+wound.axis*(width*.28f),new Color(.17f,.82f+.61f*seed,.065f,a),.4f,s);
                 Vertex(p+normal*width,new Color(.019f,.52f,.045f,a),1,s);
                 if(j>0)
                 {
@@ -343,7 +362,7 @@ namespace ChudSelect.Frontend
                 var q=p+ray*r;
                 q.y=b.WalkingFloor(q.x,q.z)+.041f;
                 if(Abs(q.y-p.y)>.43f)q=p;
-                Vertex(q,new Color(.05f,.46f,.037f,fade*.88f),ray.x,ray.z);
+                Vertex(q,new Color(.013f,.23f,.04f,fade*.76f),ray.x,ray.z);
                 Triangle(start,start+1+i,start+1+(i+1)%16);
             }
             for(int i=0;i<6;i++)
@@ -352,13 +371,57 @@ namespace ChudSelect.Frontend
                 var q=p+new Vector3(Cos(angle),0,Sin(angle))*spread*(1.27f+.19f*i);
                 q.y=b.WalkingFloor(q.x,q.z)+.046f;
                 if(Abs(p.y-q.y)<1)
-                    Drop(q,Vector3.down,spread*(.17f-.018f*i),.015f,new Color(.13f,.64f,.025f,fade));
+                    Drop(q,Vector3.down,spread*(.17f-.018f*i),.015f,new Color(.065f,.34f,.045f,fade));
+            }
+        }
+
+        // A fast expanding, torn sheet with a darker belly and wet beads along
+        // its breaking edge. The leading drops detach and continue on ballistic arcs.
+        void Crown(Burst wound,float t)
+        {
+            if(t>.48f || wound.size<.85f)return;
+            float scale=wound.size*(wound.cut?.81f:.53f);
+            var side=Vector3.Cross(Vector3.up,wound.axis);
+            float fade=1-SmoothStep(0,1,InverseLerp(.14f,.41f,t));
+            for(int j=0;j<=28;j++)
+            {
+                float theta=(j-14)*.122f;
+                float tooth=Repeat(j*.7237f+wound.start*.133f,1);
+                float fan=Sin(theta);
+                var heading=side*fan+Vector3.up*(.17f+Cos(theta))+wound.axis*(.3f+.52f*tooth);
+                var speed=heading*((5+6*tooth)*scale);
+                var tip=wound.at+speed*t-Vector3.up*(16*t*t);
+                float curl=t*(.53f+.23f*tooth);
+                var root=wound.at+speed*curl-Vector3.up*(16*curl*curl);
+                int n=v.Count;
+                float edge=Clamp01(1.23f-Abs(fan));
+                Vertex(root,new Color(.008f,.085f,.026f,.76f*fade*edge),0,0);
+                Vertex(Vector3.Lerp(root,tip,.81f),new Color(.03f,.59f+.32f*tooth,.04f,fade*edge),0,0);
+                Vertex(tip,new Color(.49f,1.38f,.095f,fade*edge),0,0);
+                if(j>0 && tooth>.15f && fade>.01f)
+                {
+                    Triangle(n-3,n-2,n);Triangle(n,n-2,n+1);
+                    Triangle(n-2,n-1,n+1);Triangle(n+1,n-1,n+2);
+                }
+            }
+            for(int j=0;j<19;j++)
+            {
+                float theta=(j-9)*.19f;
+                float f=Repeat(j*.866f+wound.start*.323f,1);
+                var velocity=(side*Sin(theta)+Vector3.up*(.18f+Cos(theta))+wound.axis*.51f)*((7+f*5)*scale);
+                var p=wound.at+velocity*t-Vector3.up*(16*t*t);
+                float size=(.028f+.054f*f)*scale*(1-InverseLerp(.25f,.48f,t));
+                if(view)size*=InverseLerp(1.2f,3.1f,Vector3.Distance(view.transform.position,p));
+                var axis=(velocity-Vector3.up*(32*t)).normalized;
+                Drop(p,axis,size,size*(2+f*3),new Color(.03f,.71f,.025f,1));
+                Drop(p+size*(Vector3.up+wound.axis)*.53f,axis,size*.33f,size,new Color(1,1.96f,.55f,1));
             }
         }
 
         void Draw(Burst wound,float t,SharedBattle b)
         {
-            if(t<.17f && wound.size>.6f)
+            Crown(wound,t);
+            if(t<.17f && wound.size>.76f)
             {
                 float f=1-SmoothStep(0,1,t/.17f);
                 float angle=(wound.start%2==0?.67f:-.67f)+t*.7f;
@@ -367,8 +430,8 @@ namespace ChudSelect.Frontend
                 Glint(core,Motif.Impact,1.65f*size,1.65f*size,angle,new Color(2.25f,1.67f,.51f,f));
                 Glint(core,Motif.Silk,.17f*size,3.4f*size,angle,new Color(2.9f,2.6f,1.64f,f));
             }
-            for(int i=0;i<(wound.cut?7:4);i++)Jet(wound,i,t,false);
-            for(int i=0;i<(wound.cut?68:38);i++)
+            for(int i=0;i<(wound.size<.8f?2:wound.cut?7:4);i++)Jet(wound,i,t,false);
+            for(int i=0;i<(wound.size<.8f?21:wound.cut?68:38);i++)
             {
                 float a=i*2.4f+wound.start*.37f,f=Repeat(i*.741f,1),k=Repeat(i*.319f,1);
                 float u=t-f*.055f;
@@ -389,7 +452,7 @@ namespace ChudSelect.Frontend
                     point.y=b.WalkingFloor(point.x,point.z)+.027f;
                     Drop(point,Vector3.down,width*1.7f,.025f,new Color(.09f,.47f,.012f,fade));
                 }
-                else if(i%5==0)
+                else if(i%7==0 && !wound.cut)
                 {
                     var spin=Quaternion.Euler(360*k+u*530,a*37,360*f-u*300);
                     CombatArt.Place(Relic.Shale,space,point,spin*Vector3.right*width*(3+3*k),spin*Vector3.up*width*2,
@@ -400,7 +463,7 @@ namespace ChudSelect.Frontend
                 else
                 {
                     float hot=1-InverseLerp(.025f,.19f,u);
-                    var color=new Color(.02f+.18f*k+.26f*hot,.48f+.84f*k+1.15f*hot,.026f+.042f*hot,fade);
+                    var color=new Color(.008f+.13f*k+.15f*hot,.23f+.72f*k+.48f*hot,.06f+.08f*hot,fade);
                     Drop(point,(speed-Vector3.up*(32*u)).normalized,width,width*(1.7f+hot*5),color);
                 }
             }
@@ -411,6 +474,7 @@ namespace ChudSelect.Frontend
             ReadHits(b);
             v.Clear();uv.Clear();colors.Clear();indices.Clear();offsets.Clear();
             int now=b.HuntTick+residual;
+            Fragments(b,now);
             foreach(var stain in stains)Pool(stain,now-stain.start,b);
             foreach(var cut in fountains)
             {
@@ -438,6 +502,146 @@ namespace ChudSelect.Frontend
             mesh.SetTriangles(indices,0);
         }
 
-        public void Dispose(){Object.Destroy(mesh);Object.Destroy(ink);}
+        // One reusable pool for the simulated meal slots and falling laminate.
+        // Debris is cosmetic. Food follows the host even when packets skip launch.
+        struct Chip
+        {
+            public Vector3 origin,velocity;
+            public int birth;
+            public float radius;
+        }
+        readonly Chip[] chips=new Chip[56];
+        readonly Transform[] flakes=new Transform[56];
+        Transform[] pieces;
+        int[] births;
+        Vector3[] launch;
+        int cursor;
+        Mesh chitin,meat;
+        Quaternion layFlat;
+        Material plateMat,meatMat;
+        static Material Finish(string map,float gloss,float glow)
+        {
+            var m=new Material(Shader.Find("Universal Render Pipeline/Lit")){enableInstancing=true};
+            var paint=Resources.Load<Texture2D>("Titan/"+map);
+            m.SetTexture("_BaseMap",paint);
+            m.SetFloat("_Smoothness",gloss);
+            m.EnableKeyword("_EMISSION");
+            m.SetTexture("_EmissionMap",paint);
+            m.SetColor("_EmissionColor",Color.white*glow);
+            return m;
+        }
+        void LoadFragments()
+        {
+            var asset=Resources.Load<GameObject>("Titan/Fragments");
+            if(!asset)return;
+            foreach(var part in asset.GetComponentsInChildren<MeshFilter>(true))
+            {
+                if(part.name=="Meat")meat=part.sharedMesh;
+                if(part.name=="Shard")chitin=part.sharedMesh;
+            }
+            // Some FBX importers keep Z-up on the mesh and rotate the parent.
+            // These shards use the raw Mesh, so settle on the thin axis.
+            layFlat=chitin && chitin.bounds.size.z<chitin.bounds.size.y?Quaternion.Euler(-90,0,0):Quaternion.identity;
+            plateMat=Finish("ClawPaint",.65f,.38f);
+            meatMat=Finish("SystolePaint",.79f,.42f);
+        }
+        Transform Piece(Transform t,bool edible)
+        {
+            if(!t)
+            {
+                t=new GameObject(edible?"Torn mantle":"Spalled shell").transform;
+                t.SetParent(space,false);
+                t.gameObject.AddComponent<MeshFilter>().sharedMesh=edible?meat:chitin;
+                var r=t.gameObject.AddComponent<MeshRenderer>();
+                r.sharedMaterial=edible?meatMat:plateMat;
+                if(!edible)r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+            if(!t.gameObject.activeSelf)t.gameObject.SetActive(true);
+            return t;
+        }
+        void Spall(Vector3 at,int now,int plate,bool torn)
+        {
+            for(int j=0;j<(torn?16:6);j++)
+            {
+                float turn=now*1.23f+j*2.4f+plate;
+                var ray=new Vector3(Cos(turn),0,Sin(turn));
+                float mass=Repeat(j*.619f+now*.101f,1);
+                chips[cursor]=new Chip{
+                    birth=now+j,origin=at+ray*(.35f+mass*.59f),
+                    velocity=ray*(8-3*mass)+Vector3.up*(4+mass*5),
+                    radius=(.19f+.65f*mass)*(torn?1.5f:.85f)};
+                cursor=(cursor+1)%chips.Length;
+            }
+        }
+        void Fragments(SharedBattle b,int now)
+        {
+            if(!meat || !chitin || b.Trial!=0)return;
+            for(int i=0;i<chips.Length;i++)
+            {
+                var c=chips[i];
+                float age=(now-c.birth)/60f;
+                if(c.radius<=0 || age<0 || age>2.6f || b.Mutating)
+                {
+                    if(flakes[i] && flakes[i].gameObject.activeSelf)flakes[i].gameObject.SetActive(false);
+                    continue;
+                }
+                var obj=flakes[i]=Piece(flakes[i],false);
+                float floor=b.WalkingFloor(c.origin.x,c.origin.z);
+                float flight=(c.velocity.y+Sqrt(c.velocity.y*c.velocity.y+56*Max(0,c.origin.y-floor)))/28;
+                float t=Min(age,flight);
+                var point=c.origin+c.velocity*t-Vector3.up*(14*t*t);
+                float lift=Max(0,point.y-floor);
+                float settled=Max(0,age-flight);
+                point.y=b.WalkingFloor(point.x,point.z)+.065f+lift+.22f*Abs(Sin(settled*20))*Exp(-8*settled);
+                float spin=t*504+i*103;
+                obj.SetPositionAndRotation(point,Quaternion.Slerp(Quaternion.Euler(spin,i*59,-spin*.6f),
+                    Quaternion.Euler(0,i*71,5*Sin(i))*layFlat,InverseLerp(0,.17f,settled)));
+                obj.localScale=new Vector3(1,.88f,1+.38f*Sin(i))*c.radius*(1-SmoothStep(0,1,InverseLerp(1.73f,2.6f,age)));
+            }
+            pieces??=new Transform[b.Meat.Length];
+            births??=new int[b.Meat.Length];
+            launch??=new Vector3[b.Meat.Length];
+            for(int i=0;i<b.Meat.Length;i++)
+            {
+                var food=b.Meat[i];
+                int age=now-food.Born;
+                var end=new Vector3(food.X,b.WalkingFloor(food.X,food.Z)+.37f,food.Z);
+                if(food.Born<=0 || food.Eaten || age>=480 || b.Mutating || b.Winner>=0)
+                {
+                    if(pieces[i] && pieces[i].gameObject.activeSelf)
+                    {
+                        if(food.Eaten && Abs(births[i])==food.Born)Spray(end,now,.52f);
+                        pieces[i].gameObject.SetActive(false);
+                    }
+                    continue;
+                }
+                if(Abs(births[i])!=food.Born)
+                {
+                    births[i]=food.Born;
+                    launch[i]=new Vector3(b.PlateX(food.Plate),b.TineTop((food.Plate+.5f)*b.PlateLength),b.AimZ);
+                }
+                var obj=pieces[i]=Piece(pieces[i],true);
+                float t=Clamp01(age/30f);
+                float throb=Repeat(age+i*6,49);
+                float beat=Exp(-.09f*Pow(throb-6,2))+.69f*Exp(-.13f*Pow(throb-16,2));
+                float squash=Exp(-.048f*Pow(age-31,2));
+                var pos=Vector3.Lerp(launch[i],end,t)+Vector3.up*(6*t*(1-t)+.054f*beat);
+                // Keep the morsel broadside to a sloped crater rim instead of
+                // burying one end in the embankment.
+                float dx=b.WalkingFloor(food.X-.4f,food.Z)-b.WalkingFloor(food.X+.4f,food.Z);
+                float dz=b.WalkingFloor(food.X,food.Z-.4f)-b.WalkingFloor(food.X,food.Z+.4f);
+                var bank=Quaternion.FromToRotation(Vector3.up,new Vector3(dx,.8f,dz).normalized);
+                obj.SetPositionAndRotation(pos,Quaternion.Slerp(Quaternion.identity,bank,t)*
+                    Quaternion.Euler(360*t,137*i+170*t,180*(1-t)));
+                obj.localScale=new Vector3(1+.18f*squash,.98f+.38f*beat-.49f*squash,1+.15f*beat)
+                    *(1.49f+.17f*Sin(i))*(1-InverseLerp(450,480,age));
+                if(age>=30 && age<43 && births[i]>0)
+                {
+                    Spray(end,food.Born+30,.68f);
+                    births[i]=-food.Born;
+                }
+            }
+        }
+        public void Dispose(){Object.Destroy(mesh);Object.Destroy(ink);Object.Destroy(plateMat);Object.Destroy(meatMat);}
     }
 }

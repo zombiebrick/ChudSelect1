@@ -125,7 +125,7 @@ namespace ChudSelect.Frontend
                 foreach(var a in actors)if(a.Id==p.Id){current=a;break;}
                 if(current==null)
                 {
-                    current=new BattleActor(p,transform,lens,stroke,battle.Me,trainingDummy,particles);
+                    current=new BattleActor(p,transform,lens,stroke,battle.Me,trainingDummy,particles,battle.Titan?battle:null);
                     actors.Add(current);
                 }
 
@@ -174,7 +174,7 @@ namespace ChudSelect.Frontend
                     Cursor.lockState=CursorLockMode.Locked;
                     Cursor.visible=false;
                 }
-                if(!battle.EnteringCourt && !scoreVisible && battle.Me.ClashTicks==0)ChampionOrbit.Read(ref yaw,ref pitch,ref zoom,FrontPrefs.Sensitivity*(sword && battle.Me.Charges==1?.8f:1f),sword || battle.Me.Champion=="kaiser",battle.Titan?18f:12f);
+                if(!battle.EnteringCourt && !battle.Mutating && !scoreVisible && battle.Me.ClashTicks==0)ChampionOrbit.Read(ref yaw,ref pitch,ref zoom,FrontPrefs.Sensitivity*(sword && battle.Me.Charges==1?.8f:1f),sword || battle.Me.Champion=="kaiser",battle.Titan?18f:12f,!battle.Titan);
             }
             var move=block?Vector3.zero:Quaternion.Euler(0,yaw,0)*Vector3.ClampMagnitude(
                 new Vector3(Input.GetAxisRaw("Horizontal"),0,Input.GetAxisRaw("Vertical")),1);
@@ -243,7 +243,8 @@ namespace ChudSelect.Frontend
             if(district)district.Focus(own.Position);
             var focus=own.Position+Vector3.up*(own.SwordState!=null?1.45f:1.47f);
             kick=FrontPrefs.Shake?Max(own.MaceKick,Max(own.SlamKick,own.HitTime-.46f)):0;
-            if(!battle.Titan && (own.SwordState!=null || own.kingView))
+            if(battle.Titan)HuntView(focus);
+            else if(own.SwordState!=null || own.kingView)
             {
                 focus.y-=.36f*(own.Position.y-battle.Me.Deck);
                 float boom=zoom;
@@ -267,8 +268,7 @@ namespace ChudSelect.Frontend
             }
             else ChampionOrbit.ShoulderView(lens,focus,pitch,yaw,zoom,0,kick,SharedBattle.ChompRange);
 
-            if(battle.Titan && !battle.EnteringCourt && !battle.Mutating)
-                ClearTerrain(focus);
+
             if(battle.Titan && hunt==null)hunt=new TitanCourt(transform,lens,battle);
             hunt?.Present();
             if(district)ClearView(focus);
@@ -285,26 +285,41 @@ namespace ChudSelect.Frontend
             if(battle.Titan)(hunterRim??=new HunterRim(lens)).Follow(own.Body,battle);
         }
 
-        // Keep the shoulder ray clear of banks and new crater rims without stealing yaw.
-        float terrainLift;
-        void ClearTerrain(Vector3 focus)
+        // Move the boom, never the heading. Forward input and the optical axis
+        // share yaw even when the character is traversing a bank diagonally.
+        bool followingGround;
+        float viewHeight,viewDistance,viewRise;
+        void HuntView(Vector3 focus)
         {
-            var eye=lens.transform.position;
-            float rise=0;
-            for(int i=3;i<=16;i++)
+            float dt=Min(.08f,PresentationDelta);
+            float height=focus.y+.68f;
+            bool reset=!followingGround || Abs(height-viewHeight)>5;
+            followingGround=!battle.EnteringCourt && !battle.Mutating;
+            viewHeight=reset?height:Lerp(viewHeight,height,1-Exp(-12*dt));
+            focus.y=Clamp(viewHeight,height-.68f,height+.72f);
+            Quaternion rotation=Quaternion.Euler(pitch,yaw,0);
+            Vector3 side=rotation*Vector3.right;
+            Vector3 back=rotation*Vector3.back;
+            focus+=side*(.43f*(1-InverseLerp(42,74,pitch)));
+            float clear=zoom,rise=0;
+            // Leave headroom along the entire boom, including near-plane corners.
+            for(float d=.6f;d<zoom+.4f;d+=.4f)
             {
-                float fraction=i/16f;
-                var sample=Vector3.Lerp(focus,eye,fraction);
-                var edge=lens.transform.right*(fraction*1.3f);
-                float floor=Max(battle.ScarHeight(sample.x,sample.z),
-                    Max(battle.ScarHeight(sample.x+edge.x,sample.z+edge.z),battle.ScarHeight(sample.x-edge.x,sample.z-edge.z)));
-                rise=Max(rise,(floor+.34f+fraction*1.85f-sample.y)/fraction);
+                var point=focus+back*Min(d,zoom);
+                var edge=side*.42f;
+                float floor=Max(battle.ScarHeight(point.x,point.z),
+                    Max(battle.ScarHeight(point.x+edge.x,point.z+edge.z),battle.ScarHeight(point.x-edge.x,point.z-edge.z)));
+                float lift=floor+.64f-point.y;
+                if(lift>1.35f && d>3.6f){clear=d-.4f;break;}
+                rise=Max(rise,lift);
             }
-            terrainLift=Max(Min(rise,6f),MoveTowards(terrainLift,0,PresentationDelta*8));
-            if(terrainLift<.001f)return;
-            var look=eye+lens.transform.forward*Vector3.Distance(eye,focus);
-            eye.y+=terrainLift;
-            lens.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(look-eye));
+            viewDistance=reset?clear:MoveTowards(viewDistance,clear,dt*(clear<viewDistance?14:5));
+            // Absorb shallow banks with a small vertical offset instead of
+            // pulling the camera into the character at every crest.
+            viewRise=reset?rise:MoveTowards(viewRise,rise,dt*(rise>viewRise?9:4));
+            var eye=focus+back*viewDistance+Vector3.up*viewRise;
+            eye.y=Max(eye.y,battle.ScarHeight(eye.x,eye.z)+.62f);
+            lens.transform.SetPositionAndRotation(eye,rotation);
         }
         void DrawRoll(float x,float h,BattlePlayer me)
         {
