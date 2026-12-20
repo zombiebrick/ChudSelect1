@@ -58,6 +58,7 @@ namespace ChudSelect
         float patrol;
         float yaw,pitch,zoom,accumulator,run;
         float channelShot;
+        ChampionOrbit.Elevation elevation;
         readonly DanielOrbit orbit=new DanielOrbit();
         internal float OrbitYaw=>yaw;
         internal bool HoldingImpact=>orbit.Holding;
@@ -131,6 +132,7 @@ namespace ChudSelect
             Kit=new RatCombat(new RatTarget { Position=Flat(dummyOrigin) }) { Position=Flat(spawn) };
             input=default;
             yaw=accumulator=run=channelShot=0;
+            elevation=default;
             orbit.Reset();
             movingDummy=false;
             patrol=0;
@@ -314,6 +316,7 @@ namespace ChudSelect
             view.fieldOfView=Mathf.Lerp(view.fieldOfView,fov,1-Mathf.Exp(-Time.deltaTime*10));
             channelShot=ChampionOrbit.InhaleShot(channelShot,n.Channel,Time.deltaTime);
             var pivot=transform.position+Vector3.up*(1.23f-stance*.45f-(Kit.Plunge>0?Kit.Height*.92f:0));
+            pivot.y=elevation.Follow(pivot.y,Time.deltaTime);
             ChampionOrbit.ShoulderView(view,pivot,pitch,yaw,zoom,channelShot,kick);
         }
 

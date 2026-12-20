@@ -53,7 +53,7 @@ namespace ChudSelect.Editor
             public float lightWeight,inhaleWeight,drag,channel,rush,exhale,dig;
             public int pack;
             public bool divine;
-            public float bossHp,shellRatio,fleshRatio; public int mutationAge,feeding,broodAlive; public int roll,rollCooldown; public bool evading; public int mog,flex,clash,guard,blocks,stamina,lockout,attempts,defences,maceFrame,maceSwing; public float facing;
+            public float eyeY; public float bossHp,shellRatio,fleshRatio; public int mutationAge,feeding,broodAlive; public int roll,rollCooldown; public bool evading; public int mog,flex,clash,guard,blocks,stamina,lockout,attempts,defences,maceFrame,maceSwing; public float facing;
             public float maxHp;
             public bool ok;
             public string result,hero,phase;
@@ -234,7 +234,7 @@ namespace ChudSelect.Editor
             var p=arena?arena.WorkshopBattle?.Me:null;
             var lens=arena?arena.WorkshopCamera:null;
             var rotation=lens?lens.transform.eulerAngles:Vector3.zero;
-            var response=new Reply{cameraPitch=rotation.x,cameraYaw=rotation.y,cameraRoll=rotation.z,cameraFov=lens?lens.fieldOfView:0,mog=p?.MogTicks??0,flex=p?.FlexTicks??0,divine=p?.Divine??false,maceFrame=p?.MaceFrame??-1,maceSwing=p?.MaceSwing??0,facing=p?.Yaw??0,ok=ok,result=message,phase=Phase,frame=frame,
+            var response=new Reply{eyeY=lens?lens.transform.position.y:0,cameraPitch=rotation.x,cameraYaw=rotation.y,cameraRoll=rotation.z,cameraFov=lens?lens.fieldOfView:0,mog=p?.MogTicks??0,flex=p?.FlexTicks??0,divine=p?.Divine??false,maceFrame=p?.MaceFrame??-1,maceSwing=p?.MaceSwing??0,facing=p?.Yaw??0,ok=ok,result=message,phase=Phase,frame=frame,
                 winner=arena?arena.WorkshopBattle?.Winner??-1:-1,huntTick=arena?arena.WorkshopBattle?.HuntTick??0:0,
                 attempts=arena?arena.WorkshopBattle?.Attempts??0:0,defences=arena?arena.WorkshopBattle?.Defences??0:0,
                 bossHp=arena?arena.WorkshopBattle?.Claw?.Hp??0:0,

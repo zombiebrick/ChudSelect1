@@ -174,7 +174,7 @@ namespace ChudSelect.Frontend
                     Cursor.lockState=CursorLockMode.Locked;
                     Cursor.visible=false;
                 }
-                if(!battle.EnteringCourt && !battle.Mutating && !scoreVisible && battle.Me.ClashTicks==0)ChampionOrbit.Read(ref yaw,ref pitch,ref zoom,FrontPrefs.Sensitivity*(sword && battle.Me.Charges==1?.8f:1f),sword || battle.Me.Champion=="kaiser",battle.Titan?18f:12f,!battle.Titan);
+                if(!battle.EnteringCourt && !battle.Mutating && !scoreVisible && battle.Me.ClashTicks==0)ChampionOrbit.Read(ref yaw,ref pitch,ref zoom,FrontPrefs.Sensitivity*(sword && battle.Me.Charges==1?.8f:1f),sword || battle.Me.Champion=="kaiser",battle.Titan?18f:12f);
             }
             var move=block?Vector3.zero:Quaternion.Euler(0,yaw,0)*Vector3.ClampMagnitude(
                 new Vector3(Input.GetAxisRaw("Horizontal"),0,Input.GetAxisRaw("Vertical")),1);
@@ -255,8 +255,9 @@ namespace ChudSelect.Frontend
                     focus.y+=lift*1.06f;
                     boom+=lift*1.62f;
                 }
+                focus.y=elevation.Follow(focus.y,PresentationDelta);
                 tracker.Tick(lens,focus,pitch,yaw,boom,kick,(own.kingView?battle.Me.Speed>6.4f:battle.Me.Speed>10 && own.SwordState.Sprinting),
-                    PresentationDelta,battle.Me.Hp>0?battle.Me.DiveZoom:0);
+                    PresentationDelta,battle.Me.Hp>0?battle.Me.DiveZoom:0,true);
 
             }
             else if(battle.Me.Rat!=null)
@@ -264,9 +265,14 @@ namespace ChudSelect.Frontend
                 var k=battle.Me.Rat;
                 channelShot=battle.Titan?0:ChampionOrbit.InhaleShot(channelShot,battle.Me.Hp>0?k.N.Channel:0,PresentationDelta);
                 focus.y-=k.Plunge>0?(own.Position.y-battle.Me.Deck)*.92f:0;
+                focus.y=elevation.Follow(focus.y,PresentationDelta);
                 ChampionOrbit.ShoulderView(lens,focus,pitch,yaw,zoom,channelShot,kick,SharedBattle.ChompRange);
             }
-            else ChampionOrbit.ShoulderView(lens,focus,pitch,yaw,zoom,0,kick,SharedBattle.ChompRange);
+            else
+            {
+                focus.y=elevation.Follow(focus.y,PresentationDelta);
+                ChampionOrbit.ShoulderView(lens,focus,pitch,yaw,zoom,0,kick,SharedBattle.ChompRange);
+            }
 
 
             if(battle.Titan && hunt==null)hunt=new TitanCourt(transform,lens,battle);
@@ -288,15 +294,15 @@ namespace ChudSelect.Frontend
         // Move the boom, never the heading. Forward input and the optical axis
         // share yaw even when the character is traversing a bank diagonally.
         bool followingGround;
-        float viewHeight,viewDistance,viewRise;
+        ChampionOrbit.Elevation elevation;
+        float viewDistance,viewRise,riseVelocity,boomVelocity;
         void HuntView(Vector3 focus)
         {
             float dt=Min(.08f,PresentationDelta);
             float height=focus.y+.68f;
-            bool reset=!followingGround || Abs(height-viewHeight)>5;
+            bool reset=!followingGround;
             followingGround=!battle.EnteringCourt && !battle.Mutating;
-            viewHeight=reset?height:Lerp(viewHeight,height,1-Exp(-12*dt));
-            focus.y=Clamp(viewHeight,height-.68f,height+.72f);
+            focus.y=elevation.Follow(height,dt,reset);
             Quaternion rotation=Quaternion.Euler(pitch,yaw,0);
             Vector3 side=rotation*Vector3.right;
             Vector3 back=rotation*Vector3.back;
@@ -313,10 +319,11 @@ namespace ChudSelect.Frontend
                 if(lift>1.35f && d>3.6f){clear=d-.4f;break;}
                 rise=Max(rise,lift);
             }
-            viewDistance=reset?clear:MoveTowards(viewDistance,clear,dt*(clear<viewDistance?14:5));
+            if(reset)riseVelocity=boomVelocity=0;
+            viewDistance=reset?clear:SmoothDamp(viewDistance,clear,ref boomVelocity,clear<viewDistance?.13f:.32f,18,dt);
             // Absorb shallow banks with a small vertical offset instead of
             // pulling the camera into the character at every crest.
-            viewRise=reset?rise:MoveTowards(viewRise,rise,dt*(rise>viewRise?9:4));
+            viewRise=reset?rise:SmoothDamp(viewRise,rise,ref riseVelocity,rise>viewRise?.105f:.3f,12,dt);
             var eye=focus+back*viewDistance+Vector3.up*viewRise;
             eye.y=Max(eye.y,battle.ScarHeight(eye.x,eye.z)+.62f);
             lens.transform.SetPositionAndRotation(eye,rotation);

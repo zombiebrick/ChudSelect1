@@ -300,7 +300,7 @@ namespace ChudSelect.Frontend
         // plate state on that side, with a fresh shell only after mutation.
         public bool SecondClaw=>Trial==0 && FrenzyTick>0;
         public int MutationAge=>SecondClaw?HuntTick-FrenzyTick:-1;
-        public const int MutationTicks=180;
+        public const int MutationTicks=360;
         public bool Mutating=>SecondClaw && MutationAge<MutationTicks;
         public const int ShellSections=8;
         public float PlateLength=>4f;
@@ -419,7 +419,7 @@ namespace ChudSelect.Frontend
             if(z< -28 || z>37 || a>37)return 0;
             float u=Grade((z-(x<0?-1:4))/(x<0?21:16));
             float spine=11-5*u+(x<0?1:-1)*u*(1-u)*5;
-            float flank=Grade((a-2.55f)/2.25f)*Grade((9-Abs(a-spine))/6);
+            float flank=Grade((a-2.55f)/(2.25f+2.6f*(1-Grade((z-12)/7))))*Grade((9-Abs(a-spine))/6);
             float outcrop=(float)(Sin(.83*x+z*.35)+.53*Sin(1.79*z-x*.61)+.3*Sin(2.7*x+z));
             float choir=(5.97f*u+outcrop*u*(1-u)*.38f)*flank*Grade((26-z)/5.5f);
             float gully=(a-9.5f-.19f*z)/6,drain=(z+3)/10;
@@ -428,7 +428,7 @@ namespace ChudSelect.Frontend
             // Slopes beside the entry nave, interrupted by an ancient streambed.
             float slope=(a-9-.11f*(z+19))/6.7f,south=(z+19)/8.5f;
             float ridge=(float)(3.3+.24*Sin(.67*x-.38*z)+.15*Cos(.41*x+.58*z));
-            float orchard=(a-12.7f)/6.3f,spur=(z-5)/7;
+            float orchard=(a-12.7f)/7.7f,spur=(z-5)/7;
             float downs=(a-27)/6,brook=(z+14)/11;
             // Broad vegetated channels. Use this same surface for feet, meadow and scars.
             float channel=(a-8-.45f*(float)Sin(.45f*z))/3.8f;
@@ -1089,10 +1089,20 @@ namespace ChudSelect.Frontend
             foreach(var q in Brood)
             {
                 if(Winner>=0)return;
-                if(q==first || q.Hp<=0 || Distance(first,q)>3.85f ||
+                if(q==first || q.Hp<=0 || Distance(first,q)>(Trial==0?3.05f:3.85f) ||
                     Abs(WalkingFloor(q.X,q.Z)+q.Y-floor)>1.65f)continue;
-                Hurt(source,q,q.Feeds>0?55:q.MaxHp*2,slot:slot,broodSplash:true);
+                Hurt(source,q,Trial==0?(q.Feeds>0?18:33):q.MaxHp*2,slot:slot,broodSplash:true);
             }
+        }
+
+        // Reserve two lunges per nearby pack. Others keep encircling as the
+        // first attackers recoil. Never home after a bite telegraph has begun.
+        bool BiteLane(BattlePlayer hunter)
+        {
+            int attackers=0;
+            foreach(var r in Brood)
+                if(r.Hp>0 && r.Bite>0 && Distance(r,hunter)<5 && ++attackers>=2)return false;
+            return true;
         }
 
         void TickBrood()
@@ -1133,18 +1143,25 @@ namespace ChudSelect.Frontend
                 if(q.Bite>0)
                 {
                     // Facing locks during the tell. Jump, sidestep, roll or interrupt.
-                    if(Trial==0 && q.Bite<=7)
+                    if(Trial==0 && q.Bite<=10)
                     {
-                        q.X+=Dx(q.Yaw)*.153f;q.Z+=Dz(q.Yaw)*.153f;
+                        float advance=.193f;
+                        foreach(var p in Players)
+                        {
+                            if(p.Build==null || p.Hp<=0)continue;
+                            float along=(p.X-q.X)*Dx(q.Yaw)+(p.Z-q.Z)*Dz(q.Yaw);
+                            if(along>=0 && Distance(p,q)<1.2f)advance=0;
+                        }
+                        q.X+=Dx(q.Yaw)*advance;q.Z+=Dz(q.Yaw)*advance;
                         BoundCourt(q);
                     }
                     if(--q.Bite!=0)continue;
                     q.Bite=-55;
                     foreach(var p in Players)
                     {
-                        if(p.Build==null || p.Hp<=0 || Abs(p.Deck+p.Y-WalkingFloor(q.X,q.Z))>.74f || !HitArea(p,q.X,q.Z,q.Yaw,2.15f,.48f))continue;
+                        if(p.Build==null || p.Hp<=0 || Abs(p.Deck+p.Y-WalkingFloor(q.X,q.Z))>(Trial==0?1.06f:.74f) || !HitArea(p,q.X,q.Z,q.Yaw,Trial==0?1.75f:2.15f,.48f))continue;
                         if(p.Evading)continue;
-                        Hurt(q,p,Trial==0?24+q.Feeds*25:52);
+                        Hurt(q,p,Trial==0?(SecondClaw?47:39)+q.Feeds*30:52);
                         break;
                     }
                     continue;
@@ -1166,16 +1183,21 @@ namespace ChudSelect.Frontend
                 }
                 if(prey==null)continue;
                 q.Yaw=(float)Atan2(prey.X-q.X,prey.Z-q.Z)/Rad;
-                if(best<(Trial==0?2.25f:1.55f))
+                if(Trial==0 && best>2.1f)
+                {
+                    float lead=Min(2.4f,prey.Speed*.24f);
+                    q.Yaw=(float)Atan2(prey.X+lead*prey.MoveX-q.X,prey.Z+lead*prey.MoveZ-q.Z)/Rad;
+                }
+                if(best<(Trial==0?3.55f:1.55f))
                 {
                     // Keep the final claw tell and its first recovery frames readable.
                     // A bite already in flight always resolves at its advertised time.
-                    if(q.Bite==0 && !(Trial==0 && Strike>0 && Age>=-44 && Age<=-15)){q.Bite=30;continue;}
+                    if(q.Bite==0 && (Trial!=0 || BiteLane(prey)) && !(Trial==0 && Strike>0 && Age>=-44 && Age<=-15)){q.Bite=30;continue;}
                     if(Trial!=0)continue;
                 }
-                float pace=(q.Slow>0?2.2f:Trial==3?6.4f:Trial==0?6.8f+.35f*(q.Id%4)+q.Feeds*.7f:4.65f)*Dt;
+                float pace=(q.Slow>0?2.2f:Trial==3?6.4f:Trial==0?(SecondClaw?9.6f:8.6f)+.32f*(-q.Id%4)+q.Feeds*.7f:4.65f)*Dt;
                 float heading=q.Yaw+12*(float)Sin(HuntTick*.095+q.Id*2);
-                if(Trial==0)heading+=(q.Id%2==0?1:-1)*(best<2.25f?106:best<6?32:13);
+                if(Trial==0)heading+=(q.Id%2==0?1:-1)*(best<2.8f?114:best<5?71:best<8?26:11);
                 float dx=Dx(heading),dz=Dz(heading);
                 foreach(var other in Brood)
                 {

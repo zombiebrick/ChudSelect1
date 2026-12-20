@@ -1,0 +1,26 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chuddle • Enrage</title>
+<style>
+body{background:#111718;color:#fff3de;font:16px/1.5 system-ui;margin:2vh auto;width:min(1200px,94vw)}
+h1{font:32px Georgia;margin:0 0 12px}nav{display:flex;gap:8px;flex-wrap:wrap}
+button{cursor:pointer;padding:9px 14px;border:1px solid #59645e;border-radius:5px;background:#1e2726;color:#ffedd4;font:inherit}
+button[aria-pressed=true]{background:#ffc673;color:#161610}img{display:block;width:100%;margin:14px 0;aspect-ratio:16/9}
+input{width:100%;accent-color:#ffc673}p{color:#c0cfc8;margin:8px 0}b{color:#ffc673}
+</style>
+<h1>Titan Hunt • Enrage</h1><nav></nav>
+<a id="full"><img alt="Unity gameplay capture"></a>
+<input type="range" min="0" value="0" aria-label="Review frame"><b></b><p></p>
+<script>
+const groups=[
+['Enrage','Anger-M58 Anger-M119 Anger-M168 Anger-M201 Anger-M225 Anger-M259 Anger-M302 Anger-M349 Anger-M361','Six-second transition. The first claw was set to one remaining HP and struck to trigger the sequence.'],
+['Rupture','Anger-Second Anger-Crack Anger-Jet35 Anger-Jet45 Anger-Jet59 Anger-Jet73','Daniel breaks a weakened plate with Chomp. Two pressure bursts follow the breach.'],
+['Swarm','Anger-Tell Anger-Slam Anger-Shell','Eight hatchlings before the first slam, then up to twelve. The hunter stays still for this damage check.'],
+['Descent','SlopeOld-1 SlopeNew-1 SlopeOld-31 SlopeNew-31 SlopeOld-41 SlopeNew-41 SlopeOld-61 SlopeNew-61 SlopeOld-91 SlopeNew-91','Alternating old and new views at matching ticks. The camera holds 68° yaw and 16° pitch.'],
+['Training','RatJump RatGround','Daniel jumping and settling in Training using the shared vertical follow.']
+];
+let files;
+const get=s=>document.querySelector(s),bar=get('input');
+function display(){let name=files[+bar.value];get('img').src=get('#full').href=name+'.jpg';get('b').textContent=(1+Number(bar.value))+' / '+files.length+'   •   '+name+'   ·   Drag or use arrow keys to compare frames'}
+groups.forEach(([title,names,note],i)=>{let button=document.createElement('button');button.textContent=title;get('nav').append(button);button.onclick=()=>{for(let b of get('nav').children)b.setAttribute('aria-pressed',b===button);files=names.split(' ');bar.value=0;bar.max=files.length-1;get('p').textContent=note;display()};if(!i)button.click()});
+bar.oninput=display;document.onkeydown=e=>{if(e.target!==bar && ['ArrowLeft','ArrowRight'].includes(e.key)){bar.value=Number(bar.value)+(e.key==='ArrowRight'?1:-1);display()}};
+</script></html>

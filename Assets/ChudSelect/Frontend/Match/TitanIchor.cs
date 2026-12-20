@@ -188,7 +188,11 @@ namespace ChudSelect.Frontend
                     mask|=1<<i;
                     float run=(i+.5f)*b.PlateLength;
                     var split=new Vector3(b.PlateX(i),b.TineTop(run)-.16f,b.AimZ);
-                    if((opened&(1<<i))==0)Spray(split,b.HuntTick,1.22f,5,true);
+                    if((opened&(1<<i))==0)
+                    {
+                        Spray(split,b.HuntTick,b.SecondClaw?1.45f:1.22f,5,true);
+                        if(b.SecondClaw && b.Exposed)Rupture(split,b.HuntTick,1,false);
+                    }
                     if(b.Exposed && (b.HuntTick+i*7)%23<3 && b.HuntTick>=dripAt){
                         dripAt=b.HuntTick+5;
                         Spray(split,b.HuntTick,.4f);
@@ -469,12 +473,115 @@ namespace ChudSelect.Frontend
             }
         }
 
+        // Independent high-pressure pulses. Keep two concurrent tears so a wide
+        // cleave cannot flood the near plane or fill the shared particle pool.
+        readonly Burst[] arteries=new Burst[2];
+        readonly Transform[] clots=new Transform[12];
+        int arteryHead,previousMolt=-1;
+        Transform pincer;
+        Light spill;
+        public void Molt(Transform limb)=>pincer=limb;
+
+        void Rupture(Vector3 point,int tick,float force,bool cinematic)
+        {
+            arteries[arteryHead]=new Burst{at=point,start=tick,size=force,cut=cinematic};
+            arteryHead=1-arteryHead;
+        }
+
+        void Pressure(SharedBattle b,int tick)
+        {
+            int age=b.MutationAge;
+            if(b.Mutating && pincer)
+            {
+                // Spines push out from the wrist to the tips, then the jaws clap.
+                if(previousMolt<160 && age>=160 && age<174)
+                    Rupture(pincer.TransformPoint(13,4.1f,-3.6f),tick,.78f,true);
+                if(previousMolt<190 && age>=190 && age<204)
+                    Rupture(pincer.TransformPoint(20,3.2f,-2.65f),tick,.94f,true);
+                if(previousMolt<248 && age>=248 && age<262)
+                    Rupture(pincer.TransformPoint(26,1.9f,-1.7f),tick,1.3f,true);
+            }
+            previousMolt=age;
+            if(spill)spill.enabled=false;
+            for(int slot=0;slot<arteries.Length;slot++)
+            {
+                var pulse=arteries[slot];
+                float t=(tick-pulse.start)/60f;
+                bool active=pulse.size>0 && t>=0 && t<1.48f && pulse.cut==b.Mutating;
+                for(int j=0;j<6;j++)
+                {
+                    int index=slot*6+j;
+                    float u=t-.03f*j;
+                    if(!active || !meat || u<0 || u>1.16f || pulse.cut)
+                    {
+                        if(clots[index] && clots[index].gameObject.activeSelf)clots[index].gameObject.SetActive(false);
+                        continue;
+                    }
+                    var piece=clots[index]=Piece(clots[index],true);
+                    float a=j*2.4f+pulse.start;
+                    Vector3 velocity=new Vector3(5*Cos(a),8+.85f*j,4*Sin(a)-1);
+                    var pos=pulse.at+velocity*u-Vector3.up*(15*u*u);
+                    float floor=b.WalkingFloor(pos.x,pos.z);
+                    piece.SetPositionAndRotation(pos,Quaternion.Euler(570*u,31*j,395*u));
+                    piece.localScale=new Vector3(.45f,.23f,.39f)*((1-InverseLerp(.72f,1.16f,u))*Clamp01((pos.y-floor)*3));
+                }
+                if(!active)continue;
+                float strength=pulse.size;
+                var at=pulse.at;
+                float flash=Exp(-t*8)+.55f*Exp(-Abs(t-.25f)*17);
+                if(flash>.03f && (!spill || !spill.enabled || spill.intensity<flash*strength*6))
+                {
+                    if(!spill)
+                    {
+                        spill=new GameObject("Pincer haemolymph").AddComponent<Light>();
+                        spill.transform.SetParent(space,false);
+                        spill.type=LightType.Point;
+                        spill.shadows=LightShadows.None;
+                    }
+                    spill.transform.position=at+Vector3.up;
+                    spill.color=pulse.cut?new Color(1,.24f,.06f):new Color(.54f,1,.16f);
+                    spill.range=8*strength;
+                    spill.intensity=flash*strength*6;
+                    spill.enabled=true;
+                }
+                if(flash>.02f)Glint(at,Motif.Glow,5*strength,4*strength,0,
+                    pulse.cut?new Color(2.1f,.45f,.05f,.6f*flash):new Color(.65f,1.55f,.05f,.53f*flash));
+                for(int i=0;i<66;i++)
+                {
+                    // First broad outward fan, then a taller second heartbeat.
+                    float k=Repeat(i*.618f+.18f,1),angle=i*2.4f+pulse.start*.61f+Sin(i*12.17f);
+                    float fragment=Repeat(i*.4142f+pulse.start*.177f,1);
+                    float trail=Repeat(i*.3571f*pulse.start+.12f,1);
+                    float u=t-(i<42?0:.235f)-fragment*.115f;
+                    if(u<0 || u>1.15f)continue;
+                    var dir=new Vector3(Cos(angle),0,Sin(angle));
+                    var velocity=(dir*(i<42?6+k*6:4)+Vector3.up*(i<42?4+9*k:9+8*k))*strength;
+                    velocity*=.65f+.61f*trail;
+                    if(pulse.cut)
+                    {
+                        velocity.z-=4.8f;
+                        velocity.y=velocity.y*.68f-4.9f;
+                    }
+                    var pos=at+velocity*u-Vector3.up*(17*u*u);
+                    float fade=1-InverseLerp(.63f,1.15f,u);
+                    if(view)fade*=InverseLerp(1.9f,4,Vector3.Distance(view.transform.position,pos));
+                    if(fade<.01f)continue;
+                    var moving=(velocity-Vector3.up*(34*u)).normalized;
+                    if(i%7==0)
+                        Glint(pos,Motif.Dust,1+u*3,1+u*2,angle,new Color(.27f,.65f,.04f,.18f*fade));
+                    var color=i%5==0?new Color(.58f,.015f,.023f,fade):new Color(.08f+.43f*k,.53f+k,.025f,fade);
+                    Drop(pos,moving,(.032f+.11f*fragment)*fade*strength,(.09f+1.23f*k*trail)*fade*strength,color);
+                }
+            }
+        }
+
         public void Tick(SharedBattle b,int residual)
         {
             ReadHits(b);
             v.Clear();uv.Clear();colors.Clear();indices.Clear();offsets.Clear();
             int now=b.HuntTick+residual;
             Fragments(b,now);
+            if(b.Trial==0)Pressure(b,now);
             foreach(var stain in stains)Pool(stain,now-stain.start,b);
             foreach(var cut in fountains)
             {
@@ -642,6 +749,6 @@ namespace ChudSelect.Frontend
                 }
             }
         }
-        public void Dispose(){Object.Destroy(mesh);Object.Destroy(ink);Object.Destroy(plateMat);Object.Destroy(meatMat);}
+        public void Dispose(){if(spill)Object.Destroy(spill.gameObject);Object.Destroy(mesh);Object.Destroy(ink);Object.Destroy(plateMat);Object.Destroy(meatMat);}
     }
 }

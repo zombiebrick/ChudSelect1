@@ -41,7 +41,8 @@ namespace ChudSelect.Frontend
         public string Name, Champion;
         public float Deck;
         internal int GripTicks;
-        internal float Mantle,LandingX,LandingZ;
+        internal float Mantle,LandingX,LandingZ,GripBase,GripX,GripZ;
+        internal int ClimbAge;
         public float X,Y,Z,Yaw,Hp,MaxHp,Respawn,Stun,Slow,Burn,Shield,Speed,Flash,Damage,Buff;
         internal int AirTicks,AirDuration;
         internal int RecoveryCast,RecoveryTicks;
@@ -497,6 +498,7 @@ namespace ChudSelect.Frontend
                 float top=Ledge(tx,tz);
                 if(top<=ScarHeight(tx,tz)+.1f || top<=.4f || top<=p.Deck+.85f || top<=Ledge(x-dx*.85f,z-dz*.85f)+.85f)return false;
                 p.LandingX=tx;p.LandingZ=tz;
+                p.GripBase=p.Deck;p.GripX=x;p.GripZ=z;p.ClimbAge=0;
                 p.Mantle=top;
                 p.GripTicks=0;
             }
@@ -506,12 +508,15 @@ namespace ChudSelect.Frontend
                 p.Mantle=0;
                 return false;
             }
-            p.Deck=Min(p.Mantle,p.Deck+.18f);
-            float pull=1/(1+(p.Mantle-p.Deck)/.18f);
-            if(p.Mantle-p.Deck>1.45f)pull=0;
-            p.X=x+(p.LandingX-x)*pull;
-            p.Z=z+(p.LandingZ-z)*pull;
-            if(p.Deck>=p.Mantle)p.Mantle=0;
+            // Ease into the climb, then pull across the lip as the feet clear.
+            float span=p.Mantle-p.GripBase;
+            float t=Min(1,++p.ClimbAge/Max(18,span/.18f));
+            float lift=t*t*(3-2*t);
+            float pull=Grade((t-.66f)/.34f);
+            p.Deck=p.GripBase+span*lift;
+            p.X=p.GripX+(p.LandingX-p.GripX)*pull;
+            p.Z=p.GripZ+(p.LandingZ-p.GripZ)*pull;
+            if(t>=1){p.Deck=p.Mantle;p.Mantle=0;}
             return true;
         }
         void UpdateDeck(BattlePlayer p,float x,float z)
@@ -528,6 +533,18 @@ namespace ChudSelect.Frontend
                     if(Abs(start-p.Deck)<.28f)
                     {
                         float rise=ScarHeight(p.X,p.Z)-start;
+                        // A near-vertical cut is a wall, even at very small input speeds.
+                        if(rise>.001f && Floor(p.X,p.Z,RuinTick)<=0)
+                        {
+                            // Test the face itself so a diagonal approach cannot
+                            // reduce its apparent steepness. Allow downhill travel.
+                            float gx=ScarHeight(p.X+.12f,p.Z)-ScarHeight(p.X-.12f,p.Z);
+                            float gz=ScarHeight(p.X,p.Z+.12f)-ScarHeight(p.X,p.Z-.12f);
+                            if(gx*gx+gz*gz>.444f*.444f && gx*dx+gz*dz>0)
+                            {
+                                p.X=x;p.Z=z;return;
+                            }
+                        }
                         float scale=step/Length(step,rise);
                         p.X=x+dx*scale;p.Z=z+dz*scale;
                     }
@@ -594,6 +611,12 @@ namespace ChudSelect.Frontend
                 if(pier || chapel || facade){p.X=x;p.Z=z;}
                 h=WalkingFloor(p.X,p.Z);
                 if(h>p.Deck+.35f)h=ScarHeight(p.X,p.Z);
+            }
+            // Never snap onto a tall face during a roll or on jump descent.
+            if(h>p.Deck+.35f && h>ScarHeight(x,z)+.35f && p.Mantle==0)
+            {
+                p.X=x;p.Z=z;
+                return;
             }
             p.Deck=Max(h,p.Deck-.21f);
         }

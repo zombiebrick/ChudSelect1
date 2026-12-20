@@ -156,6 +156,7 @@ namespace ChudSelect.Editor
             var p=game.Me;
             var q=game.Brood[0];
             Require(q.Born==400 && q.Hp>0 && game.Brood[1].Hp>0,"no hatch");
+            for(int i=1;i<game.Brood.Length;i++)game.Brood[i].Hp=0;
             q.X=p.X;q.Z=p.Z+1;
             Step(game,1);
             Require(q.Bite==30,"bite tell");
@@ -458,6 +459,21 @@ namespace ChudSelect.Editor
             });
             Rule(report,"Hatch, evade, roll past bite",BiteTitan);
             Rule(report,"Independent plates, flesh and mutation",ClawStages);
+            Rule(report,"Wall approach requires a deliberate jump",game=>{
+                if(!game.Titan)return;
+                Step(game,140-game.HuntTick);
+                var p=game.Me;
+                p.X=3.5f;p.Z=23;p.Deck=6;
+                for(int i=0;i<55;i++) game.Step(1f/60,0,1,0,false,true,false,0);
+                Require(p.Deck<=6.01f && p.Z<25.9f,"walked onto facade");
+                p.X=2.8f;p.Z=19;p.Deck=game.ScarHeight(p.X,p.Z);
+                float baseY=p.Deck;
+                for(int i=0;i<45;i++)game.Step(1f/60,1,0,90,false,true,false,0);
+                Require(p.X<4 && p.Deck<baseY+1,"walked up vertical bank "+p.X);
+                p.X=2.8f;p.Z=16;p.Deck=game.ScarHeight(p.X,p.Z);
+                for(int i=0;i<42;i++)game.Step(1f/60,.34f,.9404f,20,false,true,false,0);
+                Require(p.Deck<3,"diagonal walk bypassed steep bank "+p.Deck);
+            });
             Rule(report,"Walk both hollows without losing heading or life",game=>{
                 if(!game.Titan)return;
                 Step(game,140-game.HuntTick);

@@ -21,7 +21,8 @@ half3 SummitVeil(float3 ray,float3 skull,float altitude,float rise,half3 sky,hal
     // Keep a strip of moving mist through the lenses after the eyes open.
     float crossing=exp(-abs(skull.y+4+(bank-.5)*16)*.22);
     float fury=saturate(rise-1);
-      return lerp(under,surface,saturate(visibility*wake*air*(mist+.28*fury)*(1-(.42-.27*fury)*crossing)));
+    surface*=lerp(half3(1,1,1),half3(1.17,.86,.76),fury);
+    return lerp(under,surface,saturate(visibility*wake*air*(mist+.28*fury)*(1-(.42-.27*fury)*crossing)));
 }
 
 // Project along the exported axes.
@@ -59,6 +60,8 @@ half3 IrisLight(half3 paint,float3 pos,float3 n,float3 v,float rim,float sheen,f
     result+=half3(.18,.26,.36)*skylight*(.32+.71*cloud);
     result+=half3(1.07,.88,.59)*glint;
     result+=half3(.18,.21,.22)*rim+.16*sheen;
-    return result+half3(1.53,.41,.08)*flash*(.07+gold+white*.56);
+    // Preserve the pupil and glass. Only the gold ring catches the fever light.
+    result*=lerp(half3(1,1,1),half3(1.18,.40,.24),flash*saturate(white+gold));
+    return result+half3(1.48,.12,.02)*flash*(gold+.16*white+.25*vessel*white);
 }
 #endif

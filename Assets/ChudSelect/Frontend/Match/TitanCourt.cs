@@ -476,24 +476,68 @@ namespace ChudSelect.Frontend
             muscle.sharedMaterial=tissue;
             muscle.enabled=false;
         }
+        // The host phase clock drives the lift, two spasms, snap and recoil.
+        // Shared timing avoids replaying impulses when a guest catches up.
         Vector3 molt;
+        float rupture;
+        static float Surge(float t,float at,float span)
+        {
+            float x=(t-at)/span;
+            return Exp(-x*x);
+        }
+
+        void MoltPose(float t,float grow)
+        {
+            float enter=Ease(62,140,t),open=Ease(127,222,t);
+            float pull=Ease(283,342,t);
+            float thump=Surge(t,160,5)+1.2f*Surge(t,190,6);
+            float snap=Ease(239,248,t)-Ease(256,291,t);
+            float ripple=Sin((t-248)*.52f)*Exp(-Max(0,t-248)*.094f)*snap;
+            rupture=Surge(t,248,6)+.46f*thump;
+            molt=new Vector3(b.AimX,b.AimY+24,b.AimZ+7);
+            var hinge=molt+new Vector3(-34*(1-enter)-38*pull+2*open,
+                18*(1-enter)+24*pull+3*open-4*snap+thump+.63f*ripple,
+                16*(1-enter)+25*pull-1.6f*open);
+            elbow=.65f*enter-.47f*snap;
+            Quaternion turn=Quaternion.Euler(-21+30*enter-24*open+9*snap,
+                -27+39*enter-14*open-17*pull, -17+18*enter+12*open-18*snap+3*thump+3*ripple);
+            claw.gameObject.SetActive(t>=62 && t<342);
+            float swell=.11f*grow+.028f*thump;
+            claw.localScale=new Vector3(1+.06f*grow,1+swell,1+1.38f*swell);
+            claw.SetPositionAndRotation(hinge-turn*Vector3.Scale(claw.localScale,new Vector3(20,1.25f,0)),turn);
+            jaw.SetBlendShapeWeight(0,Clamp(79-74*open+14*thump+95*snap+6*ripple,0,100));
+            if(jaw.sharedMesh.blendShapeCount>1)jaw.SetBlendShapeWeight(1,Clamp(73*snap+18*thump,0,100));
+            jaw.sharedMaterial.SetFloat("_Glow",.25f*grow+1.6f*rupture);
+        }
+
+        void MoltView(float t)
+        {
+            float join=Ease(0,36,t)*(1-Ease(300,SharedBattle.MutationTicks-1,t));
+            float study=Ease(72,147,t),push=Ease(108,215,t);
+            float arc=Ease(95,255,t),back=Ease(237,279,t);
+            // Leave room around the serrations when the jaw swells to full span.
+            float span=Ease(164,212,t)*(1-Ease(238,265,t));
+            float hit=FrontPrefs.Shake?rupture:0;
+            Vector3 eye=molt+new Vector3(-2+9*arc,-10+7*study+5*push-5*back,-27+11*push-9*back-4.8f*span);
+            eye+=new Vector3(.12f*Sin(t*1.2f),.26f*Cos(t*.86f),-.47f)*hit;
+            Vector3 gaze=(shell.position-eye).normalized;
+            Vector3 detail=(molt+new Vector3(-1+2*arc+span,1+2*push-2*back+.75f*span,0)-eye).normalized;
+            Vector3 axis=Vector3.Slerp(gaze,detail,study);
+            Quaternion view=Quaternion.LookRotation(axis)*Quaternion.AngleAxis(-3*Sin(PI*study)+1.2f*hit,Vector3.forward);
+            lens.fieldOfView=Lerp(arrivalField,34+18*study-5*push+8*back,join);
+            lens.transform.SetPositionAndRotation(Vector3.Lerp(lens.transform.position,eye,join),
+                Quaternion.Slerp(lens.transform.rotation,view,join));
+        }
         readonly float[] peeled=new float[SharedBattle.ShellSections];
         int lastRendTick=-1;
         void Cardiac(float age,float release)
         {
             float mutation=b.MutationAge;
-            float grow=Ease(45,118,mutation);
+            float grow=Ease(113,228,mutation);
             float phase=Repeat(b.HuntTick,b.SecondClaw?38:54);
             float Beat(float t)=>Exp(-t*t*.087f);
             float beat=Beat(phase-6)+.73f*Beat(phase-17);
-            if(b.Mutating){
-                molt=new Vector3(b.AimX,b.AimY+20,b.AimZ+5);
-                float pull=Ease(149,180,mutation);
-                var rot=Quaternion.Euler(0,-23+26*grow,4+12*grow);
-                claw.gameObject.SetActive(mutation<178);
-                claw.SetPositionAndRotation(molt+new Vector3(-42*pull,18*pull,16*pull)-rot*new Vector3(22.1f,2.6f,0),rot);
-                jaw.SetBlendShapeWeight(0,76-42*grow);
-            }
+            if(b.Mutating)MoltPose(mutation,grow);
             Vector4 near=Vector4.zero,farPlates=Vector4.zero;
             bool gashed=false;
             // Advance fracture independently on each plate. Guest snapshots
@@ -670,14 +714,17 @@ namespace ChudSelect.Frontend
             float gaze=Lerp(-.65f,.97f,search)+Ease(69,118,clock)*(.65f+.52f*Sin(time*.48f));
             float breath=Ease(86,152,clock);
             if(sun)sun.intensity=daylight*(1.04f-.34f*rise+.29f*death);
-            float fury=Ease(13,97,b.MutationAge);
+            float fury=Ease(10,91,b.MutationAge);
+            float snarl=Surge(b.MutationAge,61,28)*fury;
             shell.localScale=Vector3.one*(1.66f+.37f*fury);
             shell.position=new Vector3(130+2*breath*Sin(time*.32f),69+116*rise+breath*Sin(time),339);
             shell.rotation=Quaternion.Euler(-50+26*chin+breath*Sin(time*.55f),
                 19+3*rise+3.5f*sweep+breath*1.8f*Sin(time*.45f),-4-sweep);
             float flinch=b.Strike==0?0:Sin(PI*InverseLerp(1,54,b.Age));
             float recoil=Clamp01(b.Claw.Flash*5);
-            shell.position+=new Vector3(-48,3,-31)*fury;
+            shell.position+=new Vector3(-48,3,-31)*fury+new Vector3(-4,11,-8)*snarl;
+            shell.Rotate(4*snarl,-3*snarl,3*snarl);
+            gaze=Lerp(gaze,-.63f,Ease(50,96,b.MutationAge)-Ease(220,310,b.MutationAge));
             shell.Rotate(-6*flinch-2*recoil,3*b.Side*flinch,1.5f*b.Side*recoil);
             float blink=Max(breath*Pow(Max(0,Cos(time*1.51f)),180),Pow(flinch,4));
             Morph(face,"Blink",23*blink);
@@ -685,7 +732,7 @@ namespace ChudSelect.Frontend
             shell.Rotate(follow*Clamp(b.AimZ*.085f-1,-4,3),follow*Clamp(b.AimX*.14f,-5,5),follow*b.Side*1.2f);
             gaze=Lerp(gaze,Clamp(b.AimX*.04f,-1,1),follow);
             Morph(face,"Watch",gaze*76);
-            Morph(face,"Feelers",95-rise*52+stare*18*Sin(time*1.3f));
+            Morph(face,"Feelers",95-rise*52+stare*18*Sin(time*1.3f)+38*snarl);
             if(b.Winner==0)
             {
                 death=Clamp01(death+Time.unscaledDeltaTime*.34f);
@@ -747,6 +794,7 @@ namespace ChudSelect.Frontend
             if(jaw && jaw.sharedMesh.blendShapeCount>1)jaw.SetBlendShapeWeight(1,first?100:0);
             if(jaw)jaw.sharedMaterial.SetFloat("_Glow",b.Claw.Flash*3+(!first ? 2.4f*(1-SmoothStep(0,1,InverseLerp(0,24,Abs(age)))):0));
             if(muscle)Cardiac(age,release);
+            ichor.Molt(claw);
             danger.enabled=b.Winner<0 && (age<0 && age>=-SharedBattle.LockLead || b.Exposed);
             danger.sharedMaterial.SetColor("_BaseColor",b.Exposed?new Color(1.48f,.82f,.12f):b.RollCue(b.Me)?new Color(1.9f,.64f,.19f):new Color(3,.12f,.015f));
             inner.enabled=outer.enabled=false;
@@ -917,16 +965,7 @@ namespace ChudSelect.Frontend
             AnimateLeaves();
             float t=b.HuntTick;
             if(passage && passage.gameObject.activeSelf!=(b.Trial==0 && t<85))passage.gameObject.SetActive(b.Trial==0 && t<85);
-            if(b.Mutating){
-                float a=b.MutationAge;
-                float amount=Ease(0,26,a)*(1-Ease(134,179,a));
-                float push=Ease(14,116,a);
-                var eye=molt+new Vector3(6-5*push,-4+7*push,-21+10*push);
-                var aim=Vector3.Lerp(shell.position,molt,Ease(24,63,a));
-                lens.transform.position=Vector3.Lerp(lens.transform.position,eye,amount);
-                lens.transform.rotation=Quaternion.Slerp(lens.transform.rotation,Quaternion.LookRotation(aim-eye),amount);
-                return;
-            }
+            if(b.Mutating){MoltView(b.MutationAge);return;}
             if(t>=112){if(arriving){lens.fieldOfView=arrivalField;lens.nearClipPlane=arrivalNear;}arriving=false;return;}
             if(b.Trial>0){TrialArrival(t,feet);return;}
             lens.nearClipPlane=Lerp(.58f,arrivalNear,InverseLerp(-340,-260,t));
@@ -959,7 +998,7 @@ namespace ChudSelect.Frontend
             forearm.Dispose();brood.Dispose();impact.Dispose();
             ichor.Dispose();
             if(sky)sky.material=priorSky;
-            if(lens && arriving){lens.fieldOfView=arrivalField;lens.nearClipPlane=arrivalNear;}
+            if(lens && (arriving || b.Mutating)){lens.fieldOfView=arrivalField;lens.nearClipPlane=arrivalNear;}
             if(lens)lens.farClipPlane=far;
             if(sun){sun.transform.rotation=sunrise;sun.intensity=daylight;}
             foreach(var material in grove)if(material){material.SetFloat("_Hunt",0);if(material.HasProperty("_Pavers"))material.SetTexture("_Pavers",null);}

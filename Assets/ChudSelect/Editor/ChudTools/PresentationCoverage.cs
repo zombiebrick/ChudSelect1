@@ -94,6 +94,20 @@ namespace ChudSelect.Editor
                 report.AppendLine("REVIEW Saved Build Settings do not start RatTraining. Use Build Windows frontend.");
             foreach(string scene in AssetDatabase.FindAssets("t:Scene",new[]{"Assets/ChudSelect"}).Select(AssetDatabase.GUIDToAssetPath))
                 if(scene!=Entry)report.AppendLine("REVIEW Unregistered scene "+scene);
+            Check(report,"Shared elevation follow, landing and relocation",()=>{
+                foreach(int hz in new[]{30,60,120})
+                {
+                    var spring=new ChampionOrbit.Elevation();
+                    float last=spring.Follow(8,1f/hz);
+                    for(int i=0;i<hz;i++)
+                    {
+                        float next=spring.Follow(0,1f/hz);
+                        if(next>last+.001f || next<0 || last-next>1.5f)throw new Exception("vertical jump at "+hz);
+                        last=next;
+                    }
+                    if(last>.03f || spring.Follow(23,1f/hz,true)!=23)throw new Exception("follow did not settle");
+                }
+            });
             Check(report,"Maple cutout",()=>Asset<Texture2D>("Titan/October"));
             Check(report,"Maple shader",()=>Asset<Shader>("Titan/Maple"));
             Check(report,"Claw muscle atlas",()=>Asset<Texture2D>("Titan/SystolePaint"));

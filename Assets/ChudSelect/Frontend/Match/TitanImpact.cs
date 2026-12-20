@@ -263,7 +263,7 @@ namespace ChudSelect.Frontend
                 if(cut && previous!=int.MinValue)
                 {
                     stone.PlayOneShot(carapace,torn?.38f:.57f);
-                    if(wound)pressure.PlayOneShot(wound,torn?.74f:.46f);
+                    if(wound)pressure.PlayOneShot(wound,torn?.74f:b.SecondClaw?.69f:.46f);
                 }
             }
             for(int i=0;i<lastCut.Length;i++)
@@ -425,6 +425,19 @@ namespace ChudSelect.Frontend
             // A low rolling resonance precedes the ridge moving, followed by
             // the sharper crack of stone as the head lifts out of the bank.
             if(b.Mutating && Crossed(b.FrenzyTick+52))stone.PlayOneShot(collapse,.68f);
+            if(b.Mutating)
+            {
+                if(Crossed(b.FrenzyTick+160) || Crossed(b.FrenzyTick+190))
+                {
+                    if(carapace)stone.PlayOneShot(carapace,.42f);
+                    if(wound)pressure.PlayOneShot(wound,.35f);
+                }
+                if(Crossed(b.FrenzyTick+248))
+                {
+                    if(bedrock)wind.PlayOneShot(bedrock,.58f);
+                    if(sever)rupture.PlayOneShot(sever,.52f);
+                }
+            }
             if(b.ShellOpen && b.Exposed && bedrock){
                 int interval=b.SecondClaw?38:54;
                 int beat=now/interval*interval;

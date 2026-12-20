@@ -6,7 +6,7 @@ namespace ChudSelect
     // Keep camera orbit separate from the body heading sent to combat and Relay.
     public static class ChampionOrbit
     {
-        public static void Read(ref float yaw,ref float pitch,ref float zoom,float sensitivity,bool sword=false,float maxZoom=12f,bool arrowOrbit=true)
+        public static void Read(ref float yaw,ref float pitch,ref float zoom,float sensitivity,bool sword=false,float maxZoom=12f,bool arrowOrbit=false)
         {
             if(Cursor.lockState==CursorLockMode.Locked)
             {
@@ -16,6 +16,29 @@ namespace ChudSelect
             if(arrowOrbit)yaw+=((Input.GetKey(KeyCode.RightArrow)?1:0)-(Input.GetKey(KeyCode.LeftArrow)?1:0))*172*Time.deltaTime;
             zoom=Clamp(zoom-Input.mouseScrollDelta.y*.5f,3,maxZoom);
         }
+        // One vertical spring per view. A change of floor is continuous even
+        // when simulation drops a supporting platform in a single tick.
+        public struct Elevation
+        {
+            float height,velocity;
+            bool ready;
+            public float Follow(float target,float dt,bool relocate=false)
+            {
+                if(!ready || relocate)
+                {
+                    ready=true;
+                    velocity=0;
+                    return height=target;
+                }
+                if(dt<=0)return height;
+                // Ease small tread changes. Catch up on sustained falls, without
+                // discontinuously clamping the camera to the landing surface.
+                float lag=Abs(target-height);
+                float settle=Lerp(target<height?.23f:.17f,.105f,SmoothStep(0,1,InverseLerp(.55f,2.8f,lag)));
+                return height=SmoothDamp(height,target,ref velocity,settle,24,Min(.08f,dt));
+            }
+        }
+
         public static float Face(float pose,float aim,float x,float z,bool action,float dt)
         {
             if(action)return aim;
@@ -37,7 +60,7 @@ namespace ChudSelect
             Vector3 pivot;
             float tilt,heading,distance,extension,plunge;
             bool initialized;
-            public void Tick(Camera lens,Vector3 focus,float pitch,float yaw,float zoom,float kick,bool sprint,float dt,float diveZoom=0)
+            public void Tick(Camera lens,Vector3 focus,float pitch,float yaw,float zoom,float kick,bool sprint,float dt,float diveZoom=0,bool filtered=false)
             {
                 pitch=Clamp(pitch,-10,78);
                 zoom=Clamp(zoom,3,12);
@@ -46,7 +69,7 @@ namespace ChudSelect
                     pivot=focus; tilt=pitch; heading=yaw; distance=zoom; extension=plunge=0;
                     initialized=true;
                 }
-                float height=Lerp(pivot.y,focus.y,1-Exp(-13*dt));
+                float height=filtered?focus.y:Lerp(pivot.y,focus.y,1-Exp(-13*dt));
                 pivot=Vector3.Lerp(pivot,focus,1-Exp(-40*dt));
                 pivot.y=height;
                 float look=1-Exp(-47*dt);

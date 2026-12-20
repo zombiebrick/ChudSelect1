@@ -1006,7 +1006,7 @@ static partial class OnlineChecks
             if(phase==0)
             {
                 Check(a.Mutating && b.Mutating && !b.Exposed && a.Winner<0 && b.Side==-1,"first claw destroyed triggers mutation");
-                Pump(182);
+                Pump(SharedBattle.MutationTicks+2);
                 Check(!a.Mutating && !b.Mutating && a.ShellHealth==1 && b.ShellHealth==1,"second shell intact");
                 Pump(28-a.Age);
                 Check(a.Exposed && b.Exposed && b.SecondClaw,"mutated claw lands");

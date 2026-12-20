@@ -99,9 +99,9 @@ namespace ChudSelect.Frontend
                 float recoil=Clamp01(p.Flash*6);
                 Pose(burst,0);
                 Pose(breath,air*(1-wind));
-                float spring=p.Bite>0?InverseLerp(8,1,p.Bite):0;
+                float spring=p.Bite>0?InverseLerp(11,1,p.Bite):0;
                 float arc=Sin(PI*spring);
-                Pose(coil,wind*wind*(1-spring));
+                Pose(coil,Min(1,wind*1.6f)*(1-spring));
                 Pose(strike,Max(spring,snap*snap));
                 Pose(flinch,recoil);
                 Pose(emerge,start);
@@ -112,12 +112,12 @@ namespace ChudSelect.Frontend
                 Pose(gape,eating?chew:Max(SmoothStep(0,1,wind*1.4f),(.085f*air+.21f*recoil)*(1-snap)));
                 var heading=Quaternion.Euler(0,p.Yaw,0);
                 float rise=SmoothStep(-1,0,age/14);
-                body.position=new Vector3(p.X,game.WalkingFloor(p.X,p.Z)+p.Y+rise+.67f*arc+.09f*walk*Abs(Sin(phase))+.09f*wind+.11f*snap,p.Z)+heading*Vector3.forward*(.34f*snap-.28f*wind*(1-spring));
+                body.position=new Vector3(p.X,game.WalkingFloor(p.X,p.Z)+p.Y+rise+.88f*arc+.09f*walk*Abs(Sin(phase))+.09f*wind+.11f*snap,p.Z)+heading*Vector3.forward*(.34f*snap-.43f*wind*(1-spring));
                 // Blender's +Y mouth imports facing -Z. Apply the axis correction
                 // after the lunge so the open jaw points along the attack cone.
-                body.rotation=heading*Quaternion.Euler(-27*wind+32*spring+17*snap+21*chew,(4+walk*5)*Sin(phase),(4+6*walk)*Cos(phase))*Quaternion.Euler(0,180,0);
-                coat.SetColor("_Tint",new Color(.012f,.047f,.047f)+new Color(1.2f,.13f,.019f)*wind*wind+Color.white*Clamp01(p.Flash*5));
-                coat.SetFloat("_Glow",.25f+.23f*snap+.22f*p.Feeds+.6f*chew);
+                body.rotation=heading*Quaternion.Euler(-35*wind+44*spring+32*snap+21*chew,(4+walk*5)*Sin(phase),(4+6*walk)*Cos(phase))*Quaternion.Euler(0,180,0);
+                coat.SetColor("_Tint",new Color(.012f,.047f,.047f)+new Color(1.65f,.17f,.022f)*Min(1,wind*1.62f)+Color.white*Clamp01(p.Flash*5));
+                coat.SetFloat("_Glow",.25f+.79f*wind+.23f*snap+.22f*p.Feeds+.6f*chew);
             }
 
             public void Dispose()

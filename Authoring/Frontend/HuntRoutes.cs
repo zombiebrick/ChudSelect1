@@ -30,9 +30,39 @@ class HuntRoutes
                         foreach(string route in new[]{"duel","switch"})Run(id,route,start,lead,true);
             return;
         }
+        foreach(string id in PartySession.Heroes)Pressure(id);
         Console.WriteLine("hero route result seconds firstHitTick hp bossHp mutationTicks slamDodges peakBrood");
         foreach(string id in PartySession.Heroes)
             foreach(string route in new[]{"primary","duel","climb","switch"})Run(id,route);
+    }
+
+    static void Pressure(string id)
+    {
+        using(var party=new PartySession(true))
+        {
+            party.HostSolo("Pressure");party.SetMode("titan");party.Pick(id);party.Ready(true);
+            for(int i=0;i<240;i++)party.Tick(1f/60);
+            using(var b=new SharedBattle(party))
+            {
+                int bites=0,peak=0;
+                float pressure=0;
+                for(int i=0;i<1200 && b.HuntTick<550;i++)
+                {
+                    float before=b.Me.Hp;
+                    b.Step(1f/60,0,0,0,false,false,false,0);
+                    int active=0;
+                    if(b.Age<0 && b.HuntTick>400)pressure+=Max(0,before-b.Me.Hp);
+                    foreach(var q in b.Brood)if(q.Hp>0)
+                    {
+                        if(q.Bite==-55)bites++;
+                        if(q.Bite>0)active++;
+                    }
+                    peak=Max(peak,active);
+                }
+                Console.WriteLine($"{id} swarm bites {bites} simultaneous {peak} unattended damage {pressure:0}");
+                if(bites<2 || peak!=2 || pressure<30)throw new Exception("Hatchlings failed to harry an idle hunter before first impact");
+            }
+        }
     }
 
     static void ClawRun(string id)

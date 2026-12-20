@@ -152,6 +152,7 @@ Shader "ChudSelect/Vespers"
         half3 blood=raw*(.51+.91*direct+.44*_Throb.x);
         blood+=half3(.94,.75,.65)*(wet*1.28+rimWet*.33)*(.23+fibre.r);
         blood+=half3(.12,.004,.013)*fibre.r*(1+_Throb.x);
+        blood+=_Throb.y*(.18+.75*_Throb.x)*half3(.57,.035,.012)*(.38+fibre.r+wet);
         blood+=_Throb.z*(.28+detailFibre.r)*half3(.64,.32,.13);
         return half4(blood,1);
     }
@@ -265,7 +266,7 @@ Shader "ChudSelect/Vespers"
         // It must not add emission to the retina.
         float3 skull=mul(_FaceSpace,float4(i.ws,1)).xyz;
         half3 sky=EveningSky(-v).rgb;
-        half3 eye=IrisLight(i.paint.rgb,TransformWorldToObject(i.ws),n,v,rim,sheen,0);
+        half3 eye=IrisLight(i.paint.rgb,TransformWorldToObject(i.ws),n,v,rim,sheen,saturate(_Glow-1));
         eye=min(half3(.32,.245,.17),eye*half3(.32,.26,.20));
         half3 wetEye=lerp(half3(.017,.023,.03),eye,.59);
         float cover=smoothstep(110,148,i.ws.y);
@@ -350,7 +351,11 @@ Shader "ChudSelect/Vespers"
         col*=(.41+1.03*grain)*(1-lip.x*.78);
         col=PlateLight(col,base,i.uv,local,n,v,l.direction,rim,grain,cap,_Glow)*(.97+.26*surface);
         if(_Throb.y>0){
-            float molten=1-smoothstep(.02,.12,abs(frac(local.x*.38+grain*.53)-.5));
+            float vent=abs(frac(local.x*.38+grain*.53+surface*.17)-.5);
+            float molten=1-smoothstep(.012,.095,vent);
+            float wake=smoothstep(.0,.27,_Throb.y-.71*(1-saturate(axial(i.uv)/30)));
+            float vein=pow(1-saturate(vent*24),2)*smoothstep(.22,.74,grain);
+            col+=wake*(.25+1.4*_Throb.x)*half3(1.8,.63,.035)*(vein+.12*rim);
             col=lerp(col,col*half3(2,.24,.49)+half3(.58,.127,.017)*molten*(.55+_Throb.x),_Throb.y);
         }
         if(_Throb.w>.5){
