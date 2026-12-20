@@ -1,7 +1,7 @@
 {
-  "Lanterns-1": [
-    1026,
-    1704,
+  "LanternWest0": [
+    310,
+    520,
     [
       "Ashlar",
       "Limestone",
@@ -10,9 +10,61 @@
       "Votive"
     ]
   ],
-  "Maple-1": [
-    80824,
-    61056,
+  "LanternWest1": [
+    366,
+    604,
+    [
+      "Ashlar",
+      "Limestone",
+      "Slate",
+      "Bronze",
+      "Votive"
+    ]
+  ],
+  "LanternWest2": [
+    350,
+    580,
+    [
+      "Ashlar",
+      "Limestone",
+      "Slate",
+      "Bronze",
+      "Votive"
+    ]
+  ],
+  "MapleWest0": [
+    20556,
+    16614,
+    [
+      "Bark",
+      "Cider",
+      "Maple",
+      "Russet"
+    ]
+  ],
+  "MapleWest1": [
+    20556,
+    16714,
+    [
+      "Bark",
+      "Russet",
+      "Maple",
+      "Cider"
+    ]
+  ],
+  "MapleWest2": [
+    20556,
+    16614,
+    [
+      "Bark",
+      "Cider",
+      "Maple",
+      "Russet"
+    ]
+  ],
+  "MapleWest3": [
+    20556,
+    16714,
     [
       "Bark",
       "Cider",
@@ -40,9 +92,9 @@
       "Cider"
     ]
   ],
-  "Lanterns1": [
-    1090,
-    1800,
+  "LanternEast0": [
+    342,
+    568,
     [
       "Ashlar",
       "Limestone",
@@ -51,14 +103,66 @@
       "Votive"
     ]
   ],
-  "Maple1": [
-    80824,
-    61056,
+  "LanternEast1": [
+    366,
+    604,
+    [
+      "Ashlar",
+      "Limestone",
+      "Slate",
+      "Bronze",
+      "Votive"
+    ]
+  ],
+  "LanternEast2": [
+    382,
+    628,
+    [
+      "Ashlar",
+      "Limestone",
+      "Slate",
+      "Bronze",
+      "Votive"
+    ]
+  ],
+  "MapleEast0": [
+    20556,
+    16614,
     [
       "Bark",
       "Maple",
       "Russet",
       "Cider"
+    ]
+  ],
+  "MapleEast1": [
+    20556,
+    16714,
+    [
+      "Bark",
+      "Cider",
+      "Maple",
+      "Russet"
+    ]
+  ],
+  "MapleEast2": [
+    20556,
+    16614,
+    [
+      "Bark",
+      "Maple",
+      "Cider",
+      "Russet"
+    ]
+  ],
+  "MapleEast3": [
+    20556,
+    16714,
+    [
+      "Bark",
+      "Cider",
+      "Maple",
+      "Russet"
     ]
   ],
   "Verge1": [

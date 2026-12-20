@@ -153,6 +153,41 @@ namespace ChudSelect.Frontend
         public int TargetId {get;private set;}
         public float AimY {get;private set;}
         public int[] RuinTick {get;}=new int[13];
+        public struct Scar
+        {
+            public float X,Z,Radius;
+            public int Tick;
+        }
+        public readonly System.Collections.Generic.List<Scar> Scars=new System.Collections.Generic.List<Scar>();
+
+        public float ScarHeight(float x,float z)
+        {
+            // Overlapping cuts keep the deepest floor. Ejecta never fills a previous cut.
+            float height=0;
+            foreach(var scar in Scars)
+            {
+                float dx=x-scar.X,dz=z-scar.Z,d2=dx*dx+dz*dz;
+                if(d2>=scar.Radius*scar.Radius)continue;
+                float r=(float)Sqrt(d2)/scar.Radius;
+                float t=r<.8f?r/.8f:(1-r)*5;
+                float depth=r<.8f?Min(1.35f,.6f+.12f*scar.Radius):0;
+                float h=(depth+.4f)*t*t*(3-2*t)-depth;
+                height=h<0 || height<0?Min(h,height):Max(h,height);
+            }
+            return height;
+        }
+
+        public float WalkingFloor(float x,float z)
+        {
+            float h=Floor(x,z,RuinTick);
+            return h>0?h:ScarHeight(x,z);
+        }
+
+        void Crater(float x,float z,float radius)
+        {
+            Scars.Add(new Scar{X=x,Z=z,Radius=radius,Tick=HuntTick});
+            BreakRoute(x,z,radius);
+        }
 
         // Host-only learning. Decay old aggression and sample actual motion,
         // including slides and dashes, without reading future input commands.
@@ -251,8 +286,8 @@ namespace ChudSelect.Frontend
             AimX/=bound;AimZ/=bound;
             // A sweep follows the occupied level, including the open arch
             // below a roof. Do not redirect a gable strike to the choir.
-            AimY=SweepAttack || target.Deck>Floor(target.X,target.Z,RuinTick)+.35f
-                ?target.Deck:Floor(AimX,AimZ,RuinTick);
+            AimY=SweepAttack || target.Deck>WalkingFloor(target.X,target.Z)+.35f
+                ?target.Deck:WalkingFloor(AimX,AimZ);
             if(Age==-32)
             {
                 target.LockX=target.X;
@@ -268,13 +303,12 @@ namespace ChudSelect.Frontend
                 p.EvadeX=.5f*p.EvadeX+.5f*Clamp(p.X-p.LockX,5);
                 p.EvadeZ=.5f*p.EvadeZ+.5f*Clamp(p.Z-p.LockZ,5);
             }
-            if(!Catching)BreakRoute(AimX,AimZ);
         }
-        internal void BreakRoute(float x,float z)
+        internal void BreakRoute(float x,float z,float radius=0)
         {
             int ward=WardAt(x,z,out _);
             for(int i=0;i<RuinTick.Length;i++)
-                if(RuinTick[i]==0 && (i==ward || Length(x-SiteX(i),z-SiteZ(i))<=(i==12?4.8f:6)))RuinTick[i]=HuntTick;
+                if(RuinTick[i]==0 && (i==ward || Length(x-SiteX(i),z-SiteZ(i))<=Max(i==12?4.8f:6,radius+2)))RuinTick[i]=HuntTick;
         }
         public static float StoneX(int i,int j)=>SiteX(i)+(j==0?-4.6f:j==1?4.6f:0);
         public static float StoneZ(int i,int j)=>SiteZ(i)+(j==2?5.1f:-2.7f);
@@ -339,6 +373,7 @@ namespace ChudSelect.Frontend
             if(u==0 || u==1)return 0;
             return (float)Sin(PI*u)*8;
         }
+        ushort jointLights;
         public void LocateLimbs()
         {
             for(int i=0;i<5;i++)
@@ -350,7 +385,7 @@ namespace ChudSelect.Frontend
                 if(q==null)q=Limbs[i]=new BattlePlayer {Id=-301-i,Team=1,Champion="joint",Name="Chuddle",MaxHp=9999};
                 q.X=hook?HookTipX:side*(i<2?11.85f+.6f*stride:40+stride);
                 q.Z=hook?HookTipZ:i<2?-19.6f+stride:-14+stride*2;
-                q.Deck=hook?HookY:Floor(q.X,q.Z,RuinTick);
+                q.Deck=hook?HookDeck:WalkingFloor(q.X,q.Z);
                 q.Y=JointLift(i);
                 if(!hook && party.IsHost && soreness[i]>0 && StompIn(i)==0)
                 {
@@ -363,7 +398,7 @@ namespace ChudSelect.Frontend
                     }
                 }
                 q.Hp=(hook?HookAt>0 && HookAge>=-9 && HookAge<=48:HuntTick>=132 && q.Y<2 && (StompIn(i)<=0 || StompIn(i)>LiftTicks-15)) && Winner<0?9999:0;
-                q.Flash=Down(q.Flash);
+                q.Flash=party.IsHost?Down(q.Flash):((jointLights>>(3*i))&7)/38f;
             }
         }
         bool JointDamage(BattlePlayer source,BattlePlayer limb,float amount,bool direct,int slot)
@@ -394,6 +429,16 @@ namespace ChudSelect.Frontend
         public int HookVictim {get;private set;}
         public float HookX,HookZ,HookY,HookDX,HookDZ;
         public float HookPath=>HookMode==1?Min(1,Max(0,HookAge/40f)):HookMode==2?Min(1,Max(0,HookAge/36f)):0;
+        public float HookDeck
+        {
+            get
+            {
+                if(HookAt<=0 || HookAge<=0 || HookMode==2)return HookY;
+                float t=Min(1,HookAge/(HookMode==1?6f:18f));
+                float surface=WalkingFloor(HookTipX,HookTipZ);
+                return HookY+Min(0,surface-HookY)*t*t*(3-2*t);
+            }
+        }
         public float HookTipX=>HookX+HookDX*HookPath;
         public float HookTipZ=>HookZ+HookDZ*HookPath;
         int nextHunt,hookMask;
@@ -473,15 +518,15 @@ namespace ChudSelect.Frontend
                         ParryHook(p);
                         return;
                     }
-                BreakRoute(x,z);
+                Crater(x,z,crusherRadius);
             }
-            else if(HookMode==1 && HookAge%6==0)BreakRoute(x,z);
+            else if(HookMode==1 && HookAge%6==0)Crater(x,z,2.65f);
             for(int i=0;i<Players.Count;i++)
             {
                 var p=Players[i];
                 if((hookMask&(1<<i))!=0 || p.Build==null || p.Hp<=0 || p.Protected)continue;
                 if(Length(p.X-x,p.Z-z)>(HookMode==3?crusherRadius:2.65f))continue;
-                if(HookMode!=3 && (Abs(p.Deck+p.Y-HookY)>1.1f || BehindStone(p.X,p.Z,x,z)))continue;
+                if(HookMode!=3 && (Abs(p.Deck+p.Y-HookDeck)>1.1f || BehindStone(p.X,p.Z,x,z)))continue;
                 hookMask|=1<<i;
                 if(p.GuardTicks>0)
                 {
@@ -552,6 +597,22 @@ namespace ChudSelect.Frontend
                 }
             }
             if(Age==0 && Strike>0)RememberImpact();
+            if(Age==0 && !Catching)
+            {
+                Crater(AimX,AimZ,Strike==0?6:SweepAttack?Max(4.6f,SweepWidth+1):SlamRadius);
+                // Rake the earth under the approaching palm. A sweep up on a
+                // parapet tears down the parapet without cutting a trench in mid-air.
+                if(Strike>0 && SweepAttack && AimY<=.4f)
+                {
+                    float dx=Side*(float)Cos(Heading*Rad),dz=Side*(float)Sin(Heading*Rad);
+                    for(int j=1;j<=4;j++)
+                    {
+                        float x=AimX+dx*j*3.3f,z=AimZ+dz*j*3.3f;
+                        if(Length(x,z)>CourtRadius)break;
+                        Crater(x,z,3.95f-j*.32f);
+                    }
+                }
+            }
             if(Age>0)AimY=Min(AimY,Max(Ledge(AimX,AimZ),AimY-.21f));
             Claw.Deck=Exposed?AimY:0;
             Claw.X=Exposed?AimX:100;
@@ -626,7 +687,7 @@ namespace ChudSelect.Frontend
                     q.Bite=-55;
                     foreach(var p in Players)
                     {
-                        if(p.Build==null || p.Hp<=0 || Abs(p.Deck+p.Y-Floor(q.X,q.Z,RuinTick))>.74f || !HitArea(p,q.X,q.Z,q.Yaw,2.15f,.48f))continue;
+                        if(p.Build==null || p.Hp<=0 || Abs(p.Deck+p.Y-WalkingFloor(q.X,q.Z))>.74f || !HitArea(p,q.X,q.Z,q.Yaw,2.15f,.48f))continue;
                         if(p.GuardTicks>0)
                         {
                             Hurt(p,q,q.Hp);
@@ -675,7 +736,11 @@ namespace ChudSelect.Frontend
             output.Write(HookAt);output.Write((byte)HookMode);output.Write((sbyte)HookSide);output.Write(HookVictim);
             Coord(HookX);Coord(HookZ);Coord(HookY);Coord(HookDX);Coord(HookDZ);
             foreach(int until in soreness)output.Write((ushort)Max(0,until-HuntTick));
-            output.Write((ushort)0);
+            // Five three-bit joint flashes fit the reserved word.
+            int flashes=0;
+            for(int i=0;i<5;i++)
+                flashes|=(int)Min(7,Ceiling((Limbs[i]?.Flash??0)*38))<<(i*3);
+            output.Write((ushort)flashes);
             output.Write((sbyte)Round(Heading*2));output.Write((byte)Round(SweepWidth*20));output.Write((byte)Round(SlamRadius*20));
             output.Write(TargetId);output.Write((byte)Pattern);Coord(AimY);
             // Fragment flight completes well within 254 ticks. Preserve
@@ -699,7 +764,7 @@ namespace ChudSelect.Frontend
             HookX=r.ReadInt16()*.01f;HookZ=r.ReadInt16()*.01f;HookY=r.ReadInt16()*.01f;
             HookDX=r.ReadInt16()*.01f;HookDZ=r.ReadInt16()*.01f;
             for(int i=0;i<4;i++)soreness[i]=r.ReadUInt16();
-            r.ReadUInt16();
+            jointLights=r.ReadUInt16();
             Heading=r.ReadSByte()*.5f;SweepWidth=r.ReadByte()/20f;SlamRadius=r.ReadByte()/20f;
             TargetId=r.ReadInt32();Pattern=r.ReadByte();AimY=r.ReadInt16()*.01f;
             HuntTick=r.ReadInt32();

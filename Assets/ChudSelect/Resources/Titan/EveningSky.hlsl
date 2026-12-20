@@ -28,13 +28,13 @@
      Light sun=GetMainLight();
      float a=saturate(dot(d,sun.direction));
      float h=smoothstep(.08,.73,d.y);
-     float3 col=lerp(float3(.9,.425,.24),float3(.095,.136,.32),h);
-     float3 cloudCol=lerp(float3(.81,.47,.38),float3(.155,.106,.154),smoothstep(.36,.72,cloud));
+     float3 col=lerp(float3(.58,.284,.19),float3(.095,.136,.32),h);
+     float3 cloudCol=lerp(float3(.62,.37,.31),float3(.078,.061,.113),smoothstep(.36,.72,cloud));
      col=lerp(col,cloudCol,smoothstep(.32,.52,cloud));
-     col+=float3(1,.4,.105)*(pow(a,12)*.29+pow(a,85)*.78+pow(a,900)*1.92+smoothstep(.99952,.99978,a)*14)*(1-.75*smoothstep(.44,.72,cloud));
+     col+=float3(1,.4,.105)*(pow(a,12)*.12+pow(a,85)*.35+pow(a,900)*.84+smoothstep(.99952,.99978,a)*1.6)*(1-.75*smoothstep(.44,.72,cloud));
      col+=float3(.61,.177,.04)*pow(a,7)*exp(-abs(cloud-.435)*17);
      float3 floorCol=lerp(float3(.09,.085,.131),float3(.8,.409,.25),smoothstep(.27,.68,cloud));
      floorCol+=float3(.72,.49,.33)*smoothstep(.53,.74,cloud);
      float3 horizon=lerp(float3(.49,.28,.24),floorCol,smoothstep(.02,.25,-d.y));
-     return half4(lerp(horizon,col,smoothstep(.04,.33,d.y)),1);
+     return half4(min(float3(1.32,1.12,1.05),lerp(horizon,col,smoothstep(.04,.33,d.y))),1);
  }

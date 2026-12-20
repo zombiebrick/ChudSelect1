@@ -1,0 +1,16 @@
+idle 520 HP 2160 damage 0 height 0 winner -1
+idle 900 HP 2160 damage 0 height 0 winner -1
+idle 1088 HP 2160 damage 0 height 0 winner -1
+idle 1124 HP 1730 damage 0 height -1.15199995040894 winner -1
+hold 1134 HP 1730 damage 0 height -1.15199995040894 winner -1
+idle 1176 HP 1730 damage 150 height -1.15199995040894 winner -1
+idle 1332 HP 1481 damage 150 height 0 winner -1
+idle 1352 HP 876 damage 150 height -0.419999986886978 winner -1
+idle 1360 HP 876 damage 150 height -1.34972131252289 winner -1
+idle 1382 HP 948 damage 150 height -1.34972131252289 winner -1
+idle 1470 HP 844 damage 150 height -1.34972131252289 winner -1
+lose 1535 HP 0 damage 150 height -1.34972131252289 winner 1
+retry 1595 HP 2160 damage 0 height 0 winner -1
+win 1660 HP 2160 damage 1660 height 0 winner 0
+edit
+Closing worker

@@ -10,7 +10,11 @@ Start a solo hunt or join a private party with matching builds. Stay in formatio
 * The walk takes six seconds and allows small movement adjustments. The camera turn and return take just under five seconds. Repeated attacks use host-side prediction and per-player memory. The first western bell tower strike remains staged.
 * Manual review still matters for enjoyment, touch of the controls, real-party timing, GPU headroom and sound levels. The loopback checks do not render a guest camera. The artwork is a real-time interpretation of the supplied reference.
 
-## Captured on the isolated worker
+## Latest destruction pass
+
+[Watch the slam](Impact.mp4) · [Craters, stair collapse, lighting and paired route tests](Impact/README.md)
+
+## Earlier catch build
 
 [Opening and first catch, 21.6 seconds](Procession.mp4) · [Early joint attack](EarlyStrike.png) · [Play coverage](Play.txt) · [Selected offline checks](Contracts.txt) · [Route matrix](Routes.txt)
 

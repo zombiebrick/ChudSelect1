@@ -170,7 +170,6 @@ namespace ChudSelect.Frontend
 
         const float Dt=1f/60,Rad=(float)(PI/180);
         readonly PartySession party;
-        readonly bool cove;
         public bool Practice {get;}
         float remaining,sendTimer,time;
         bool disposed;
@@ -182,20 +181,19 @@ namespace ChudSelect.Frontend
             this.party=party;
             output=new BinaryWriter(stream);
             Titan=party.Mode=="titan";
-            cove=party.Mode=="cove" || Titan;
             Practice=party.Mode=="training" || Titan;
             for(int i=0;i<party.Members.Count;i++)
             {
                 var m=party.Members[i];
-                int team=cove?0:i%2;
-                float column=cove?i:i/2;
+                int team=Titan?0:i%2;
+                float column=Titan?i:i/2;
                 var p=new BattlePlayer
                 {
                     Id=m.Id,Name=m.Name,Champion=m.Champion,Team=team,Build=new AramBuild(m.Champion),
                     MaxHp=m.Champion=="rat"?1670:m.Champion=="pickle"?2160:m.Champion=="kaiser"?1950:
                           m.Champion=="crab"?1780:1520,
                     BaseX=(column%2==0?-1:1)*4*(int)((column+1)/2),
-                    BaseZ=Titan?-14:cove?-8:team==0?-6:6,BaseYaw=team*180
+                    BaseZ=Titan?-14:team==0?-6:6,BaseYaw=team*180
                 };
                 if(Titan)p.Width=p.Depth=CourtRadius;
                 if(Practice)p.Build.Gold=0;
@@ -203,16 +201,16 @@ namespace ChudSelect.Frontend
                 Players.Add(p);
                 if(m.Id==party.Me.Id) Me=p;
             }
-            if(cove)
+            if(Titan)
             {
                 var boss=new BattlePlayer {Id=0,Name="Chuddle Crab",Champion="boss",Team=1,BaseYaw=180,
-                                           MaxHp=Titan?820+840*Players.Count:2400+1500*Players.Count};
+                                           MaxHp=820+840*Players.Count};
                 boss.Spawn();
-                if(Titan){HuntTick=-Prelude;PrepareBrood();Claw=boss;boss.X=100;boss.Z=100;}
+                HuntTick=-Prelude;PrepareBrood();Claw=boss;boss.X=100;boss.Z=100;
                 Players.Add(boss);
             }
             if(party.Mode=="aram")StartLane();
-            else if(!cove && Players.Count==1)
+            else if(!Titan && Players.Count==1)
             {
                 Players.Add(LocalArena.PracticeTarget());
             }
@@ -232,12 +230,31 @@ namespace ChudSelect.Frontend
         public bool EnteringCourt=>Titan && HuntTick<112 && procession;
         bool procession;
 
-        // Live matches and replays enter through the keep. Isolated combat
-        // fixtures can start on the court without simulating the approach.
-        public void BeginProcession()
+        // Stop sending this result before the party begins the new revision.
+        public bool RetryHunt()
+        {
+            if(disposed || !Titan || Winner<0 || !party.IsHost || party.Phase!=PartyPhase.Playing)return false;
+            Dispose();
+            party.RestartHunt();
+            return true;
+        }
+
+#if UNITY_EDITOR
+        public void WorkshopFinishHunt(bool win)
+        {
+            if(!Titan || !party.IsHost || party.Members.Count!=1 || Winner>=0 || EnteringCourt)
+                throw new InvalidOperationException("Requires an active solo hunt in the court");
+            if(win)Hurt(Me,Claw,100000,titanCounter:true);
+            else Hurt(Claw,Me,100000);
+        }
+#endif
+
+        // Retries start on the first controllable frame in the court.
+        public void BeginProcession(bool retry=false)
         {
             if(!Titan || procession)return;
             procession=true;
+            if(retry){HuntTick=112;LocateLimbs();return;}
             HuntTick=-Prelude-PassageTicks;
             foreach(var p in Players)if(p.Build!=null)
             {
@@ -381,13 +398,13 @@ namespace ChudSelect.Frontend
             float a=Abs(x);
             if(RuinTick[12]==0 && a<=5.5f && Abs(z-27)<=1.1f)
                 return 21+(x>2.75f?.32f:1)*Max(0,3.35f-a*.618f);
-            if(Abs(z-29.5f)<=.92f)
+            if(RuinTick[12]==0 && Abs(z-29.5f)<=.92f)
             {
                 if(Abs(a-5.68f)<=.97f)return 11.97f;
                 if(Abs(a-9.18f)<=.97f)return 9.27f;
                 if(Abs(a-12.68f)<=.97f)return 7.67f;
             }
-            return Floor(x,z,RuinTick);
+            return WalkingFloor(x,z);
         }
 
         // Hold outside the face until the shoulders clear it. Keep kit-specific
@@ -407,7 +424,7 @@ namespace ChudSelect.Frontend
                 float dx=p.MoveX/len,dz=p.MoveZ/len;
                 float tx=p.X+dx*.86f,tz=p.Z+dz*.86f;
                 float top=Ledge(tx,tz);
-                if(top<=p.Deck+.85f || top<=Ledge(x-dx*.85f,z-dz*.85f)+.85f)return false;
+                if(top<=.4f || top<=p.Deck+.85f || top<=Ledge(x-dx*.85f,z-dz*.85f)+.85f)return false;
                 p.LandingX=tx;p.LandingZ=tz;
                 p.Mantle=top;
                 p.GripTicks=0;
@@ -453,8 +470,8 @@ namespace ChudSelect.Frontend
                 bool chapel=Abs(p.Z-29.5f)<=.92f && h>7;
                 bool facade=h>=21 && a>.74f;
                 if(pier || chapel || facade){p.X=x;p.Z=z;}
-                h=Floor(p.X,p.Z,RuinTick);
-                if(h>p.Deck+.35f)h=0;
+                h=WalkingFloor(p.X,p.Z);
+                if(h>p.Deck+.35f)h=ScarHeight(p.X,p.Z);
             }
             p.Deck=Max(h,p.Deck-.21f);
         }
@@ -621,19 +638,15 @@ namespace ChudSelect.Frontend
                 return;
             }
             bool launched=AdvanceLaunch(p);
-            // Freeze a pending boss slam until the boss lands.
-            if(p.Id==0 && launched){p.Speed=0;return;}
             if(p.Pending>0)
             {
                 p.Pending=p.ChompWindup && p.Pending<=Dt+.000001f?0:Down(p.Pending);
                 if(p.Pending<=0)
                 {
-                    if(p.Id==0) Sweep(p,6,-1,220,.45f,1);
-                    else Bite(p);
+                    Bite(p);
                     if(p.ClashTicks>0)return;
                 }
             }
-            if(p.Id==0) { if(Players.Exists(q=>q.Build!=null && q.Augments.Count>0))Boss(p); return; }
             if(!launched)
             {
                 p.Vertical-=22*Dt;
@@ -963,33 +976,6 @@ namespace ChudSelect.Frontend
             p.Cast++;
             p.Pose=skill==0?.23f:.45f;
             if(skill!=0) p.Cd[0]=Max(p.Build!=null && p.Champion=="kaiser"?p.Pose:.28f,p.Cd[0]);
-        }
-
-        void Boss(BattlePlayer p)
-        {
-            float nearest=100;
-            BattlePlayer target=null;
-            foreach(var q in Targets)
-                if(q.Team==0 && q.Hp>0 && Distance(p,q)<nearest)
-                { nearest=Distance(p,q); target=q; }
-            p.Speed=0;
-            if(target==null || p.Pending>0) return;
-            p.Yaw=(float)Atan2(target.X-p.X,target.Z-p.Z)/Rad;
-            if(nearest<5 && p.Cd[1]==0)
-            {
-                Cue(p,1,p.Hp<p.MaxHp*.5f?1.35f:2.1f);
-                p.Pending=p.Pose=.65f;
-            }
-            else if(nearest>2.6f && p.RootTicks==0)
-            {
-                p.Speed=p.Hp<p.MaxHp*.5f?5:3.5f;
-                Dash(p,p.Speed*Dt);
-            }
-            else if(nearest<=2.6f && p.Cd[0]==0)
-            {
-                Cue(p,0,.85f);
-                Hurt(p,target,85);
-            }
         }
 
         static void Dash(BattlePlayer p,float length)
@@ -1483,7 +1469,7 @@ namespace ChudSelect.Frontend
             if(target.Id!=0)
             {
                 AwardKill(source,target);
-                if(cove && Players.TrueForAll(q=>q.Id==0 || q.Hp<=0)) Winner=1;
+                if(Titan && Players.TrueForAll(q=>q.Id==0 || q.Hp<=0)) Winner=1;
                 return;
             }
             if(Titan)
@@ -1597,6 +1583,40 @@ namespace ChudSelect.Frontend
             Send();
             if(party.Members.Count>1)SendProgress();
             SendImpacts();
+            if(Titan && party.Members.Count>1)SendScars();
+        }
+
+        // Party traffic is reliable and ordered. A replacement battle starts
+        // with an empty cursor. Keep large rake bursts below 960 base64 chars.
+        int sentScars;
+        void SendScars()
+        {
+            while(sentScars<Scars.Count)
+            {
+                stream.Position=0;
+                output.Write((byte)6);
+                output.Write(sentScars);
+                int end=Min(sentScars+44,Scars.Count);
+                while(sentScars<end)
+                {
+                    var scar=Scars[sentScars++];
+                    output.Write(scar.X);output.Write(scar.Z);output.Write(scar.Radius);output.Write(scar.Tick);
+                }
+                Send();
+            }
+        }
+
+        void ReadScars(int sender,BinaryReader r,int length)
+        {
+            if(!Titan || party.IsHost || sender!=1 || length<21 || (length-5)%16!=0 || r.ReadInt32()!=Scars.Count)return;
+            for(int i=5;i<length;i+=16)
+            {
+                float x=r.ReadSingle(),z=r.ReadSingle(),radius=r.ReadSingle();
+                int tick=r.ReadInt32();
+                if(!(Abs(x)<=100 && Abs(z)<=100 && radius>0 && radius<=8 && tick>0 && tick<=HuntTick))return;
+                Scars.Add(new Scar{X=x,Z=z,Radius=radius,Tick=tick});
+            }
+            LocateLimbs();
         }
 
         // Keep the actor and wave snapshots fixed size. Emit only changed readouts.
@@ -1660,6 +1680,7 @@ namespace ChudSelect.Frontend
             using(var r=new BinaryReader(new MemoryStream(bytes)))
             {
                 int kind=r.ReadByte();
+                if(kind==6){ReadScars(sender,r,bytes.Length);return;}
                 if(kind==5){ReadImpacts(sender,r,bytes.Length);return;}
                 if(kind>=3){ReceiveProgress(sender,kind,r,bytes.Length);return;}
                 if(party.IsHost)

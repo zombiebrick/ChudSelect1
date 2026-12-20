@@ -40,7 +40,7 @@ namespace ChudSelect.Frontend
             Caption(x+112,6,54,battle.Scores[1-p.Team].ToString(),Enemy,18);
             Caption(x,9,178,battle.Ready?objective:"Synchronizing…",Parchment,14);
         }
-        string MatchGoal=>battle.Titan?"Slay Chuddle":battle.Lane?"Destroy the nexus":mode=="cove"?"Defeat Chuddle Crab":"Training    •    Sparring";
+        string MatchGoal=>battle.Titan?"Slay Chuddle":battle.Lane?"Destroy the nexus":"Training    •    Sparring";
         void ArenaTarget(float x,BattlePlayer p)
         {
             foreach(var npc in battle.Players)
@@ -252,11 +252,32 @@ namespace ChudSelect.Frontend
             Box(center,y-7,514,1,Brass);
             Caption(center,y-33,508,detail,Parchment,12);
         }
+        static readonly Color HuntWine=new Color32(65,13,17,245);
+        void HuntVitals(BattlePlayer p)
+        {
+            // Keep the champion's painted portrait surround, ending at the inventory divider.
+            if(frameArt)GUI.DrawTextureWithTexCoords(new Rect(8,6,259,68),frameArt,new Rect(0,0,518f/720,1));
+            else Box(138,10,254,60,HuntWine);
+            inventory.Draw(new Rect(18,12,56,56));
+            Jewel(64,58,24,Ink);
+            Caption(64,49,24,p.Level.ToString(),Gold,11);
+            float shield=p.Shield+p.Bark;
+            Caption(168,13,177,FrontDoor.ScoreHero(p.Champion).Split(' ')[0].ToUpperInvariant(),Gold,14);
+            Caption(168,31,177,CeilToInt(p.Hp)+" / "+CeilToInt(p.MaxHp)+(shield>0?"    +"+CeilToInt(shield)+" shield":""),Parchment,12);
+            Box(168,51,174,10,Ink);
+            float hp=170*Clamp01(p.Hp/HealthScale(p));
+            Box(83+hp/2,52,hp,8,new Color32(231,179,101,255));
+            Box(83+hp/2,52,hp,3,Parchment);
+            ShieldSegment(p,83,52,170,8);
+            for(int i=1;i<8;i++)Box(83+170*i/8f,52,1,8,Ink);
+            RatHud.Stamp(3,83,62,170,2,Gold,0,p.Level>=18?1:p.Xp/(90f+17*p.Level));
+        }
         void DrawLoadout(float w,float h,BattlePlayer p)
         {
             var b=p.Build;
             int hero=p.Champion=="rat"?0:p.Champion=="burger"?1:p.Champion=="pickle"?2:p.Champion=="crab"?3:4;
-            float x=Round(w*.5f-(battle.Practice?360:310)),y=h-142;
+            bool hunt=battle.Titan;
+            float x=Round(w*.5f-(hunt?320:battle.Practice?360:310)),y=h-(hunt?123:142);
             Color tone=hero==2?new Color(.59f,.89f,.42f):hero==0?new Color(1,.68f,.34f):
                 hero==1?new Color(1,.49f,.27f):hero==3?new Color(.51f,.81f,1):Gold;
             string control=ControlState(p);
@@ -265,13 +286,22 @@ namespace ChudSelect.Frontend
                 RatHud.Stamp(0,w*.5f-164,y-31,328,36,Slate);
                 Caption(w*.5f,y-24,305,control+(p.Stun>0?(p.Champion=="pickle" && (p.Cd[0]>0 || p.Stage>0 || p.EFrame>=0 || p.Heavy>0 || p.Smash>0 || p.Hurl>0 || p.Leap>0)?"    •    Cast paused":"    •    Cannot cast"):"    •    Can still cast"),p.Stun>0?Gold:Ally,14);
             }
-            if(!battle.Practice)Stats(x-58,y,p,tone);
-            if(frameArt)GUI.DrawTexture(new Rect(x,y,720,136),frameArt);
-            inventory.Draw(new Rect(x+20,y+12,112,112));
-            RatHud.Stamp(5,x+95,y+87,36,36,Ink);
-            RatHud.Stamp(6,x+95,y+87,36,36,Gold);
-            Caption(x+113,y+94,33,p.Level.ToString(),Gold,15);
             float center=x+320;
+            if(hunt)
+            {
+                HuntVitals(p);
+                RatHud.Stamp(0,center-244,y+17,488,111,HuntWine);
+                RatHud.Stamp(3,center-176,y+24,352,1,Gold);
+            }
+            else
+            {
+                if(!battle.Practice)Stats(x-58,y,p,tone);
+                if(frameArt)GUI.DrawTexture(new Rect(x,y,720,136),frameArt);
+                inventory.Draw(new Rect(x+20,y+12,112,112));
+                RatHud.Stamp(5,x+95,y+87,36,36,Ink);
+                RatHud.Stamp(6,x+95,y+87,36,36,Gold);
+                Caption(x+113,y+94,33,p.Level.ToString(),Gold,15);
+            }
             void Bar(float top,float fraction,Color tint,string title,bool health=false)
             {
                 Box(center,y+top,356,15,Ink);
@@ -289,7 +319,7 @@ namespace ChudSelect.Frontend
                 Caption(center,y+top-3,350,title,Color.white,12);
             }
             float shield=p.Shield+p.Bark;
-            Bar(15,p.Hp/HealthScale(p),new Color(.09f,.54f,.28f),CeilToInt(p.Hp)+" / "+CeilToInt(p.MaxHp)+" HP"+(shield>0?"    +"+CeilToInt(shield)+" shield":""),true);
+            if(!hunt)Bar(15,p.Hp/HealthScale(p),new Color(.09f,.54f,.28f),CeilToInt(p.Hp)+" / "+CeilToInt(p.MaxHp)+" HP"+(shield>0?"    +"+CeilToInt(shield)+" shield":""),true);
             if(hero==0)
             {
                 var k=p.Rat;
@@ -329,8 +359,8 @@ namespace ChudSelect.Frontend
                 bool erupt=i==0 && planted>0 && ready;
                 if(i>0)Jewel(u-45,v,7,tone);
                 if(erupt)RatHud.Stamp(4,u-39,v-39,78,78,Gold);
-                RatHud.Stamp(1,u-27,v-27,54,54,erupt?new Color(.68f,.34f,.04f):Slate);
-                RatHud.Stamp(2,u-27,v-27,54,54,ready?tone:Color.gray);
+                RatHud.Stamp(1,u-27,v-27,54,54,erupt?new Color(.68f,.34f,.04f):hunt?HuntWine:Slate);
+                RatHud.Stamp(2,u-27,v-27,54,54,ready?(hunt?Gold:tone):Color.gray);
                 GUI.color=erupt?Color.white:ready?Parchment:new Color(.5f,.52f,.56f,.4f);
                 var rect=new Rect(u-15,v-16,30,30);
                 FrontDoor.DrawAbility(hero,i,rect,form);
@@ -365,8 +395,8 @@ namespace ChudSelect.Frontend
                 string name=hero==4 && i==0?(p.Charging?"RELEASE":p.Divine?"Divine Fault":"Fault Line"):erupt?"ERUPT NOW":abilities[form?5:hero][i];
                 Caption(u,v+29,92,name,erupt?Gold:ready?Parchment:Color.gray,name.Length>12?10:11);
             }
-            RatHud.Stamp(3,x+144,y+119,352,3,Gold,0,p.Level>=18?1:p.Xp/(90f+17*p.Level));
-            if(battle.Practice)
+            if(!hunt)RatHud.Stamp(3,x+144,y+119,352,3,Gold,0,p.Level>=18?1:p.Xp/(90f+17*p.Level));
+            if(!hunt && battle.Practice)
             {
                 float u=x+604;
                 Box(u,y+18,162,101,Slate);
@@ -377,7 +407,7 @@ namespace ChudSelect.Frontend
                 Caption(u,y+78,156,p.Hits+" hits",Parchment,12);
                 Caption(u,y+95,156,(p.Hits>0?RoundToInt(p.Damage/p.Hits):0)+" average per hit",Parchment,11);
             }
-            else for(int i=0;i<6;i++)
+            else if(!hunt)for(int i=0;i<6;i++)
             {
                 int id=b.Slots[i];
                 float u=x+548+i%3*56,top=y+18+i/3*51;

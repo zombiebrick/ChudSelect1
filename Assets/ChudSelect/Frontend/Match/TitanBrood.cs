@@ -38,7 +38,7 @@ namespace ChudSelect.Frontend
                 if(key>=0)skin.SetBlendShapeWeight(key,100*amount);
             }
 
-            public void Sample(BattlePlayer p,int tick,int slot,int[] ruins)
+            public void Sample(BattlePlayer p,int tick,int slot,SharedBattle game)
             {
                 if(p==null || p.Hp<=0)
                 {
@@ -67,7 +67,7 @@ namespace ChudSelect.Frontend
                 Pose(gape,Max(wind,.12f+.1f*Sin(phase)));
                 var heading=Quaternion.Euler(0,p.Yaw,0);
                 float rise=SmoothStep(-1,0,age/14);
-                body.position=new Vector3(p.X,SharedBattle.Floor(p.X,p.Z,ruins)+p.Y+rise+.19f*wind+.11f*snap,p.Z)+heading*Vector3.forward*(.65f*snap-.1f*wind);
+                body.position=new Vector3(p.X,game.WalkingFloor(p.X,p.Z)+p.Y+rise+.19f*wind+.11f*snap,p.Z)+heading*Vector3.forward*(.65f*snap-.1f*wind);
                 // Blender's +Y mouth imports facing -Z. Apply the axis correction
                 // after the lunge so the open jaw points along the attack cone.
                 body.rotation=heading*Quaternion.Euler(-24*wind+14*snap,4*Sin(phase),4*Cos(phase))*Quaternion.Euler(0,180,0);
@@ -97,7 +97,7 @@ namespace ChudSelect.Frontend
             // The authoritative clock freezes at victory. Finish only the visual fall.
             if(b.Winner>=0)aftermath=Min(40,aftermath+Time.unscaledDeltaTime*60);
             for(int i=0;i<Min(swarm.Length,b.Brood.Length);i++)
-                swarm[i]?.Sample(b.Winner>=0?null:b.Brood[i],b.HuntTick+(int)aftermath,i,b.RuinTick);
+                swarm[i]?.Sample(b.Winner>=0?null:b.Brood[i],b.HuntTick+(int)aftermath,i,b);
         }
 
         public void Dispose()

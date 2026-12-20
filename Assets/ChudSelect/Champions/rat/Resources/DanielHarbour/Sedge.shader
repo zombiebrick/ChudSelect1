@@ -10,11 +10,14 @@ Shader "ChudSelect/Daniel/Sedge"
             #pragma vertex Vert
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
+            #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
             #pragma fragment Frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "Grove.hlsl"
             float4 _Lamp;
             float4 _Walker;
+            TEXTURE2D(_TitanCut); SAMPLER(sampler_TitanCut);
+            float _TitanExcavation;
             struct Varying { float4 pos:SV_POSITION; half3 paint:COLOR;float3 world:TEXCOORD0; };
             Varying Vert(float3 root:POSITION, float2 uv:TEXCOORD0, float2 eventData:TEXCOORD1, half4 paint:COLOR)
             {
@@ -40,6 +43,10 @@ Shader "ChudSelect/Daniel/Sedge"
                 Light sun=GetMainLight(TransformWorldToShadowCoord(i.world));
                 half forward=pow(saturate(dot(sun.direction,normalize(i.world-_WorldSpaceCameraPos))),3);
                 half3 shade=half3(.25,.35,.49)+sun.shadowAttenuation*sun.color*(.48+.31*forward);
+                if(_TitanExcavation>.5){
+                    clip(.21-SAMPLE_TEXTURE2D(_TitanCut,sampler_TitanCut,i.world.xz/144.375+.5).r);
+                    shade*=GetScreenSpaceAmbientOcclusion(GetNormalizedScreenSpaceUV(i.pos)).indirectAmbientOcclusion;
+                }
                 shade+=lantern(i.world,half3(0,1,0),_Lamp.xyz);
                 return half4(horizon(i.world,i.paint*shade,sun.direction),1);
              }

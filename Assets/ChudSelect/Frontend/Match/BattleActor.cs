@@ -19,8 +19,7 @@ namespace ChudSelect.Frontend
         public BattlePlayer State;
         public Vector3 Position;
         public float Damage,HitTime;
-        public bool Boss=>Id==0;
-        public float Height=>Boss?5.4f:dummy?2.55f:State.Champion=="kaiser"?3.7f:3;
+        public float Height=>dummy?2.55f:State.Champion=="kaiser"?3.7f:3;
         readonly Transform dummy;
         readonly BattlePlayer trainee;
         Vector3 recoilAxis=Vector3.right;
@@ -49,7 +48,6 @@ namespace ChudSelect.Frontend
         int lastMace=-1;
         int strikeCast=-1;
         public float MaceKick {get;private set;}
-        readonly K.KacperRig crab;
         readonly RatCombat rat;
         readonly SkinnedMeshRenderer ratSkin;
         readonly RatActions actions;
@@ -85,7 +83,7 @@ namespace ChudSelect.Frontend
         readonly bool local;
         int serial,slot,previousHits;
         V walking;
-        float yaw,health,life=1,age=2,phase,move,clock,attackHeight;
+        float yaw,health,life=1,age=2,phase,move,clock;
         Vector3 castPoint,heading;
         bool jump;
         int pending;
@@ -125,10 +123,6 @@ namespace ChudSelect.Frontend
                     dummy.localPosition=Vector3.up*trainingDummy.position.y;
                     dummyScale=dummy.localScale;dummyOrigin=dummy.localPosition;dummyRest=dummy.localRotation;
                     dummy.gameObject.SetActive(true);
-                    break;
-                case "boss":
-                    crab=new K.KacperRig("titan",Body);
-                    crab.Root.localScale=Vector3.one*.103f;
                     break;
                 case "burger":
                     ben=new B.BenController(Id);
@@ -339,19 +333,6 @@ namespace ChudSelect.Frontend
             }
             var pos=new V(Position.x,Position.z);
             var fwd=new V(Body.forward.x,Body.forward.z);
-            if(crab!=null)
-            {
-                float lift=Sin(PI*Clamp01(age*1.9f));
-                crab.Pose("Hull",Sin(phase*2)*2+lift*14,0,Sin(phase)*2);
-                crab.Pose("ArmL",-28*lift,-24*lift,Sin(phase*3)*5);
-                crab.Pose("ArmR",-28*lift,24*lift,-Sin(phase*3)*5);
-                crab.Pose("FingerL",0,-32*lift);
-                crab.Pose("FingerR",0,32*lift);
-                var wing=health<State.MaxHp*.5f?44+Sin(phase*7)*9:4;
-                crab.Pose("WingL",0,0,wing);
-                crab.Pose("WingR",0,0,-wing);
-                return;
-            }
             clock+=dt;
             // Distribute visible travel over every pending pose tick. Sampling
             // the whole displacement on the first tick spikes speed and can
@@ -482,7 +463,6 @@ namespace ChudSelect.Frontend
                 castPoint=Position;
                 heading=Quaternion.Euler(0,p.Yaw,0)*Vector3.forward;
                 if(alive && slot>0 && rat==null && !(kingView && (slot==1 || slot==2 || slot==3 || slot==5)))matchParticles?.Cast(p.Champion,slot,destination,heading);
-                attackHeight=Boss?1.6f:1;
             }
             if(!alive)
             {
@@ -620,8 +600,8 @@ namespace ChudSelect.Frontend
             bool guarding=State.GuardTicks>0;
             halo.widthMultiplier=(guarding?.105f:shielded?.11f:.046f)*life;
             halo.startColor=halo.endColor=HitTime>.49f?Color.white:guarding?new Color(1,.76f,.23f):State.Burn>0?new Color(1,.42f,.03f):color;
-            float size=Boss?2.45f:shielded?1.4f:1.02f;
-            float t=Clamp01(age/(Boss&&slot==1?.65f:slot==5?.24f:.46f));
+            float size=shielded?1.4f:1.02f;
+            float t=Clamp01(age/(slot==5?.24f:.46f));
             if(pickle && local)
             {
                 bool ready=State.Cd[1]<=0 && State.EFrame<0 && State.CatchAge<0 &&
@@ -645,16 +625,10 @@ namespace ChudSelect.Frontend
                 return;
             }
             arc.enabled=State.ClashTicks==0 && !pickle && rat==null && t<1 && slot>0 && !(kingView && (slot==1 || slot==2 || slot==3 || slot==5));
-            if(arc.enabled && !Boss)
+            if(arc.enabled)
             {
                 arc.widthMultiplier=.055f*(1-t);
                 arc.startColor=arc.endColor=color;
-            }
-            if(arc.enabled && Boss)
-            {
-                bool slam=slot==1;
-                arc.widthMultiplier=slam?.09f+.16f*t:.11f*(1-t);
-                arc.startColor=arc.endColor=Color.Lerp(new Color(1,.19f,.04f,.61f),new Color(1,.84f,.22f),t);
             }
             Vector3 center=Position;
             center.y=.09f;
@@ -663,11 +637,11 @@ namespace ChudSelect.Frontend
                 float f=j/47f;
                 halo.SetPosition(j,center+new Vector3(Cos(f*2*PI),0,Sin(f*2*PI))*size);
                 if(!arc.enabled)continue;
-                bool sweep=!Boss&&slot==1||slot==5;
+                bool sweep=slot==1||slot==5;
                 float a=sweep?Lerp(-67,67,f)+38*(t-.5f):f*360;
-                float reach=Boss?(slot==1?6:Lerp(1.3f,2.6f,t)):sweep?Lerp(1.3f,4.6f,t):Lerp(.6f,slot==4?6.4f:3.8f,t);
+                float reach=sweep?Lerp(1.3f,4.6f,t):Lerp(.6f,slot==4?6.4f:3.8f,t);
                 var p=castPoint+Quaternion.Euler(0,a,0)*heading*reach;
-                p.y+=sweep?attackHeight+(f-.5f)*1.5f:.15f+.18f*Sin(f*PI*6+t*5);
+                p.y+=sweep?1+(f-.5f)*1.5f:.15f+.18f*Sin(f*PI*6+t*5);
                 arc.SetPosition(j,p);
             }
         }
@@ -744,7 +718,7 @@ namespace ChudSelect.Frontend
             ward?.Dispose();
             lightPortrait?.Dispose();packet?.Dispose();
             actions?.Dispose(); tail?.Disable(); smoke?.Dispose(); swing?.Dispose();
-            audio?.Dispose(); particles?.Dispose(); crab?.Dispose();
+            audio?.Dispose(); particles?.Dispose();
             if(Body)UnityEngine.Object.Destroy(Body.gameObject);
             if(halo)UnityEngine.Object.Destroy(halo.gameObject);
             if(arc)UnityEngine.Object.Destroy(arc.gameObject);

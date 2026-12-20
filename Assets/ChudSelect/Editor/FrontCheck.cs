@@ -97,7 +97,7 @@ namespace ChudSelect.Editor
                         Next();break;
                     case 6:
                         if(!guest.Connected || p.Members.Count!=2)return;
-                        guest.Pick("crab");guest.Say("Ready for the cove?");guest.Ready(true);
+                        guest.Pick("crab");guest.Say("Ready for the hunt?");guest.Ready(true);
                         p.Say("Training first!");Next();break;
                     case 7: if(!p.Members[1].Ready||p.Chat.Count<2)return; Shot("Party");Next();break;
                     case 8: menu.Open("mode");Next();break;
@@ -138,7 +138,7 @@ namespace ChudSelect.Editor
                         Next();break;
                     case 22:
                         if(champ==1) { if(t<2.8f)return;Shot("Lobby");step=28;elapsed=Time.time;break; }
-                        p.SetMode(champ%2==0?"cove":"aram");menu.Feature(champ);
+                        p.SetMode(champ%2==0?"titan":"aram");menu.Feature(champ);
                         p.Ready(true);if(p.Phase!=PartyPhase.Loading)throw new System.Exception("Additional solo pick");
                         Next();break;
                     case 28: menu.PreviewAbility(3);step=36;Next();break;

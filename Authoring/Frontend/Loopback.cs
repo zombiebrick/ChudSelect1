@@ -32,7 +32,9 @@ class Loopback
             a.Ready(true); host.SetMode("aram");
             Pump(host,a);
             Check(a.Mode=="aram" && !a.Me.Ready, "ignore stale ready after mode change");
-            a.SetMode("cove");
+            host.SetMode("retired");
+            Check(host.Mode=="aram" && string.Join(",",PartySession.Modes)=="training,aram,titan","only supported modes are accepted");
+            a.SetMode("titan");
             a.Ready(true);
             Pump(host,a);
             Check(a.Me.Ready && a.Mode=="aram" && a.Phase==PartyPhase.Lobby, "host authority");
@@ -68,7 +70,7 @@ class Loopback
             Pump(a);
             Check(!a.Connected && a.Error!="", "host loss");
             a.Host("Alone");
-            foreach(string mode in new[]{ "training", "aram", "cove" })
+            foreach(string mode in PartySession.Modes)
             {
                 a.SetMode(mode); a.Pick("pickle"); a.Ready(true);
                 Check(a.Phase==PartyPhase.Loading && a.Seconds==2.5f,"solo skips search in " + mode);

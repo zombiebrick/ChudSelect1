@@ -40,26 +40,32 @@ namespace ChudSelect.Frontend
         readonly BriarHitSparks sparks=new BriarHitSparks();
         MatchParticles particles;
         GroveAudio soundscape;
-        string mode;
         float bodyYaw,yaw,pitch=18,zoom=12f,kick;
         int previousDeaths;
         readonly VineAim vine=new VineAim();
         readonly ChampionOrbit.Tracker tracker=new ChampionOrbit.Tracker();
-        public void Begin(TrainingPlayer source,PartySession session)
+        internal SharedBattle HuntResult=>battle!=null && battle.Titan && battle.Winner>=0?battle:null;
+        bool waitForRetryRelease;
+        public void Begin(TrainingPlayer source,PartySession session,bool retry=false)
         {
             lens=source.view;
             trainingDummy=source.dummy;
             inventory=new AramInventory(session.Me.Champion);
             frameArt=ParishAssets.Hud(session.Me.Champion);
-            mode=session.Mode;
             battle=new SharedBattle(session){CanStand=VineAim.CanStand};
-            if(battle.Titan)battle.BeginProcession();
+            if(battle.Titan)battle.BeginProcession(retry);
+            if(retry && Application.isFocused)
+            {
+                Cursor.lockState=CursorLockMode.Locked;
+                Cursor.visible=false;
+                waitForRetryRelease=Input.GetMouseButton(0);
+            }
             if(battle.Titan){vine.Titan=true;battle.CanStand=SharedBattle.InCourt;}
             ArenaGrade.Attach(gameObject,lens,battle.Me.Champion,battle.Lane);
             if(battle.Titan)
             {
                 pitch=2;zoom=11;
-                GetComponent<ArenaGrade>()?.SelectLook(0);
+                GetComponent<ArenaGrade>()?.HuntLook();
 
             }
             if(battle.Me.Champion=="pickle")swordGrade=GetComponent<ArenaGrade>();
@@ -167,7 +173,8 @@ namespace ChudSelect.Frontend
             var skill=block?0:Input.GetKeyDown(KeyCode.Q)?1:(sword?throwNow:Input.GetKeyDown(KeyCode.E))?2:
                 (sword && battle.Me.Life>0 ? own!=null && vine.ReadHurl(lens,own.Position,true) : Input.GetKeyDown(KeyCode.C))?3:battle.Me.Champion!="kaiser" && Input.GetKeyDown(KeyCode.R)?4:0;
             bool spin=!block && !scoreVisible && sword && battle.Me.Life==0 && skill==0 && Input.GetMouseButtonDown(1);
-            bool attack=!block && !scoreVisible && Input.GetMouseButton(0);
+            if(waitForRetryRelease && !Input.GetMouseButton(0))waitForRetryRelease=false;
+            bool attack=!block && !scoreVisible && !waitForRetryRelease && Input.GetMouseButton(0);
             bool guard=!block && !scoreVisible && Input.GetKey(KeyCode.F);
             if(guard && sword)vine.Cancel();
             if(!block && !scoreVisible && battle.CanDrill && (Input.GetKeyDown(KeyCode.F8) || Input.GetKeyDown(KeyCode.F9)))
@@ -328,7 +335,7 @@ namespace ChudSelect.Frontend
         readonly List<Rect> nameplates=new List<Rect>(5);
         void OnGUI()
         {
-            if(battle==null || battle.EnteringCourt || own==null || FrontPrefs.MenuOpen || audition && audition.Open)return;
+            if(battle==null || HuntResult!=null || battle.EnteringCourt || own==null || FrontPrefs.MenuOpen || audition && audition.Open)return;
             text??=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter,fontStyle=FontStyle.Bold,richText=false};
             var saved=GUI.matrix;
             Color color=GUI.color;

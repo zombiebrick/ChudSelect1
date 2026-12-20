@@ -62,6 +62,7 @@ namespace ChudSelect.Frontend
             arm.AddComponent<MeshFilter>().sharedMesh=mesh;
             chitin=new Material(Resources.Load<Shader>("Titan/Vespers"));
             chitin.SetFloat("_Kind",5);
+            chitin.SetTexture("_Stone",Resources.Load<Texture2D>("Titan/Fossil"));
             chitin.SetTexture("_Paint",Resources.Load<Texture2D>("Titan/ClawPaint"));
             chitin.SetTexture("_Patina",Resources.Load<Texture2D>("DanielHarbour/Patina"));
             var renderer=arm.AddComponent<MeshRenderer>();
@@ -70,7 +71,7 @@ namespace ChudSelect.Frontend
             arm.SetActive(false);
         }
 
-        public void Pose(Transform claw,Transform shell,int side,bool leg=false)
+        public void Pose(Transform claw,Transform shell,int side,bool leg=false,float load=0)
         {
             if(!arm)return;
             bool visible=claw.gameObject.activeInHierarchy;
@@ -85,6 +86,7 @@ namespace ChudSelect.Frontend
             // cathedral instead of intersecting a hunter during a mirrored swing.
             Vector3 a=wrist+axis*Mathf.Clamp(span*.33f,16,105);
             Vector3 b=shoulder+new Vector3(side*1.25f,-.4f,-.25f)*Mathf.Clamp(span*.39f,20,145);
+            b+=new Vector3(side*21,63,-19)*load;
             Vector3 up=space.InverseTransformDirection(leg?claw.forward:claw.up);
             for(int j=0;j<stations.Length;j++)
             {

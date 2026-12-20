@@ -27,9 +27,9 @@ namespace ChudSelect.Frontend
         static readonly string[] names={"Daniel the Rat","Ben Burgerbuns","Sloan the Briarbound","Kacper","Crickykaiser"};
         static readonly string[] roles={"MELEE ASSASSIN","RAPID-FIRE SKIRMISHER","BRIAR KNIGHT","RANGED MAGE","IRON JUGGERNAUT"};
         static readonly string[] modes=new List<string>(PartySession.Modes).ToArray();
-        static readonly string[] titles={"Training Ground","ARAM Mayhem","Stormbreak Cove","Titan Hunt"};
+        static readonly string[] titles={"Training Ground","ARAM Mayhem","Titan Hunt"};
         const string AramGoal="Push past two towers and destroy the nexus.";
-        static readonly string[] descriptions={"Practise your kit against a moving target.",AramGoal,"Dodge the tide and defeat the guardian.","Dodge the claws and slay Chuddle in the ruined court."};
+        static readonly string[] descriptions={"Practise your kit against a moving target.",AramGoal,"Hunt a titan solo. Learn its attacks and strike back."};
         static int Hero(string id)=>Max(0,System.Array.IndexOf(ids,id));
 #if UNITY_EDITOR
         public static void CheckGallery()
@@ -42,7 +42,7 @@ namespace ChudSelect.Frontend
             for(int i=0;i<abilityNames.Length;i++)
                 if((i!=19)!=( !string.IsNullOrWhiteSpace(abilityNames[i]) && !string.IsNullOrWhiteSpace(tips[i])))
                     throw new System.InvalidOperationException("Check ability slot "+i);
-            if(string.Join(",",modes)!="training,aram,cove,titan" || titles.Length!=modes.Length ||
+            if(string.Join(",",modes)!="training,aram,titan" || titles.Length!=modes.Length ||
                descriptions.Length!=modes.Length || onlineModes.Length!=modes.Length ||
                descriptions[1]!=onlineModes[1] || !AramGoal.Contains("nexus"))
                 throw new System.InvalidOperationException("Review mode order, descriptions and ARAM objective");
@@ -226,12 +226,14 @@ namespace ChudSelect.Frontend
             ClearGuests();stage?.Dispose();stage=null;
             hall?.Dispose();hall=null;
         }
-        void EnterGame()
+        int matchRevision;
+        void EnterGame(bool retry=false)
         {
+            matchRevision=party.Revision;
             CloseStage();
             listener.enabled=false;
             foreach(var g in world) if(g) g.SetActive(true);
-            try { match=new MatchEntry(party); }
+            try { match=new MatchEntry(party,retry); }
             catch(System.Exception ex)
             {
                 Debug.LogException(ex);
@@ -274,6 +276,15 @@ namespace ChudSelect.Frontend
                 if(pendingFriends && phase==PartyPhase.Offline) { pendingFriends=false; Open("friends"); }
                 if(phase==PartyPhase.Playing)sceneAge=0;
                 if(listener.enabled && phase==PartyPhase.Loading) sound.PlayOneShot(confirm);
+            }
+            // Host and guests see a new revision without leaving Playing.
+            else if(match!=null && party.Mode=="titan" && matchRevision!=party.Revision)
+            {
+                Open("");
+                restorePointer=false;
+                match.Dispose();match=null;
+                EnterGame(true);
+                sceneAge=0;
             }
             if(Input.GetKeyDown(KeyCode.Escape))
             {

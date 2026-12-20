@@ -37,7 +37,7 @@ namespace ChudSelect.Editor
             public float maxHp;
             public bool ok;
             public string result,hero,phase;
-            public int frame,hits,charge,bladeState,life,ritual,returnTicks;
+            public int frame,hits,charge,bladeState,life,ritual,returnTicks,winner,huntTick;
             public float hp,damage,x,y,z,deck;
             public int[] ruined;
             public int eastStairs,westStairs;
@@ -192,6 +192,7 @@ namespace ChudSelect.Editor
             if(run==null || left<=0)return;
             bool first=left==run.ticks;
             string key=run.action;
+            if(first && (key=="win" || key=="lose"))b.WorkshopFinishHunt(key=="win");
             if(first && key=="gauntlet")b.ToggleGauntlet();
             if(first && key=="drill")b.NextDrill();
             int cast=first && key=="charge" && b.Me.MaceFrame<0?1:first?Array.IndexOf(new[]{"idle","q","e","c","r"},key):0;
@@ -205,6 +206,7 @@ namespace ChudSelect.Editor
         {
             var p=arena?arena.WorkshopBattle?.Me:null;
             var response=new Reply{mog=p?.MogTicks??0,flex=p?.FlexTicks??0,divine=p?.Divine??false,maceFrame=p?.MaceFrame??-1,maceSwing=p?.MaceSwing??0,facing=p?.Yaw??0,ok=ok,result=message,phase=Phase,frame=frame,
+                winner=arena?arena.WorkshopBattle?.Winner??-1:-1,huntTick=arena?arena.WorkshopBattle?.HuntTick??0:0,
                 attempts=arena?arena.WorkshopBattle?.Attempts??0:0,defences=arena?arena.WorkshopBattle?.Defences??0:0,
                 stamina=p?.GuardStamina??0,lockout=p?.GuardCooldown??0,blocks=arena?arena.BlockCues:0,clash=p?.ClashTicks??0,guard=p?.GuardTicks??0,hero=p?.Champion,hits=p?.Hits??0,hp=p?.Hp??0,maxHp=p?.MaxHp??0,damage=p?.Damage??0,
                 x=p?.X??0,y=p?.Y??0,z=p?.Z??0,deck=p?.Deck??0,
@@ -262,9 +264,14 @@ namespace ChudSelect.Editor
             switch(q.command)
             {
                 case "run":
-                    if(!new[]{"idle","tap","hold","q","charge","e","c","r","jump","spin","drill","block","gauntlet","crouch"}.Contains(q.action) ||
+                    if(!new[]{"idle","tap","hold","q","charge","e","c","r","jump","spin","drill","block","gauntlet","crouch","win","lose","retry"}.Contains(q.action) ||
                         q.ticks<1 || q.ticks>600 || Math.Abs(q.x)>1 || Math.Abs(q.z)>1)
                         throw new ArgumentException("Check action, ticks (1-600) and movement (-1 to 1)");
+                    if((q.action=="win" || q.action=="lose") && (!arena.WorkshopBattle.Titan ||
+                        arena.WorkshopBattle.EnteringCourt || arena.WorkshopBattle.Winner>=0))
+                        throw new ArgumentException("Step into an active Titan court first");
+                    if(q.action=="retry" && !arena.WorkshopBattle.RetryHunt())
+                        throw new ArgumentException("Requires a completed Titan hunt");
                     film.Clear();filmStart=q.property=="film"?frame:-1;filmLast=frame;
                     run=q;left=q.ticks;deadline=EditorApplication.timeSinceStartup+120;
                     EditorApplication.isPaused=false;return;

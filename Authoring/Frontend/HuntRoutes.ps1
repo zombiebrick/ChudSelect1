@@ -1,4 +1,4 @@
-param([switch]$Climb)
+param([switch]$Climb,[switch]$Compare)
 $test=if($Climb){"HuntClimb"}else{"HuntRoutes"}
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path "$PSScriptRoot/../..").Path
@@ -10,5 +10,6 @@ $out= "$root/Library/HuntRoutes"
 New-Item -ItemType Directory -Path $out -Force | Out-Null
 & "$bin/mono.exe" "$bin/../lib/mono/4.5/mcs.exe" -langversion:latest "-out:$out/$test.exe" "$party/PartySession.cs" "$party/PartyRelay.cs" "$party/PartyWire.cs" -r:System.Numerics.dll "-r:$bin/../../Managed/UnityEngine/UnityEngine.CoreModule.dll" "-r:$bin/../lib/mono/4.5/Facades/netstandard.dll" "$root/Assets/ChudSelect/Runtime/RatCombat.cs" "$root/Assets/ChudSelect/Runtime/RatNicotine.cs" "$party/../../Champions/pickle/PickleCombat.cs" "$party/../Match/SharedBattle.cs" "$party/../Match/LocalArena.cs" "$party/../Match/AramLane.cs" "$party/../Match/AramItems.cs" "$party/../Match/AramAugments.cs" "$PSScriptRoot/$test.cs"
 if ($LASTEXITCODE) { throw "Hunt route compilation failed" }
-& "$bin/mono.exe" "$out/$test.exe"
+if($Compare -and !$Climb){ & "$bin/mono.exe" "$out/$test.exe" compare }
+else{ & "$bin/mono.exe" "$out/$test.exe" }
 if ($LASTEXITCODE) { throw "Hunt route regression" }

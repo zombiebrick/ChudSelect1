@@ -7,6 +7,22 @@ static partial class OnlineChecks
     static void Check(bool ok,string name) { if(!ok) throw new Exception(name); Console.WriteLine("PASS "+name); }
     static PartySession host=new PartySession(true),guest=new PartySession(true);
     static SharedBattle a,b;
+    static void RetryHunt()
+    {
+        int previous=guest.Revision;
+        Check(!b.RetryHunt() && a.RetryHunt() && !a.RetryHunt(),"only host retries once");
+        Pump(24);
+        Check(guest.Revision!=previous && guest.Revision==host.Revision && guest.Phase==PartyPhase.Playing,
+              "retry reaches guest in game");
+        b.Dispose();
+        a=new SharedBattle(host);b=new SharedBattle(guest);
+        a.BeginProcession(true);b.BeginProcession(true);
+        Pump(24);
+        Check(a.Scars.Count==0 && b.Scars.Count==0,"retry clears host and guest craters");
+        Check(b.Ready && a.Winner<0 && b.Winner<0 && a.Me.Hp==a.Me.MaxHp && b.Me.Hp==b.Me.MaxHp &&
+              b.Claw.Hp==b.Claw.MaxHp && b.HuntTick>=112 && b.Me.Champion=="pickle" && a.Me.Champion=="rat",
+              "retry restores both hunters and titan at the court");
+    }
     static void Pump(int n,bool attack=false,int skill=0,float z=0,bool hostAttack=false,int hostSkill=0,float guestYaw=180,float hostYaw=0,float range=0,bool guard=false,bool hostGuard=false,bool guestQ=false,bool duck=false,bool hop=false)
     {
         for(int i=0;i<n;i++)
@@ -119,7 +135,6 @@ static partial class OnlineChecks
             Check(sim[4].Units[6].Z> -78 && sim[4].Units[6].Champion=="chuddle" && sim[4].Units[7].Champion=="knight","six actor wave snapshot");
         }
         else if(mode=="titan")Check(sim[4].Ready && sim[4].Titan && sim[4].HuntTick>100 && sim[4].Claw.MaxHp==5020,"five hunters share titan clock and armour");
-        else Check(sim[4].Players.Count==6 && sim[4].Ready && sim[4].Players[5].Cast>0,"full party receives boss with five humans");
         Check(sim[0].Players.TrueForAll(p=>p.Id==0 || p.Damage==0),"malformed inputs ignored");
         if(mode=="titan")
         {
@@ -189,6 +204,12 @@ static partial class OnlineChecks
             Pump(875-a.HuntTick);
             Check(a.HookAt>a.HuntTick && a.HookMode==(parry?1:2) && b.HookMode==a.HookMode,
                   parry?"rake after guest parries grab":"repeat successful grab");
+            if(parry)
+            {
+                int count=a.Scars.Count;
+                Pump(48-a.HookAge);
+                Check(a.Scars.Count>=count+7 && b.Scars.Count==a.Scars.Count,"rake cuts a replicated trench");
+            }
             End();
         }
         foreach(bool parry in new[]{true,false})
@@ -203,6 +224,13 @@ static partial class OnlineChecks
             Pump(26,guard:parry);
             Check((a.RuinTick[10]==0)==parry && b.RuinTick[10]==a.RuinTick[10],
                   parry?"guest parry saves rampart":"unopposed crusher destroys rampart");
+            Check(a.Scars.Count==b.Scars.Count && (b.ScarHeight(40,24)<-.9f)==!parry,"crusher crater respects parry");
+            if(!parry)
+            {
+                Pump(12);
+                Check(a.Limbs[4].Deck<-.9f && Math.Abs(a.Limbs[4].Deck-b.Limbs[4].Deck)<.02f,
+                      "crusher hitbox follows shattered rampart on both peers");
+            }
             End();
         }
     }
@@ -697,9 +725,9 @@ static partial class OnlineChecks
         }
         Check(a.Winner==1 && b.Winner==1,"nexus victory");
         End();
-        Start("cove","pickle","crab");
-        Pump(160);
-        Check(b.Players.Count==3 && b.Players[2].Cast>0 && b.Players[2].Build==null && b.Players[2].Id==0,"crab boss skips champion build and draft");
+        Start("titan","pickle","crab");
+        Pump(SharedBattle.Prelude+12);
+        Check(b.Players.Count==3 && b.Players[2]==b.Claw && b.Me.Team==b.Players[0].Team && b.Players[2].Build==null && b.Players[2].Id==0,"Titan co-op skips champion build and draft");
         Pump(28,false,3);
         Check(b.Me.Cd[3]>0,"crab heal");
         Pump(28,false,0,0,false,4);
@@ -949,10 +977,14 @@ static partial class OnlineChecks
         Pump(478+SharedBattle.Prelude);
         Check(a.TargetId==b.Me.Id && b.TargetId==a.TargetId && b.AimY==6 && b.Me.Deck==6,"exposed guest targeted on cathedral roof");
         Pump(92);
-        Check(a.RuinTick[2]==a.Impact && b.RuinTick[2]==a.Impact && b.Me.Deck==0,"church destruction and descent replicated");
+        Check(a.Scars.Count==2 && b.Scars.Count==2 && b.Scars[0].Tick==360 &&
+              b.ScarHeight(-23,13)<-1 && b.ScarHeight(-23+4.8f,13)>.39f,"bell crater and raised rim persist on guest");
+        Pump(30);
+        Check(a.RuinTick[2]==a.Impact && b.RuinTick[2]==a.Impact && b.Me.Deck<-.9f &&
+              Math.Abs(b.Me.Deck-b.ScarHeight(0,24))<.01f,"church destruction and descent replicated");
         a.Me.X=a.AimX;a.Me.Z=a.AimZ-1;
         float beforeCut=a.Claw.Hp;
-        Pump(50,hostAttack:true);
+        Pump(20,hostAttack:true);
         Check(a.Claw.Hp<beforeCut && b.Claw.Hp==a.Claw.Hp,"direct counterattack and guest health");
         Pump(43);
         for(int i=0;i<20;i++){a.Me.Z+=.1f;Pump(1);}
@@ -977,6 +1009,7 @@ static partial class OnlineChecks
         a.Claw.Hp=1;
         Pump(65,hostAttack:true);
         Check(a.Winner==0 && b.Winner==0 && b.Claw.Hp==0,"only a killing blow defeats Chuddle");
+        RetryHunt();
         End();
         Start("titan","rat","pickle");
         a.Players[1].X=0;
@@ -993,6 +1026,7 @@ static partial class OnlineChecks
         a.Me.Hp=a.Players[1].Hp=1;a.Players[1].X=0;
         Pump(610+SharedBattle.Prelude);
         Check(a.Winner==1 && b.Winner==1,"team wipe ends hunt");
+        RetryHunt();
         End();
         GuestCoverage();
         Start("titan","rat","pickle");
@@ -1007,7 +1041,7 @@ static partial class OnlineChecks
         }
         Check(a.Players.Count==2 && a.Winner<0,"survivor continues hunt after departure");
         a.Dispose();b.Dispose();
-        host.Dispose();guest.Dispose();FullRoom("titan");FullRoom("cove"); FullRoom("aram");
+        host.Dispose();guest.Dispose();FullRoom("titan"); FullRoom("aram");
     }
 }
 

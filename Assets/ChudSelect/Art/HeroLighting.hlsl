@@ -17,6 +17,16 @@ Light HeroMainLight(float3 positionWS)
     return GetMainLight(TransformWorldToShadowCoord(positionWS), positionWS, half4(1,1,1,1));
 }
 
+// Brief reflected light from a local Titan impact. Zero in all other scenes.
+float4 _TitanBounce;
+half3 TitanBounce(float3 world,half rim)
+{
+    if(_TitanBounce.w<=0)return 0;
+    float3 d=world-_TitanBounce.xyz;
+    float local=saturate(1-dot(d,d)*.16);
+    return half3(1,.64,.26)*(_TitanBounce.w*local*(.044+rim*.93));
+}
+
 struct HeroNormalOutput
 {
     float4 positionCS : SV_POSITION;

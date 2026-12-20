@@ -146,6 +146,31 @@ namespace ChudSelect.Frontend
             Border(x,y,size,size,active?gold:line);
             if(active) { Border(x-3,y-3,size+6,size+6,line); Gem(x+size*.5f,y+size,8,gold); }
         }
+        void HuntEnd(SharedBattle result)
+        {
+            blocked=false;
+            bool victory=result.Winner==result.Me.Team;
+            float y=h*.5f;
+            int seconds=Max(0,result.HuntTick-112)/60;
+            Color accent=victory?gold:new Color32(247,146,115,255);
+            Fill(0,0,w,h,A(ink,.55f));
+            Fill(0,y-166,w,332,A(ink,.76f));
+            Fill(0,y-166,w,1,line);
+            Fill(0,y+165,w,1,line);
+            Pic(new Rect(cx-51,y-217,102,102),rose,Color.white);
+            Text(cx-260,y-109,520,30,"T I T A N   H U N T",17,gold);
+            Inscription(cx-405,y-81,810,91,victory?"VICTORY":"DEFEAT",72,accent);
+            Trim(cx-186,y+17,372);
+            string detail=victory?"Chuddle slain":$"Chuddle survived with {CeilToInt(result.Claw.Hp)} HP";
+            Text(cx-355,y+28,710,38,$"{detail}    ·    {seconds/60}:{seconds%60:00}",21,ivory);
+            if(party.IsHost)
+            {
+                if(Button(cx-260,y+82,248,58,victory?"HUNT AGAIN":"RETRY",true,20))result.RetryHunt();
+            }
+            else Text(cx-305,y+82,315,58,"Waiting for the host to retry",18,dim);
+            if(Button(cx+12,y+82,248,58,party.Members.Count>1?"PARTY TO LOBBY":"BACK TO LOBBY",false,18))
+                party.ReturnToLobby();
+        }
         void OnGUI()
         {
             if(party==null)return;
@@ -163,6 +188,7 @@ namespace ChudSelect.Frontend
             GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));
             GUI.depth=-500;
             if(match==null) DrawMenu();
+            else if(panel=="" && match.HuntResult is SharedBattle result)HuntEnd(result);
             else if(panel!="")
             {
                 blocked=false;Modal();

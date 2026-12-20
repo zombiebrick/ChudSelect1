@@ -6,14 +6,25 @@ using ChudSelect.Frontend;
 
 class HuntRoutes
 {
-    static void Main()
+    static void Main(string[] args)
     {
+        if(args.Length==1 && args[0]=="compare")
+        {
+            // Pair the same champion, route origin and defensive timing. Only
+            // the decision to switch away from an unavailable leg differs.
+            Console.WriteLine("hero route result seconds firstHitTick preTowerDamage hp bossHp rakes grabs crushers counters maxDeck startLeg guardLead");
+            foreach(string id in PartySession.Heroes)
+                foreach(int start in new[]{0,1})
+                    foreach(int lead in new[]{4,8,11,16,20})
+                        foreach(string route in new[]{"duel","switch"})Run(id,route,start,lead,true);
+            return;
+        }
         Console.WriteLine("hero route result seconds firstHitTick preTowerDamage hp bossHp rakes grabs crushers counters maxDeck");
         foreach(string id in PartySession.Heroes)
             foreach(string route in new[]{"primary","duel","roofs","switch"})Run(id,route);
     }
 
-    static void Run(string id,string route)
+    static void Run(string id,string route,int start=0,int lead=11,bool compare=false)
     {
         using(var party=new PartySession(true))
         {
@@ -26,7 +37,7 @@ class HuntRoutes
             {
                 var p=b.Me;
                 if(!b.Ready || p.Champion!=id)throw new Exception("Invalid solo setup");
-                int first=-1,tick=0,grab=0,guarded=0,prev=0,held=0,leg=route=="roofs"?2:0;
+                int first=-1,tick=0,grab=0,guarded=0,prev=0,held=0,leg=route=="roofs"?2:start;
                 float pre=0,height=0;int rake=0,crush=0;
                 bool approach=route=="roofs",last=false;
                 while(b.Winner<0 && tick<7200)
@@ -40,7 +51,7 @@ class HuntRoutes
                     float r=(float)Sqrt(dx*dx+dz*dz);
                     float yaw=(float)(Atan2(dx,dz)*180/PI);
                     bool primary=route=="primary";
-                    bool threat=b.Strike>0 && b.Age<0 && b.Age>=-11 && b.Danger(p.X,p.Z);
+                    bool threat=b.Strike>0 && b.Age<0 && b.Age>=-lead && b.Danger(p.X,p.Z);
                     bool danger=b.HookAt>0 && b.HookAge<0 && b.HookAge>=-9;
                     bool guard=!primary && (threat || danger || b.Backlash && Abs(b.WaveRadius-Sqrt(Pow(p.X-b.AimX,2)+Pow(p.Z-b.AimZ,2)))<.9);
                     bool moving=r>(approach?.22f:1.4f);
@@ -58,7 +69,7 @@ class HuntRoutes
                     if(held==1)grab++;
                     if(b.Age==0 && b.Catching)guarded++;
                 }
-                Console.WriteLine($"{id} {route} {(b.Winner==0?"won":b.Winner==1?"lost":"timeout")} {tick/60f:0.0} {first} {pre:0} {p.Hp:0} {b.Claw.Hp:0} {rake} {grab} {crush} {guarded} {height:0.0}");
+                Console.WriteLine($"{id} {route} {(b.Winner==0?"won":b.Winner==1?"lost":"timeout")} {tick/60f:0.0} {first} {pre:0} {p.Hp:0} {b.Claw.Hp:0} {rake} {grab} {crush} {guarded} {height:0.0}"+(compare?$" {start} {lead}":""));
             }
         }
     }

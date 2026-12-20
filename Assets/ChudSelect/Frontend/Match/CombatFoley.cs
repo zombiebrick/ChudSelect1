@@ -68,10 +68,6 @@ namespace ChudSelect.Frontend
             bool basic=slot==5;
             switch(hero)
             {
-                case "boss":
-                    source.PlayOneShot(basic?hard:grind,basic?.41f:.71f);
-                    if(!basic)source.PlayOneShot(release,.53f);
-                    break;
                 case "rat":
                     source.PlayOneShot(slot==1?draw:slot==2?grip:slot==3?packet:slot==4?release:slide,basic?.15f:.25f);
                     break;
@@ -94,10 +90,6 @@ namespace ChudSelect.Frontend
             bool basic=slot==5;
             switch(hero)
             {
-                case "boss":
-                    source.PlayOneShot(basic?firm:weight,basic?.61f:.83f);
-                    source.PlayOneShot(basic?snap:strike,.45f);
-                    break;
                 case "rat":
                     source.PlayOneShot(slot==1?ratBite:slot==2?tunnel:ratContact,basic?.34f:.49f);
                     source.PlayOneShot(basic?firm:grind,.19f);

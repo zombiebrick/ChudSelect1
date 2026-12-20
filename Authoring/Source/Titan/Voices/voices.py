@@ -33,7 +33,7 @@ def layer(start,dur,f0,f1,gain,attack,decay,spread=0,pan=0,trem=0,vib=0):
         if trem:v*=.66+.34*sin(tau*trem*t+sin(t*5.7))
         channels[0][j]+=v*sqrt(1-pan)
         channels[1][j]+=v*sqrt(1+pan)
-def finish(name,peak):
+def finish(name,peak,loop=False):
     # Sparse cathedral early reflections, followed by diffusion.
     for i in range(24):
         delay=.041+.021*i+rnd.random()*.018
@@ -41,11 +41,11 @@ def finish(name,peak):
         a=.112*exp(-delay*5)*rnd.choice((-1,1))
         c=channels[i%2]
         wet=channels[1-i%2]
-        for j in range(d,len(c)):c[j]+=wet[j-d]*a
+        for j in range(0 if loop else d,len(c)):c[j]+=wet[j-d]*a
     buf=array.array('h')
     top=max(max(abs(v) for v in c) for c in channels)
     for j,(l,r) in enumerate(zip(*channels)):
-        edge=min(1,j/256,(len(channels[0])-1-j)/1024)
+        edge=1 if loop else min(1,j/256,(len(channels[0])-1-j)/1024)
         for v in (l,r):buf.append(round(32767*peak*edge*tanh(v*1.46/top)))
     path=out/(name+'.wav')
     with wave.open(str(path),'wb') as w:
@@ -55,53 +55,94 @@ def finish(name,peak):
         assert w.readframes(w.getnframes())==buf.tobytes()
         assert w.getnchannels()==2 and w.getframerate()==rate
     rms=sqrt(sum(v*v for v in buf)/len(buf))/32767
-    assert .005<rms<.35 and max(map(abs,buf))<31000 and not any(buf[-2:])
+    assert .005<rms<.35 and max(map(abs,buf))<31000 and (loop or not any(buf[-2:]))
+    if loop:
+        assert max(abs(buf[i]-buf[i-2]) for i in (0,1))<1250
+    meta=path.with_suffix('.wav.meta')
+    if not meta.exists():
+        import uuid
+        template=(out/'Strain.wav.meta').read_text(encoding="utf8").splitlines()
+        template[1]='guid: '+uuid.uuid4().hex
+        meta.write_text(chr(10).join(template)+chr(10))
     results[name]=dict(seconds=len(buf)/(2*rate),rms_db=round(20*log10(rms),2),peak_db=round(20*log10(max(map(abs,buf))/32767),2))
-begin(2.95,31)
-for bird in range(8):
-    pan=rnd.uniform(-.88,.88)
-    start=rnd.uniform(0,.64)
-    for beat in range(9):
-        t=start+beat*(.103+.003*bird)
-        layer(t,.073,780,230,.55,.017,21,260,pan*.8,0,.18)
-        layer(t+.008,.063,3290,1120,.24,.01,28,970,pan)
-    if bird<5:
-        f=rnd.uniform(1170,1910)
-        for i in range(2):
-            layer(start+.17+i*.22,.21,f*1.33,f,.097,.035,3,0,pan,29,.06)
-            layer(start+.17+i*.22,.16,f*2.66,f*2,.046,.025,6,0,pan,29,.06)
-finish('Rooks',.63)
-begin(4.84,54)
-for pan in (-.47,.49):
-    for f,w,a in [(73,34,1),(207,72,.53),(435,155,.33),(1180,458,.103)]:
-        layer(0,2.17,f*.68,f*1.3,a,1.47,.32,w,pan,5,.07)
-        layer(1.94,2.81,f*1.32,f*.55,a,.24,.8,w,pan,9,.09)
-for k in range(1,9):
-    layer(1.79,2.75,62*k,32*k,.37/k,.58,.64,0,0,14,.043)
-finish('Undertow',.79)
-begin(1.85,92)
-for f,w,g in [(54,31,1),(131,63,.6),(330,117,.66),(1290,310,.24),(2670,610,.08)]:
-    layer(0,.56,f*.42,1.4*f,g,.42,.11,w,.13)
-    layer(.41,1.16,1.4*f,.47*f,g,.045,3.5,w,-.12)
-for t in (.12,.25,.34):
-    layer(t,.22,580,191,.37,.004,31,134)
-finish('Scissor',.8)
-begin(1.92,73)
-for f in (89,131,225,461):
-    layer(.005,.89,f,f*.42,88/f,.006,4.7,0,0,0,.08)
-for i in range(17):
-    f=rnd.uniform(230,2640)
-    layer(rnd.random()**3*.94,.75,f,f*.61,.33,.004,11,190,rnd.uniform(-.72,.72))
-layer(.02,1.75,89,37,1.4,.04,1.78,35)
-finish('Bedrock',.89)
-begin(1.8,134)
-for i in range(12):
-    t=i*.063+rnd.random()*.024
-    layer(t,.45,130+i*8,199+i*9,.33,.009,7,18,rnd.uniform(-.4,.4),22,.09)
-    layer(t,.12,560+i*19,270,.21,.003,23,220)
-for f in (70,137,218,375):
-    layer(0,1.27,f,f*1.31,.46*70/f,.44,.65,0,0,17,.055)
-layer(.77,.89,139,54,1,.038,3,76)
-finish('Strain',.78)
+# Loopable low choir, moving sea wind and an answering distant horn.
+begin(12,881)
+for pan in (-.68,.68):
+    for f,g in [(49,.55),(73.4,.29),(98,.32),(146.8,.18),(207.65,.12),(294,.08)]:
+        layer(0,12,f,f*1.003,g,1.4,0,0,pan,.11+f/880,.0015)
+    for f in (94,213,460,980):
+        layer(0,12,f*.7,f*1.2,54/f,1.9,0,f*.46,pan,.19)
+for i in range(1,7):
+    layer(3,6,55*i,49*i,.42/i,1.78,.23,0,.26,1.5,.005)
+# Fold tails onto the next downbeat before the reflections.
+for c in channels:
+    for j in range(2*rate):
+        c[j]+=c[10*rate+j]
+    del c[10*rate:]
+finish('Vespers',.72,loop=True)
+
+begin(6,221)
+for f,g in [(83,1),(166,.74),(167.1,.52),(202,.39),(249,.31),(347,.26),(452,.13),(832,.07)]:
+    layer(0,6,f,f,g,.018,.51+f/310,0,rnd.uniform(-.32,.32))
+layer(0,1,450,145,.46,.006,9,280)
+finish('Toll',.74)
+
+begin(3.8,87)
+for pan in [-.65,.65]:
+    for f in (134,310,940):
+        layer(0,3.6,f*.5,f,88/f,.83,.59,f*.32,pan,2.2)
+    for i in range(1,12):
+        layer(.39,3.13,39*i,26*i,.72/i,.52,.6,4,pan,12,.055)
+finish('Rooks',.77)
+
+begin(5,55)
+for i in range(1,10):
+    layer(.15,4.6,46*i,32*i,.57/i,.96,.39,0,0,15,.051)
+for f in (71,192,333,864):
+    for pan in (-.55,.55):
+        layer(0,4.7,f*1.4,f*.72,91/f,1.4,.45,.38*f,pan,6,.04)
+finish('Undertow',.82)
+
+for name,d in [('Scissor',.47),('Downdraft',.73)]:
+    begin(d+.55,int(100*d))
+    for f in (95,220,435,1000,2200):
+        for pan in [-.6,.6]:
+            layer(0,d,f*.43,f*1.42,(90/f)**.66,d*.84,.04,.42*f,pan)
+            layer(d*.81,.54,f*1.4,f*.35,(85/f)**.65,.05,7,.39*f,-pan)
+    finish(name,.86)
+
+for name,size in [('Bedrock',1),('Avalanche',3),('Sundering',4)]:
+    begin(size+.35,74*size)
+    for f in (88,156,309):
+        layer(0,.19,f*1.65,f*.39,135/f,.006,15,0)
+        layer(.018,size,f*.75,f*.44,110/f,.036,6/size,9)
+    for pan in (-.5,.5):
+        for f in (68,143,360,790,1740):
+            layer(0,size,f,f*.56,(78/f)**.61,.012,7/size,f*.48,pan)
+    if size>1:
+        for i in range(42):
+            t=.045+rnd.random()**2*(size*.63)
+            f=rnd.uniform(118,1150)
+            layer(t,.42,f,f*.66,.62*exp(-1.6*t),.007,16,.26*f,rnd.uniform(-.91,.91))
+    finish(name,.94)
+
+begin(2,149)
+for i in range(1,8):
+    layer(0,1.83,73*i,107*i,.84/i,.17,1.2,6,0,12,.04)
+layer(0,1.87,179,76,1,.029,1.65,55)
+finish('Strain',.83)
+
+# A blunt, hollow shell fundamental with damped overtones and a short fluid tail.
+for name,root in [('Carapace',147),('Pincer',225),('Brood',307)]:
+    begin(.71,root)
+    for ratio,g in [(1,1),(1.49,.63),(2.73,.37),(4.84,.16)]:
+        f=ratio*root
+        layer(0,.43,f,f*.76,g,.005,11+ratio,5)
+    layer(0,.28,2400,314,.76,.005,33,1100)
+    layer(0,.31,170,63,1,.009,13,59)
+    for i in range(9):
+        f=rnd.uniform(320,1120)
+        layer(rnd.uniform(.02,.115),.09,f,f*1.54,.16,.009,36,34,rnd.uniform(-.52,.52))
+    finish(name,.84)
 print(results)
-(here/'audit.json').write_text(json.dumps(results,indent=2))
+(here/'audit.json').write_text(json.dumps(results,indent=2),newline=chr(10))

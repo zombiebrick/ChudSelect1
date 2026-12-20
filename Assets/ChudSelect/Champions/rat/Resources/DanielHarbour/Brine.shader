@@ -18,14 +18,18 @@ Shader "ChudSelect/Daniel/Brine"
         {
             Tags { "LightMode"="UniversalForwardOnly" }
             HLSLPROGRAM
+            #pragma editor_sync_compilation
             #pragma target 3.0
             #pragma vertex Vert
             #pragma fragment Frag
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
+            #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "Grove.hlsl"
             TEXTURE2D(_Pavers);
+            TEXTURE2D(_TitanCut); SAMPLER(sampler_TitanCut);
+            float _TitanExcavation;
             TEXTURE2D(_Moor);
             TEXTURE2D(_Relief);
             TEXTURE2D(_Patina);
@@ -110,6 +114,22 @@ Shader "ChudSelect/Daniel/Brine"
                             smoothstep(-.22,.24,weather.y+grain.r-.5));
                         baseCol=lerp(lerp(baseCol,turf,.65),stone*half3(1.42,1.19,1),exposed);
                         grain.r*=.15+.85*exposed*joint;
+                        if(_TitanExcavation>.5)
+                        {
+                            float3 cut=SAMPLE_TEXTURE2D(_TitanCut,sampler_TitanCut,p.xz/144.375+.5).rgb;
+                            float damage=smoothstep(.18,.39,cut.r+.15*(pits.g-.5));
+                            float2 radial=cut.gb*2-1+float2(.0001,0);
+                            float angle=atan2(radial.y,radial.x);
+                            float fracture=angle*9+cut.r*7+(grain.g-.5)*2.4+(pits.b-.5)*.7;
+                            float seam=abs(sin(fracture));
+                            float aa=clamp(fwidth(seam),.025,.35);
+                            float crack=(1-smoothstep(.045,.1+aa,seam))*smoothstep(.04,.32,cut.r);
+                            half3 soil=lerp(half3(.017,.009,.008),half3(.163,.079,.036),
+                                saturate(.48+(grain.b-.5)*2.8+(pits.r-.5)*2.5));
+                            baseCol=lerp(baseCol,soil,damage)*(1-.84*crack);
+                            baseCol+=half3(.15,.054,.009)*crack*damage*saturate(4*(pits.g-.51));
+                            grain.r*=1-.88*damage;
+                        }
                     }
                     float3 bump=LinearToSRGB(SAMPLE_TEXTURE2D(_Relief,sampler_Patina,i.uv).rgb)*2-1;
                     float3 U=normalize(ddx(p)*ddy(i.uv.y)-ddy(p)*ddx(i.uv.y));
@@ -160,6 +180,11 @@ Shader "ChudSelect/Daniel/Brine"
                 half facing=saturate(dot(N,key.direction));
                 half shadow=key.shadowAttenuation;
                 half3 ambient=lerp(half3(.083,.097,.133),half3(.31,.425,.60),saturate(N.y*.6+.4));
+                if(_Hunt>.5){
+                    AmbientOcclusionFactor ao=GetScreenSpaceAmbientOcclusion(GetNormalizedScreenSpaceUV(i.clipPos));
+                    shadow*=ao.directAmbientOcclusion;
+                    ambient*=ao.indirectAmbientOcclusion;
+                }
                 half shine=pow(saturate(dot(N,normalize(V+key.direction))),48);
                 half3 lit=c*ambient+key.color*shadow*(c*(.12+.66*facing)+spec*shine*wear);
                 if(_Hunt>.5 && _Kind>3.5 && _Kind<4.5)
@@ -196,5 +221,6 @@ Shader "ChudSelect/Daniel/Brine"
         }
         UsePass "Universal Render Pipeline/Lit/ShadowCaster"
         UsePass "Universal Render Pipeline/Lit/DepthOnly"
+        UsePass "Universal Render Pipeline/Lit/DepthNormals"
     }
 }

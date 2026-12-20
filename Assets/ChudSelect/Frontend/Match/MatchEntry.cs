@@ -16,7 +16,8 @@ namespace ChudSelect.Frontend
         bool dummyActive;
 
         bool disposed;
-        public MatchEntry(PartySession session)
+        internal SharedBattle HuntResult=>online?online.HuntResult:null;
+        public MatchEntry(PartySession session,bool retry=false)
         {
             pilot=UnityEngine.Object.FindObjectOfType<TrainingPlayer>();
             if(!pilot) throw new InvalidOperationException("Activate RatTraining before starting the match.");
@@ -38,7 +39,7 @@ namespace ChudSelect.Frontend
                 pilot.model.gameObject.SetActive(false);
                 pilot.dummy.gameObject.SetActive(false);
                 online=match.AddComponent<OnlineArena>();
-                online.Begin(pilot,session);
+                online.Begin(pilot,session,retry);
             }
             catch { Dispose(); throw; }
         }

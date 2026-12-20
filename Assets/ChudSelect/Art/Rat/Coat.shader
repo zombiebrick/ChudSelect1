@@ -72,7 +72,7 @@ Shader "ChudSelect/Coat"
                 half glow=_EmberLight.w*saturate(dot(n,ray*rsqrt(.001+d2))+.32)/(.09+3*d2);
                 half3 lit=albedo * diffuse + rim * half3(.052,.063,.068);
                 lit+=glow*half3(1,.225,.038)*(albedo+.038);
-                return half4(MixFog(lit, i.fog), 1);
+                return half4(MixFog(lit+TitanBounce(i.world,rim), i.fog), 1);
             }
             ENDHLSL
         }

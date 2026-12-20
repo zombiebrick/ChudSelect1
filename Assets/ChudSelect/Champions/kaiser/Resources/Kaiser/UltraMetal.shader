@@ -54,7 +54,7 @@ Shader "ChudSelect/UltraMetal"
                 AmbientOcclusionFactor ao=HeroOcclusion(i.clip);
                 half3 light=(.42+SampleSH(n))*ao.indirectAmbientOcclusion+.74*key.color*ndl*key.shadowAttenuation*ao.directAmbientOcclusion;
                 half3 glint=half3(.56,.84,1)*_Pulse*(.16+rim*1.65+shine);
-                return half4(baseColor*light+(.57*shine+.23*rim)*i.color.a+glint,1);
+                return half4(TitanBounce(i.world,rim)+baseColor*light+(.57*shine+.23*rim)*i.color.a+glint,1);
             }
             ENDHLSL
         }

@@ -162,13 +162,13 @@ Shader "ChudSelect/Briar"
                     half ridges=sin(44*p.x+27*p.z+4*patches+3*fibres);
                     half3 bark=i.c*(diffuse+ambient)*(.88+.17*ridges+.24*pores+.22*patches);
                     half pulse=1.25+.85*pow(saturate(sin(7*_Time.y)),6);
-                    return half4(sap+bark+highlight+i.uv.y*half3(.48,1,.075)*pulse,1);
+                    return half4(TitanBounce(i.w,fresnel*fresnel)+sap+bark+highlight+i.uv.y*half3(.48,1,.075)*pulse,1);
                 }
                 if(abs(i.uv.x-5.7)<.01)
                 {
                     float2 yarn=p.xy*float2(255,191);
                     half weave=sin(yarn.x)*cos(yarn.y)*saturate(1-fwidth(yarn.x));
-                    return half4(i.c*(diffuse+ambient)*(.94+.18*patches+.12*weave+.14*pores)+highlight*.29,1);
+                    return half4(TitanBounce(i.w,fresnel*fresnel)+i.c*(diffuse+ambient)*(.94+.18*patches+.12*weave+.14*pores)+highlight*.29,1);
                 }
                 if(i.uv.x>=5.9)
                 {
@@ -182,7 +182,7 @@ Shader "ChudSelect/Briar"
                     green+=half3(.105,.127,.027)*(rib+.66*veins+.58*smoothstep(.88,1,across));
                     green=lerp(green,half3(.24,.132,.022),.42*smoothstep(.74,1,blade+.17*pores));
                     half3 light=diffuse+ambient+half3(.06,.19,.05)*saturate(-dot(l.direction,n));
-                    return half4(green*light+highlight*.54,1);
+                    return half4(TitanBounce(i.w,fresnel*fresnel)+green*light+highlight*.54,1);
                 }
                 if(i.uv.x>1.9)
                 {
@@ -198,9 +198,9 @@ Shader "ChudSelect/Briar"
                     half splits=smoothstep(.06,.23,-fibres-.27*pores);
                     patina*=1-bark*(.46*splits+.19*furrow);
                     patina+=bark*half3(.042,.036,.011)*smoothstep(.12,.33,fibres+patches*.53);
-                    return half4(sap+patina*(diffuse+ambient)*(.89+.39*pores+.25*patches)+metal*(glintColor*burnish*.42+edge),1);
+                    return half4(TitanBounce(i.w,fresnel*fresnel)+sap+patina*(diffuse+ambient)*(.89+.39*pores+.25*patches)+metal*(glintColor*burnish*.42+edge),1);
                 }
-                return half4(sap+rind*(diffuse+ambient+.24*portraitWeight)+highlight+iris,1);
+                return half4(TitanBounce(i.w,fresnel*fresnel)+sap+rind*(diffuse+ambient+.24*portraitWeight)+highlight+iris,1);
             }
             ENDHLSL
         }

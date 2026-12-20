@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][ValidatePattern('^[A-Za-z0-9_-]+$')][string]$Take,[switch]$FullHunt)
+param([Parameter(Mandatory)][ValidatePattern('^[A-Za-z0-9_-]+$')][string]$Take,[switch]$FullHunt,[switch]$Slam)
 $ErrorActionPreference='Stop'
 $c=Join-Path $PSScriptRoot 'Chud.ps1'
 $s=& $c status
@@ -17,7 +17,13 @@ function Save-HuntSequence([string]$action,[int]$ticks){
     "$($step.hero) $($step.frame) $action hp=$($step.hp) clash=$($step.clash) damage=$($step.damage)"|Tee-Object -FilePath (Join-Path $folder.FullName 'timeline.txt') -Append
 }
 # Continuous Unity footage, two simulation ticks per output frame.
-foreach($line in 'idle 180','idle 180','idle 180','idle 180','idle 180','idle 188','block 60','idle 38','jump 12','idle 52','hold 48'){
+$sequence='idle 180','idle 180','idle 180','idle 180','idle 180','idle 188'
+if($Slam){
+    $sequence+='idle 36','hold 10','idle 94','idle 110','idle 130','idle 90'
+}else{
+    $sequence+='block 60','idle 38','jump 12','idle 52','hold 48'
+}
+foreach($line in $sequence){
     $action,$ticks=$line.Split(' ')
     Save-HuntSequence $action $ticks
 }

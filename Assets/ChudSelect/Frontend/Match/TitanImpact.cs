@@ -9,7 +9,10 @@ namespace ChudSelect.Frontend
         readonly ParticleSystem dust,cinders;
         readonly Material paint,coal;
         readonly AudioSource bronze,stone,wind,pressure;
-        readonly AudioClip bell,deep,crack,shards,air;
+        readonly AudioClip bell,slam,collapse,air,carapace,pincer,hatchling;
+        readonly AudioSource choir,contact;
+        readonly int[] broodSerial=new int[6];
+        int clawSerial,nextContact;
         readonly AudioSource valley,undertow,shell;
         readonly AudioClip rooks,breath,scissor,bedrock,strain;
         readonly float[] lastLift=new float[4];
@@ -32,8 +35,10 @@ namespace ChudSelect.Frontend
             readonly System.Collections.Generic.List<Vector2> offset=new System.Collections.Generic.List<Vector2>(14000);
             readonly System.Collections.Generic.List<int> triangles=new System.Collections.Generic.List<int>(16000);
 
-            public Ejecta(Transform parent)
+            readonly Transform lens;
+            public Ejecta(Transform parent,Camera camera)
             {
+                lens=camera.transform;
                 space=new GameObject("Vault • masonry and cinders").transform;
                 space.SetParent(parent,false);
                 mesh=new Mesh {name="Cathedral impact"};
@@ -75,30 +80,33 @@ namespace ChudSelect.Frontend
                     Vector3 plume=origin+scale*new Vector3((1.4f+u*5)*Cos(a)-direction*u*3,
                         (bell?seed*4-3:0)+u*(1+seed*4),Sin(a)*(1+u*4));
                     float fade=Clamp01(1-u*.81f);
-                    Brush(plume,Motif.Dust,size,size*.91f,a+u,new Color(.24f+.31f*seed,.135f+.16f*seed,.08f+.07f*seed,fade*(bell?.56f:.27f)));
+                    if(!bell && Vector3.Dot(plume-origin,lens.forward)<0)fade*=.29f;
+                    Brush(plume,Motif.Dust,size,size*.91f,a+u,new Color(.24f+.31f*seed,.135f+.16f*seed,.08f+.07f*seed,fade*(bell?.68f:.48f)));
                 }
 
                 float hot=1-SmoothStep(0,1,age/18);
                 if(hot>0){
                     Brush(origin,Motif.Glow,scale*6,scale*3,1.57f,new Color(2.1f,.85f,.24f,.58f*hot));
                 }
-                for(int i=0;i<130;i++)
+                for(int i=0;i<183;i++)
                 {
                     float a=i*2.39996f,k=Repeat(i*.317f,1),f=Repeat(i*.5791f,1);
                     float t=u-k*.098f;
                     if(t<=0)continue;
                     var ray=new Vector3(Cos(a),0,Sin(a));
-                    var velocity=ray*(6+f*13)+Vector3.up*(bell?7*k-2:4+11*k);
+                    var velocity=ray*(6+f*13)+Vector3.up*(bell?9*k-2:6+15*k);
                     velocity.x-=direction*(bell?10:3);
                     Vector3 position=origin+scale*(ray*(.38f+f)+velocity*t-Vector3.up*(t*t*15));
                     if(position.y<0)continue;
                     float fade=1-SmoothStep(0,1,InverseLerp(.44f,1.24f,t));
-                    float radius=(.038f+.17f*f*f)*scale*fade;
+                    float radius=(.046f+.265f*f*f)*scale*fade;
                     if(i%3==0){
+                        radius*=SmoothStep(0,1,InverseLerp(1.7f,4.2f,Vector3.Distance(position,lens.position)));
+                        if(radius<.002f)continue;
                         var orientation=Quaternion.Euler(360*k+(180+340*f)*t,a*83,360*f+(270+460*k)*t);
                         var tint=bell?new Color(.32f,.18f,.11f,fade):new Color(.53f,.36f,.19f,fade);
                         CombatArt.Place(Relic.Shale,space,position,orientation*Vector3.right*radius,
-                            orientation*Vector3.up*radius*(.65f+.68f*k),orientation*Vector3.forward*radius,tint,vertices,uv,colors,triangles);
+                            orientation*Vector3.up*radius*(.38f+.95f*k),orientation*Vector3.forward*radius*(.38f+1.1f*Repeat(i*.477f,1)),tint,vertices,uv,colors,triangles);
                         while(offset.Count<vertices.Count)offset.Add(Vector2.zero);
                     }
                     if(i%3==1 && t<.38f){
@@ -114,9 +122,9 @@ namespace ChudSelect.Frontend
             {
                 if(b.Winner>=0){surface.enabled=false;return;}
                 vertices.Clear();uv.Clear();triangles.Clear();colors.Clear();offset.Clear();
-                var origin=new Vector3(b.AimX,b.AimY+.75f,b.AimZ);
+                var origin=new Vector3(b.AimX,Max(0,b.AimY)+.75f,b.AimZ);
                 if(b.Strike==0)origin.y=12;
-                if(b.Catcher==0)Scatter(origin,b.Age,b.Strike==0,b.Side,b.Strike==0?1.55f:1);
+                if(b.Catcher==0)Scatter(origin,b.Age,b.Strike==0,b.Side,b.Strike==0?1.55f:1.16f);
                 if(b.HookAt>0)Scatter(new Vector3(b.HookX,b.HookY+.6f,b.HookZ),b.HookAge,false,b.HookSide,.72f);
                 if(b.Age>=-96 && b.Age<40){
                     for(int i=0;i<52;i++){
@@ -137,14 +145,14 @@ namespace ChudSelect.Frontend
             public void Dispose(){Object.Destroy(mesh);Object.Destroy(ink);}
         }
         readonly Ejecta fragments;
-        public TitanImpact(Transform parent)
+        public TitanImpact(Transform parent,Camera camera)
         {
             root=new GameObject("Holy Crick • Belfry") { layer=parent.gameObject.layer };
             root.transform.SetParent(parent,false);
-            fragments=new Ejecta(root.transform);
-            bronze=Voice(.93f);
-            stone=Voice(.66f);
-            wind=Voice(.48f);
+            fragments=new Ejecta(root.transform,camera);
+            bronze=Voice(1);
+            stone=Voice(1);
+            wind=Voice(1);
             pressure=Voice(1.16f);
             valley=Voice(1);
             undertow=Voice(1);
@@ -154,11 +162,20 @@ namespace ChudSelect.Frontend
             scissor=Resources.Load<AudioClip>("Titan/Scissor");
             bedrock=Resources.Load<AudioClip>("Titan/Bedrock");
             strain=Resources.Load<AudioClip>("Titan/Strain");
-            deep=Resources.Load<AudioClip>("RatAudio/imp_deep");
-            crack=Resources.Load<AudioClip>("DanielFoley/crack");
-            shards=Resources.Load<AudioClip>("RatAudio/glass");
-            air=Resources.Load<AudioClip>("RatAudio/rwhoosh");
-            bell=CastBell();
+            slam=Resources.Load<AudioClip>("Titan/Sundering");
+            collapse=Resources.Load<AudioClip>("Titan/Avalanche");
+            air=Resources.Load<AudioClip>("Titan/Downdraft");
+            bell=Resources.Load<AudioClip>("Titan/Toll");
+            carapace=Resources.Load<AudioClip>("Titan/Carapace");
+            pincer=Resources.Load<AudioClip>("Titan/Pincer");
+            hatchling=Resources.Load<AudioClip>("Titan/Brood");
+            contact=Voice(1);
+            contact.priority=84;
+            choir=Voice(1);
+            choir.clip=Resources.Load<AudioClip>("Titan/Vespers");
+            choir.loop=true;
+            choir.volume=0;
+            choir.Play();
 
             dust=root.AddComponent<ParticleSystem>();
             dust.Stop(false,ParticleSystemStopBehavior.StopEmittingAndClear);
@@ -224,22 +241,23 @@ namespace ChudSelect.Frontend
             return source;
         }
 
-        // Inharmonic bronze partials with a slowly beating hum.
-        static AudioClip CastBell()
+        // Baseline on spawn. A single sweep can hit several targets in a snapshot.
+        void Contacts(SharedBattle b,int now)
         {
-            const int rate=22050;
-            var samples=new float[rate*4];
-            for(int i=0;i<samples.Length;i++)
+            int serial=b.Claw.DamageSerial;
+            bool hit=serial>clawSerial,small=false;
+            clawSerial=serial;
+            for(int i=0;i<b.Brood.Length && i<broodSerial.Length;i++)
             {
-                float t=i/(float)rate,a=2*PI*t;
-                samples[i]=Min(1,t*200)*Min(1,(4-t)*3)*(
-                    (.19f*Sin(132*a)+.28f*Sin(263*a)+.12f*Sin(264.3f*a))*Exp(-.86f*t)+
-                    (.17f*Sin(317*a)+.11f*Sin(397*a))*Exp(-1.7f*t)+
-                    (.12f*Sin(531*a)+.09f*Sin(749*a))*Exp(-4.7f*t));
+                int current=b.Brood[i].DamageSerial;
+                small|=current>broodSerial[i];
+                broodSerial[i]=current;
             }
-            var clip=AudioClip.Create("West bell",samples.Length,1,rate,false);
-            clip.SetData(samples,0);
-            return clip;
+            if(previous==int.MinValue || now<nextContact || !(hit || small))return;
+            nextContact=now+5;
+            bool claw=b.Exposed || b.Limbs[4]?.Flash>0;
+            contact.pitch=1+.061f*Sin(now*1.37f);
+            contact.PlayOneShot(hit?(claw?pincer:carapace):hatchling,hit?(b.Claw.LastHeavy?.55f:.41f):.28f);
         }
 
         void Plume(float x,float z,float width,bool collapse)
@@ -266,9 +284,7 @@ namespace ChudSelect.Frontend
             Plume(x,z,width,true);
             if(lastFracture==previous)return;
             lastFracture=previous;
-            stone.PlayOneShot(crack,.39f);
-            bronze.PlayOneShot(shards,.2f);
-            wind.PlayOneShot(deep,.43f);
+            stone.PlayOneShot(collapse,.34f);
         }
 
         // Pull motes in around the locked target. Emit by hunt tick so duplicate
@@ -310,14 +326,14 @@ namespace ChudSelect.Frontend
                 var point=center;
                 if(!opening && b.SweepAttack)
                 {
-                    point.x+=b.Side*(f*12-1);
+                    point+=Quaternion.Euler(0,-b.Heading,0)*Vector3.right*(b.Side*(f*12-1));
                     ray.x-=b.Side*.65f;
                 }
                 var p=new ParticleSystem.EmitParams {
                     position=point+ray*(opening?2.6f:1.05f),
                     velocity=ray*(12+3*f)+Vector3.up*(.48f+f),
                     startSize=opening?4.4f:2.8f,startLifetime=.51f+.18f*f,
-                    startColor=new Color(.98f,.73f,.5f,.45f),rotation=i*137.5f
+                    startColor=new Color(.98f,.73f,.5f,.31f),rotation=i*137.5f
                 };
                 if(i%2==0)dust.Emit(p,1);
                 p.velocity=ray*(3+9*f)+Vector3.up*(3+6*Repeat(i*.792f,1));
@@ -333,6 +349,8 @@ namespace ChudSelect.Frontend
         {
             int now=b.HuntTick;
 
+            choir.volume=MoveTowards(choir.volume,b.Winner>=0?0:b.FrenzyTick>0?.22f:.15f,Time.unscaledDeltaTime*.19f);
+            Contacts(b,now);
             if(now<=previous && b.Winner<0)return;
             fragments.Draw(b);
             if(now<=previous)return;
@@ -367,7 +385,7 @@ namespace ChudSelect.Frontend
                 }
                 if(Crossed(b.Impact) && b.Catching && strain)shell.PlayOneShot(strain,.3f);
             }
-            if(Crossed(-69))pressure.PlayOneShot(deep,.52f);
+            if(Crossed(-69))pressure.PlayOneShot(bedrock,.42f);
             if(Crossed(30-SharedBattle.Prelude))wind.PlayOneShot(bell,.23f);
             if(Crossed(18) || Crossed(166))bronze.PlayOneShot(bell,.32f);
             if(Crossed(b.Impact-44) && now<b.Impact)wind.PlayOneShot(air,.35f);
@@ -375,15 +393,14 @@ namespace ChudSelect.Frontend
                 for(int age=-44;age<=-3;age+=4)
                     if(Crossed(b.Impact+age) && b.Age-age<5)Intake(b,age);
             if(Crossed(b.Impact-16) && now<b.Impact)pressure.PlayOneShot(air,.28f);
-            if(Crossed(b.Impact) && b.Catching)stone.PlayOneShot(deep,.27f);
+            if(Crossed(b.Impact) && b.Catching)stone.PlayOneShot(bedrock,.34f);
             if(Crossed(b.Impact) && !b.Catching)
             {
-                stone.PlayOneShot(deep,.64f);
-                if(b.Strike>0)pressure.PlayOneShot(crack,.34f);
+                stone.PlayOneShot(slam,.78f);
                 BreakGround(b);
                 Plume(b.AimX,b.AimZ,b.SweepAttack?2:4,false);
             }
-            if(Crossed(b.Impact+11) && b.Catcher==0)wind.PlayOneShot(deep,.24f);
+            if(Crossed(b.Impact+11) && b.Catcher==0)wind.PlayOneShot(bedrock,.19f);
             if(Crossed(360))Fall(-23,13,3);
             for(int i=0;i<12;i++)if(b.RuinTick[i]>0 && Crossed(b.RuinTick[i]))
                 Fall(SharedBattle.SiteX(i),SharedBattle.SiteZ(i),3);
@@ -399,7 +416,7 @@ namespace ChudSelect.Frontend
         {
             fragments.Dispose();
             Object.Destroy(root);
-            Object.Destroy(bell);
+
             Object.Destroy(paint);
             Object.Destroy(coal);
         }

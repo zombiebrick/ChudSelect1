@@ -42,7 +42,7 @@ Shader "ChudSelect/Kacper/Enamel"
                 float3 fill=max(SampleSH(n),float3(.34,.31,.33))*ao.indirectAmbientOcclusion;
                 float rim=pow(1-saturate(dot(n,GetWorldSpaceNormalizeViewDir(i.world))),4);
                 float3 direct=sun.color*saturate(.2+.8*dot(n,sun.direction))*sun.shadowAttenuation*ao.directAmbientOcclusion;
-                return half4(baseColor*(fill+direct)+rim*float3(.035,.06,.085),1);
+                return half4(TitanBounce(i.world,rim)+baseColor*(fill+direct)+rim*float3(.035,.06,.085),1);
             }
             ENDHLSL
         }

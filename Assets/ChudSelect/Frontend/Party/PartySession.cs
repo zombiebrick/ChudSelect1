@@ -42,6 +42,11 @@ namespace ChudSelect.Frontend
         TcpListener listener;
         PartyDirectory directory;
         int revision, nextId;
+        public int Revision=>revision;
+        public void RestartHunt()
+        {
+            if(IsHost && Phase==PartyPhase.Playing && Mode=="titan")Move(PartyPhase.Playing);
+        }
         float clock, heartbeat, announce;
         string queueCode, fallbackName, fallbackMode, fallbackChampion;
         bool dirty;
@@ -50,7 +55,7 @@ namespace ChudSelect.Frontend
 
         internal static string Pack(string text) => Convert.ToBase64String(Encoding.UTF8.GetBytes(text));
         internal static string Unpack(string text) => Encoding.UTF8.GetString(Convert.FromBase64String(text));
-        public static readonly IReadOnlyList<string> Modes=Array.AsReadOnly(new[]{"training","aram","cove","titan"});
+        public static readonly IReadOnlyList<string> Modes=Array.AsReadOnly(new[]{"training","aram","titan"});
         public static readonly IReadOnlyList<string> Heroes=Array.AsReadOnly(new[]{"rat","burger","pickle","crab","kaiser"});
         internal static bool ValidMode(string mode) => System.Linq.Enumerable.Contains(Modes,mode);
         static bool Hero(string id) => System.Linq.Enumerable.Contains(Heroes,id);

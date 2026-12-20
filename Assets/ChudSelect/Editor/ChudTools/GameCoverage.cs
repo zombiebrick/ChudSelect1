@@ -37,9 +37,6 @@ namespace ChudSelect.Editor
                         var card=p.Augments.Offer(p,1,0);
                         Require(card!=null && game.Request(2,0,card.Id),"opening draft");
                     }
-                    // Keep the Cove boss outside the test lane so its deliberate
-                    // stun cannot interrupt the uninterrupted input fixture.
-                    if(mode=="cove")game.Players.Find(q=>q.Id==0).Z=20;
                     rule(game);
                 }
             }
@@ -48,9 +45,9 @@ namespace ChudSelect.Editor
         static void CheckMap(SharedBattle game,string mode)
         {
             bool lane=mode=="aram",hunt=mode=="titan",training=mode=="training";
-            Require(lane || hunt || training || mode=="cove","register map expectations");
+            Require(lane || hunt || training,"register map expectations");
             Require(game.Lane==lane && game.Titan==hunt && game.Practice==(training || hunt),"mode flags");
-            Require(game.Players.FindAll(q=>q.Champion=="boss").Count==(hunt || mode=="cove"?1:0),"boss count");
+            Require(game.Players.FindAll(q=>q.Champion=="boss").Count==(hunt?1:0),"boss count");
             Require(game.Players.Exists(q=>q.Champion=="dummy")==training,"practice target");
             Require((game.Claw!=null)==hunt,"titan rig state");
             if(!lane)
@@ -151,7 +148,14 @@ namespace ChudSelect.Editor
             Step(game,160-game.HuntTick);
             var p=game.Me;
             p.X=game.Limbs[0].X;p.Z=game.Limbs[0].Z-1.5f;
-            for(int i=0;i<100;i++)game.Step(1f/60,0,0,0,i<55,false,false,0);
+            bool wound=false;
+            for(int i=0;i<100;i++)
+            {
+                int serial=game.Claw.DamageSerial;
+                game.Step(1f/60,0,0,0,i<55,false,false,0);
+                wound|=game.Claw.DamageSerial!=serial && game.Limbs[0].Flash>0;
+            }
+            Require(wound,"early damage without joint feedback");
             Require(game.Claw.Hp<game.Claw.MaxHp && game.HuntTick<360,"no direct limb damage before tower");
             Require(game.JointLift(0)>0,"hit leg did not flinch");
         }
@@ -256,7 +260,7 @@ namespace ChudSelect.Editor
             Require(game.RuinTick[1]==game.HuntTick && game.RuinTick[0]==0 && game.RuinTick[2]==0,"wrong keep collapsed");
             Require(SharedBattle.Floor(18,-14,game.RuinTick)==0,"unreachable floor after collapse");
             Step(game,game.ExposureTicks+29-32);
-            Require(p.Deck==0,"floating over ruined keep");
+            Require(p.Deck<-.9f && Math.Abs(p.Deck-game.ScarHeight(p.X,p.Z))<.01f,"failed to land inside ruined keep crater");
             for(int i=0;i<32;i++)game.Step(1f/60,-1,0,0,false,true,false,0);
             Require(game.Pattern==3 && game.AimX<p.X-1,"dive must lead a sprint");
             Step(game,-game.Age-32);
@@ -271,15 +275,18 @@ namespace ChudSelect.Editor
         {
             if(!game.Titan)
             {
-                Require(game.Claw==null && !game.Catching && !game.Exposed,"hunt leaked into another mode");
+                Require(game.Claw==null && !game.Catching && !game.Exposed && game.Scars.Count==0,"hunt leaked into another mode");
                 return;
             }
             var p=game.Me;
             Step(game,game.Impact+94-game.HuntTick);
+            Require(game.Scars.Count==1 && game.Scars[0].Tick==360 && game.ScarHeight(-23,13)<-1 &&
+                    game.ScarHeight(-18.2f,13)>.39f,"bell tower strike left no lasting crater or rim");
             Step(game,game.Impact-game.HuntTick-20);
             float before=p.Hp;
             for(int i=0;i<20;i++)game.Step(1f/60,0,0,0,false,false,false,0,guard:true);
             Require(game.Catching && game.Catcher==p.Id && p.Defending && p.ClashPartner==0,"titan bind");
+            Require(game.Scars.Count==1,"caught sweep cut the ground");
             Require(game.Claw.MaxHp-game.Claw.Hp==70,"catch must damage Chuddle");
             Require(p.Hp>=before && !game.Exposed && p.GuardCooldown==SharedBattle.GuardDelay,"guard cost");
             Step(game,SharedBattle.BacklashAt);
@@ -290,8 +297,10 @@ namespace ChudSelect.Editor
             Require(game.Age==-118,"did not delay release after caught sweep");
             Step(game,game.Impact-game.HuntTick-1);
             float shell=game.Claw.Hp;
+            int previousScars=game.Scars.Count;
             game.Step(1f/60,0,0,0,false,false,false,0,guard:true);
             Require(!game.SweepAttack && game.Catching && p.ClashTicks>0,"overhead catch");
+            Require(game.Scars.Count==previousScars,"caught overhead cut the ground");
             Require(shell-game.Claw.Hp==70,"overhead damage");
         }
 
@@ -318,6 +327,15 @@ namespace ChudSelect.Editor
         {
             var report=new StringBuilder();
             Rule(report,"Map setup and ARAM bounds",CheckMap);
+            Rule(report,"Hunt retry requires a result",game=>{
+                Require(!game.RetryHunt(),"active match restarted");
+                if(!game.Titan)return;
+                game.BeginProcession(true);
+                Require(!game.EnteringCourt && game.HuntTick==112,"rematch repeated procession");
+                game.Me.Hp=1;
+                Step(game,500);
+                Require(game.Winner==1 && game.RetryHunt() && !game.RetryHunt(),"wipe must allow exactly one restart");
+            });
             Rule(report,"Q cast",Primary);
             Rule(report,"Jump beside exposed claw",JumpTitan);
             Rule(report,"Catch sweep and overhead",CatchTitan);

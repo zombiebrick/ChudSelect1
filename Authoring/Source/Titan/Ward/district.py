@@ -14,7 +14,7 @@ b.ops.wm.read_factory_settings(use_empty=True)
 b.context.preferences.filepaths.save_version=0
 s=b.context.scene
 materials={}
-for name,c in dict(Moss=(.28,.33,.06), Kelp=(.03,.09,.025), Ashlar=(.24,.17,.15), Limestone=(.52,.39,.29), Slate=(.11,.078,.097), Bronze=(.49,.17,.034), Damask=(.45,.017,.012), Votive=(1,.36,.028), FarCrag=(.42,.31,.32), Castle=(.23,.146,.156), Spire=(.135,.074,.078), Pines=(.066,.072,.059)).items():
+for name,c in dict(Obsidian=(.025,.019,.038), Moss=(.28,.33,.06), Kelp=(.03,.09,.025), Ashlar=(.24,.17,.15), Limestone=(.52,.39,.29), Slate=(.11,.078,.097), Bronze=(.49,.17,.034), Damask=(.45,.017,.012), Votive=(1,.36,.028), FarCrag=(.42,.31,.32), Castle=(.23,.146,.156), Spire=(.135,.074,.078), Pines=(.066,.072,.059)).items():
     m=b.data.materials.new(name);materials[name]=m;m.diffuse_color=(*c,1);m.use_nodes=True;m.node_tree.nodes.get("Principled BSDF").inputs["Base Color"].default_value=(*c,1)
     if name=='Votive':
         m.use_nodes=True
@@ -61,6 +61,14 @@ def finish(label):
     bm=bmesh.new();bm.from_mesh(mesh)
     bmesh.ops.recalc_face_normals(bm,faces=list(bm.faces))
     
+    # Restore authored winding on open fabric sheets and embroidery.
+    bm.verts.index_update()
+    bm.faces.ensure_lookup_table()
+    for i,face in enumerate(bm.faces):
+        if slot[i] in (B,D):
+            src=f[i]
+            if face.loops[0].link_loop_next.vert.index != src[(src.index(face.loops[0].vert.index)+1)%len(src)]:
+                face.normal_flip()
     bm.to_mesh(mesh);bm.free()
     mesh.update()
     uv=mesh.uv_layers.new(name='Mortar')
@@ -87,11 +95,38 @@ def turret(x,y,z,r,h):
     for i in range(4):
         a=i*pi/2
         pier(x+.81*r*cos(a),y+.81*r*sin(a),z,[(0,r*.15),(.32*h,.15*r),(.57*h,.015*r)],A,4)
+def rod(points,r,m,n=4):
+    # Transport the cross section along a bent stem or iron rib.
+    base=len(v)
+    for i,p in enumerate(points):
+        t=(Vector(points[min(i+1,len(points)-1)])-Vector(points[max(i-1,0)])).normalized()
+        a=t.orthogonal().normalized() if not i else (a-t*a.dot(t)).normalized()
+        c=t.cross(a)
+        for k in range(n):
+            v.append(tuple(Vector(p)+r*(cos(tau*k/n)*a+sin(tau*k/n)*c)))
+        if i:
+            for k in range(n):
+                u=base+k;w=base+(k+1)%n
+                emit((u,w,w+n,u+n),m)
+            base+=n
+    emit(tuple(reversed(range(base-n*(len(points)-1),base-n*(len(points)-2)))),m)
+    emit(tuple(range(base,base+n)),m)
+
 def lamp(x,y,z):
-    pier(x,y,z,[(0,.55),(.23,.55),(.32,.38)],B,6)
-    pier(x,y,z+.32,[(0,.34),(.72,.42)],V,6)
-    pier(x,y,z+1.04,[(0,.56),(.12,.56),(.42,.12),(.64,.041)],B,6)
-    for a in (0,pi,pi*.5,1.5*pi):block(x+.38*cos(a),y+.38*sin(a),z+.29,.071,.073,.78,B)
+    iron='Obsidian'
+    pier(x,y,z,[(0,.39),(.08,.39),(.15,.21),(.32,.105),(.455,.293)],iron)
+    pier(x,y,z,[(.18,.21),(.23,.21),(.26,.15)],B)
+    pier(x,y,z,[(.44,.36),(.51,.36),(.54,.29)],B,6)
+    pier(x,y,z,[(.52,.26),(.91,.326),(1.14,.288),(1.31,.09)],V,6)
+    pier(x,y,z,[(1.12,.36),(1.18,.405),(1.22,.32),(1.34,.17),(1.49,.081),(1.79,.012)],iron,6)
+    pier(x,y,z,[(1.43,.083),(1.52,.115),(1.59,.051)],B,6)
+    for i in range(6):
+        a=(i+.5)*tau/6
+        def radial(t,r,h):return (x+r*cos(t),y+r*sin(t),z+h)
+        rod([radial(a,r,h) for r,h in [(.29,.49),(.35,.9),(.35,1.19),(.26,1.275)]],.042,iron)
+        # Paired lancets meet over each pane.
+        if hypot(x,y)>56: continue
+        rod([radial(a+t*pi/6,r,h) for t,r,h in [(0,.35,.84),(.35,.304,1.015),(1,.262,1.14),(1.65,.304,1.015),(2,.35,.84)]],.026,iron)
 R=random.uniform
 
 random.seed(391)
@@ -123,10 +158,48 @@ def vault(x,y,h,span,trans=False,stop=9):
                 if trans:side(x,poly,thick,m)
                 else:prism(poly,y,thick,m)
 def pennant(x,y,h):
-    prism([(x-.64,h),(x+.64,h),(x+.54,h-3.3),(x+.2,h-3),(x,h-3.9),(x-.32,h-3.16),(x-.65,h-3.45)],y,.07,D)
-    block(x,y,h-2.96,.12,.098,2.92,B)
-    block(x,y,h-1.04,.93,.1,.12,B)
-    block(x,y,h-.07,1.8,.2,.14,B)
+    rod([(x-.9,y,h),(x+.9,y,h)],.064,B,6)
+    near=hypot(x,y)<56
+    # Wind lifts the loose hem. Gold piping and the Watcher's eye follow the pleats.
+    phase=sin(x+y)
+    def cloth(u,t,offset=0):
+        q=t/3.9
+        return (x+u*(.64-.064*q)+.13*q*q,
+                y+.12*q+.076*sin(7*u+phase+q*2)*(.42+q)+.097*q*sin(t*3+u)+offset,
+                h-t-.05*q*cos(5*u))
+    cols=12 if near else 6
+    rows=8 if near else 3
+    first=len(v)
+    for j in range(rows+1):
+        for k in range(cols+1):
+            u=2*k/cols-1
+            end=3.9-min(abs(u)*2,1)*.84+max(abs(u)-.5,0)*.66
+            v.append(cloth(u,j*end/rows))
+    for j in range(rows):
+        for k in range(cols):
+            a=first+j*(cols+1)+k
+            emit((a,a+1,a+cols+2,a+cols+1),D)
+    # Turned back lining for views through either archway.
+    size=len(v)-first
+    v.extend((a,b0-.019,c) for a,b0,c in v[first:])
+    for face in f[-rows*cols:]:emit(tuple(i+size for i in reversed(face)),D)
+    for offset in (.044,-.063):
+        def ribbon(samples):
+            j=len(v)
+            for i,(u,t,w,r) in enumerate(samples):
+                v.extend((cloth(u,t,offset),cloth(w,r,offset)))
+                if i:
+                    a=j+2*i
+                    face=(a-2,a-1,a+1,a)
+                    normal=(Vector(v[a-1])-Vector(v[a-2])).cross(Vector(v[a])-Vector(v[a-2]))
+                    emit(face if normal.y*offset>0 else face[::-1],B)
+        for sign in (-1,1):
+            if near:ribbon([(sign*.95,t,sign*.888,t) for t in (0,.4,.8,1.2,1.6,2,2.4,2.8,3.24)])
+            ribbon([(u,1.36+sign*.45*(1-u*u/.64),u,1.36+sign*.34*(1-u*u/.64)) for u in [i*.2 for i in range(-4,5)]])
+        ribbon([(u,1.36-r,u,1.36+r) for u,r in [(-.24,.014),(-.13,.23),(0,.315),(.13,.23),(.24,.014)]])
+        if near:
+            for sign in (-1,1):
+                ribbon([(u,t,w,t) for u,w,t in [(-.02,.02,1.36+sign*.5),(-.17,.17,1.36+sign*.69),(-.105,.105,1.36+sign*(.88 if sign<0 else 1.06)),(-.009,.009,1.36+sign*(1.15 if sign<0 else 1.67))]])
 def rail(x,y,h):
     block(x,y,h,.78,.78,.48)
     block(x,y,h+.48,.92,.91,.12,L)
@@ -136,11 +209,34 @@ def rubble(x,y,z=0,n=9):
         r=R(.07,.39)
         pier(x+R(-1,1),y+R(-1,1),z-.07,[(0,r),(r+.11,.68*r)],random.choice((A,A,L,S)),random.choice((4,5)),R(.66,1.66),R(0,2))
 def vine(x,y,z):
+    # Keep the original RNG stream for subsequent ruins and fracture groups.
     for i in range(14):
-        w=1-i/17
-        a=x+R(-.48,.48)*w
-        h=z-i*.15
-        prism([(a-.32*w,h),(a+.31*w,h+.17),(a,h-.45*w)],y+.03*sin(i),.06,random.choice(('Kelp','Moss')))
+        R(-.48,.48);random.choice(('Kelp','Moss'))
+    rng=random.Random(str((x,y,z))).uniform
+    near=hypot(x,y)<56
+    for branch in ([-1,0,1] if near else [0]):
+        count=(10 if branch==0 else int(rng(4,8))) if near else 6
+        points=[(x+branch*.24*sqrt(i)+.08*sin(i+z),y+.06*sin(i*1.4)+.04*i/count,z+.11-i*.195) for i in range(count)]
+        rod(points,.021,'Kelp',3)
+        for i,(a,c,h) in enumerate(points):
+            angle=(-1)**i*rng(.28,1.24)+branch*.29
+            length=rng(.29,.52)*(1-.45*i/count)
+            m='Kelp' if rng(0,1)<.59 else 'Moss'
+            # Raised midrib, three lobes, curled tip and recessed sinus.
+            outline=[(0,0),(-.36,-.09),(-.31,.19),(-.56,.45),(-.205,.46),(0,1),(.205,.46),(.56,.45),(.31,.19),(.36,-.09)]
+            j=len(v)
+            tilt=rng(-.46,.46)
+            if not near: outline=[outline[k] for k in (0,1,3,5,7,9)]
+            n=len(outline)
+            for u,w in outline+[(0,.32)]:
+                v.append((a+length*(u*cos(angle)+w*sin(angle)),
+                          c+length*(tilt*u+.23*w+(.16 if w==.32 else 0)),
+                          h+length*(u*sin(angle)-w*cos(angle))))
+            vx,vy,vz=v[-1];v.append((vx,vy-.011,vz))
+            for k in range(n):
+                b0=j+k;b1=j+(k+1)%n
+                emit((j+n,b0,b1),m)
+                emit((j+n+1,b1,b0),m)
 def slab(x,y,h,w,l):
     block(x,y,h-.89,w,l,.64)
     block(x,y,h-.41,w+.09,l+.09,.38,L)
@@ -334,4 +430,3 @@ else:
     for name,loc,target in [('Route',(4,41,29),(34,0,4)),('Interior',(27,16,2),(40,12,3)),('Dusk',(40,13,8),(40,-18,11))]:
         cam.location=loc;aim(cam,target)
         s.render.filepath=str(d/(name+'.png'));b.ops.render.render(write_still=True)
-

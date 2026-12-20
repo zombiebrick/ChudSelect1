@@ -4,11 +4,11 @@ namespace ChudSelect.Frontend
 {
     public sealed partial class FrontDoor
     {
-        static readonly string[] onlineModes={"Spar in teams with unlimited respawns.",AramGoal,"Defeat the guardian together before the party falls.","Fight together to bring down the titan Chuddle."};
+        static readonly string[] onlineModes={"Spar in teams with unlimited respawns.",AramGoal,"Work together to slay a titan before your party falls."};
         void Modal()
         {
             Fill(0,0,w,h,A(Color.black,.64f));
-            float height=panel=="friends"||panel=="profile"?402:panel=="settings"?600:550;
+            float height=panel=="friends"||panel=="profile"?402:panel=="settings"?600:panel=="mode"?158+98*modes.Length:550;
             float x=cx-318,y=(h-height)/2+18*Exp(-panelAge*16);
             string back=match!=null && panel!="pause"?"pause":"";
             Fill(x,y,636,height,ink);Border(x,y,636,height,line);

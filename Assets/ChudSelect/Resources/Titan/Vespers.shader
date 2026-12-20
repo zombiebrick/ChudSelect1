@@ -2,6 +2,7 @@ Shader "ChudSelect/Vespers"
 {
  Properties {
     _Tint("Stone",Color)=(1,1,1,1)
+    _Stone("Fossil limestone",2D)="gray"{}
     _Patina("Wear",2D)="gray"{}
     _Paint("Chitin",2D)="white"{}
     _Glow("Incandescence",Float)=0
@@ -14,14 +15,19 @@ Shader "ChudSelect/Vespers"
  Pass {
  Tags {"LightMode"="UniversalForward"}
  HLSLPROGRAM
+            #pragma editor_sync_compilation
  #pragma vertex vert
+ #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
  #pragma fragment frag
  #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
  #pragma multi_compile_fragment _ _SHADOWS_SOFT
- #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+ #include "Assets/ChudSelect/Art/HeroLighting.hlsl"
+ TEXTURE2D(_Stone); SAMPLER(sampler_Stone);
  #include "EveningSky.hlsl"
  TEXTURE2D(_Patina); SAMPLER(sampler_Patina);
  TEXTURE2D(_Paint); SAMPLER(sampler_Paint);
+ TEXTURE2D(_TitanCut); SAMPLER(sampler_TitanCut);
+ float _TitanExcavation;
  float4 _TitanSight;
  CBUFFER_START(UnityPerMaterial)
  float4 _Tint;
@@ -75,13 +81,54 @@ Shader "ChudSelect/Vespers"
         base=lerp(i.paint.rgb,base,_Glow>.1?1:.08)*(.7+.69*fleck);
         base+=half3(.26,.14,.042)*smoothstep(.74,.94,fleck);
     }
-    Light l=GetMainLight(TransformWorldToShadowCoord(i.ws));
-    half s=l.shadowAttenuation;
+    float dist=distance(i.ws,_WorldSpaceCameraPos);
+    float surface=0;
+    if((_Kind==3 || _Kind==10 || _Kind==11 || _Kind==1 || _Kind==8) && dist<96){
+        float3 p=TransformWorldToObject(i.ws);
+        if(_Kind==3) p=i.ws*.73;
+        float3 axis=pow(abs(n),4);
+        axis/=max(.001,axis.x+axis.y+axis.z);
+        half3 rock=SAMPLE_TEXTURE2D(_Stone,sampler_Stone,p.zy*.53).rgb*axis.x
+                  +SAMPLE_TEXTURE2D(_Stone,sampler_Stone,p.xz*.53).rgb*axis.y
+                  +SAMPLE_TEXTURE2D(_Stone,sampler_Stone,p.xy*.53).rgb*axis.z;
+        float relief=dot(rock,float3(.3,.56,.14));
+        float detail=1-smoothstep(52,96,dist);
+        float grit=clamp(relief*5.4,.29,1.96);
+        if(_Kind==3){
+            base*=lerp(1,grit*.88+.08,detail);
+            if(_TitanExcavation>.5 && i.ws.y<2.2){
+                float ash=SAMPLE_TEXTURE2D(_TitanCut,sampler_TitanCut,i.ws.xz/144.375+.5).r;
+                float stain=smoothstep(.09,.44,ash+.13*(wear.b-.5)-max(0,i.ws.y)*.22);
+                base*=lerp(half3(1,1,1),half3(.34,.24,.22),stain);
+            }
+            base=lerp(base,base*half3(.68,.92,.76),.4*smoothstep(.58,.82,valueNoise(i.ws.xz*.59+i.ws.y*.14))*(1-smoothstep(.1,2.5,i.ws.y)));
+        }else if(_Kind==10){
+            float2 cloth=i.uv*float2(29,12);
+            float trim=smoothstep(.85,.98,cos(cloth.x*3+sin(cloth.y*3)*.9));
+            base*=.6+.39*grit+.21*sin(cloth.x+.3*sin(cloth.y));
+            base+=half3(.19,.083,.016)*trim*.27;
+        }else if(_Kind==11)base*=.45+.51*grit;
+        else base*=.64+.35*grit;
+        // Surface gradient bump from the filtered mineral texture.
+        float3 dx=ddx(i.ws),dy=ddy(i.ws),a=cross(dy,n),b=cross(n,dx);
+        float det=dot(dx,a);
+        float3 gradient=sign(det)*(ddx(relief)*a+ddy(relief)*b)/max(abs(det),.000001);
+        n=normalize(n-clamp(gradient*.022,-.33,.33)*detail);
+        surface=grit-1;
+    }
+    Light l=HeroMainLight(i.ws);
+    AmbientOcclusionFactor ao=HeroOcclusion(i.pos);
+    half s=l.shadowAttenuation*ao.directAmbientOcclusion;
     half rim=pow(1-saturate(dot(n,v)),3);
     half sheen=pow(saturate(dot(n,normalize(l.direction+v))),24);
     half3 col=base*(.72+.72*wear.g)*(.35+.2*n.y+l.color*(.16+.67*s*saturate(dot(n,l.direction))));
     col+=l.color*(.24*sheen*s+rim*.084)*(.45+wear.b);
-    float dist=distance(i.ws,_WorldSpaceCameraPos);
+    col*=ao.indirectAmbientOcclusion;
+    if(_Kind==11)col+=half3(.76,.37,.07)*s*pow(saturate(dot(n,normalize(l.direction+v))),12);
+    if(_Kind==12){
+        float lamp=.74+.24*sin(i.ws.y*2.37)+.05*sin(_Time.y*4+i.ws.z);
+        return half4(lerp(half3(.66,.108,.026),half3(3.46,1.38,.33),lamp*saturate(dot(n,v))*.92),1);
+    }
     // Feather the narrow cone from the lens to the local player's shoulders.
     // Keep floor, targets behind the player, and the full guard shot intact.
     if(_TitanSight.w>.5 && dist<17 && _Kind!=2 && _Kind!=6 && _Kind!=7){
@@ -108,7 +155,8 @@ Shader "ChudSelect/Vespers"
             return half4(half3(.82,.12,.016)+half3(3.5,1.26,.27)*wick*wick,1);
         }
     }
-    float haze=.28*smoothstep(13,60,dist)+.48*smoothstep(45,168,dist);
+    float haze=1-exp(-.0058*max(0,dist-12)*exp(-.064*max(0,i.ws.y)));
+    haze+=.16*smoothstep(65,156,dist);
     half3 mist=half3(.45,.29,.26);
     if(_Kind==6){
         float3 local=TransformWorldToObject(i.ws);
@@ -122,9 +170,9 @@ Shader "ChudSelect/Vespers"
         // horizontal veil as the distant brow.
         float edge=smoothstep(7,22,abs(i.ws.y-_Altitude+3)+(banks-.5)*6);
         eye*=half3(.79,.73,.64)*(1-.48*cloud);
-        eye=lerp(eye,mist,cloud*.34);
+        eye=lerp(eye,mist,cloud*.51);
         eye=lerp(eye,sky,cloud*edge*.88);
-        return half4(lerp(sky,lerp(eye,mist,.215*cloud),reveal),1);
+        return half4(lerp(sky,lerp(eye,mist,.25*cloud),reveal*(.75+.12*banks)),1);
     }
     if(_Kind==5){
         float depth=smoothstep(18,227,dist);
@@ -191,7 +239,12 @@ Shader "ChudSelect/Vespers"
         cover=lerp(lerp(cover,.78,gap),.97,lift);
         // Thin cloud bank across the lower cheek with the eyes kept clear.
         float lip=skull.y+4*(billow-.5);
-        cover*=1-.76*(1-lift)*(1-smoothstep(-17,-5,lip));
+        cover*=1-.96*(1-lift)*(1-smoothstep(-8,1,lip));
+        float drift=valueNoise(i.ws.xy*float2(.013,.108)+float2(_Time.y*.032,0));
+        float lowBank=(1-smoothstep(-6,8,lip+drift*6))*saturate(.61+.5*drift);
+        cover*=1-.54*lowBank;
+        cover*=.81+.15*drift;
+        haze=lerp(haze,sky,.55*lowBank);
         // Read the turned carapace as a ridge until the two feelers kindle.
         float wake=smoothstep(.25,.74,_Glow);
         half3 mountain=lerp(half3(.055,.041,.057),half3(.18,.127,.131),saturate(n.y*.62+.32*bank));
@@ -211,15 +264,15 @@ Shader "ChudSelect/Vespers"
         }
         col=lerp(col,half3(.63,.35,.044)*(.28+.29*n.y+.55*grain),cap*.9);
         col*=(.41+1.03*grain)*(1-lip.x*.78);
-        col=PlateLight(col,base,i.uv,local,n,v,l.direction,rim,grain,cap,_Glow);
+        col=PlateLight(col,base,i.uv,local,n,v,l.direction,rim,grain,cap,_Glow)*(.97+.26*surface);
         haze=.16*smoothstep(20,72,dist);
     }else{
-        if(_Kind==3) col=weathered(col,i.uv,wear.g);
+        if(_Kind==3) col=lerp(col,weathered(col,i.uv,wear.g),.59);
         float2 uvFog=float2(i.ws.x*.036+_Time.y*.012,i.ws.y*.19+i.ws.z*.025);
         float layer=valueNoise(uvFog)*.64+valueNoise(uvFog*2.8)*.36;
         haze+=smoothstep(42,98,dist)*(.08+.21*layer-.21*smoothstep(7,35,i.ws.y));
         if(_Kind==0)haze+=.13*smoothstep(49,98,dist);
-        mist=lerp(half3(.22,.159,.194),half3(.62,.35,.25),layer);
+        mist=lerp(half3(.073,.082,.126),half3(.34,.192,.146),layer);
         bool district=_Kind==0 && dist>52;
         if(_Kind==7 || district || (_Kind!=8 && _WorldSpaceCameraPos.y>16)){
             float2 ridge=i.ws.xz*.021;

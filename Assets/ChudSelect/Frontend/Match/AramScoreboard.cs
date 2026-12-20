@@ -180,7 +180,7 @@ namespace ChudSelect.Frontend
             scoreInfo=battle.Titan?"Catch the tip with F. Attack the gold circle after impact.":battle.Practice?"Hover a champion for details.   Training continues while you inspect.":
                 "Hover a champion, item or augment for details.   The battle continues while you inspect.";
             scoreTone=Gold;
-            string title=battle.Titan?"TITAN HUNT":battle.Lane?"ARAM":mode=="cove"?"COVE":"TRAINING";
+            string title=battle.Titan?"TITAN HUNT":battle.Lane?"ARAM":"TRAINING";
             ScoreText(23,16,280,title+"     /     SCOREBOARD",Gold,16,true);
             ScoreText(375,15,124,"ALLIES",Ally,15);
             ScoreText(484,13,48,battle.Scores[mine].ToString(),Parchment,21);

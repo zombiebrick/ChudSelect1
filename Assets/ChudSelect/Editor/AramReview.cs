@@ -19,7 +19,7 @@ namespace ChudSelect.Editor
         static int frame,step,last,hero,initialHits;
         static float pauseCd;
         static bool secondContact;
-        static readonly int[] Roster={3,2,1,4,0,2,2,1,4,3,0};
+        static readonly int[] Roster={3,2,1,4,0,2,1,4,3,0};
         static string error;
         static AramReview()
         {
@@ -123,7 +123,7 @@ namespace ChudSelect.Editor
                     if(!Showcase && ++hero<Roster.Length)
                     {
                         frame=0;step=1;
-                        if(hero>=5)menu.Session.SetMode(hero==6?"cove":"training");
+                        if(hero>=5)menu.Session.SetMode("training");
                         menu.Feature(Roster[hero]);menu.Session.Ready(true);return;
                     }
                     File.AppendAllText(Report," PASS");
@@ -159,7 +159,7 @@ namespace ChudSelect.Editor
                 {
                     if(frame==11)
                     {
-                        if(sim.Lane || sim.Players[1].Champion!=(hero==6?"boss":"dummy") ||
+                        if(sim.Lane || sim.Players[1].Champion!="dummy" ||
                             arena.GetComponent<ArenaGrade>().LookName!="Moonstone" ||
                             (!sim.Practice && (!sim.Request(0,1) || !sim.Me.Build.Owns(1))))
                             throw new System.Exception("Shared practice setup");
@@ -210,7 +210,7 @@ namespace ChudSelect.Editor
                         if(dummy.LastMagicBonus<=0)throw new System.Exception("Missing mark damage");
                     }
                     if(hero==5 && frame==22)Shot("RootBurst");
-                    if(frame==28)Shot((hero==6?"Cove":"Trial")+sim.Me.Champion);
+                    if(frame==28)Shot("Trial"+sim.Me.Champion);
                     if(hero==5 && Showcase && frame==28)
                     {
                         for(int i=0;i<185;i++)sim.Step(1f/60,0,0,0,false,false,false,0);

@@ -1,0 +1,44 @@
+PASS Hunt retry requires a result / rat / training
+PASS Hunt retry requires a result / rat / aram
+PASS Hunt retry requires a result / rat / titan
+PASS Hunt retry requires a result / burger / training
+PASS Hunt retry requires a result / burger / aram
+PASS Hunt retry requires a result / burger / titan
+PASS Hunt retry requires a result / pickle / training
+PASS Hunt retry requires a result / pickle / aram
+PASS Hunt retry requires a result / pickle / titan
+PASS Hunt retry requires a result / crab / training
+PASS Hunt retry requires a result / crab / aram
+PASS Hunt retry requires a result / crab / titan
+PASS Hunt retry requires a result / kaiser / training
+PASS Hunt retry requires a result / kaiser / aram
+PASS Hunt retry requires a result / kaiser / titan
+PASS Catch sweep and overhead / rat / training
+PASS Catch sweep and overhead / rat / aram
+PASS Catch sweep and overhead / rat / titan
+PASS Catch sweep and overhead / burger / training
+PASS Catch sweep and overhead / burger / aram
+PASS Catch sweep and overhead / burger / titan
+PASS Catch sweep and overhead / pickle / training
+PASS Catch sweep and overhead / pickle / aram
+PASS Catch sweep and overhead / pickle / titan
+PASS Catch sweep and overhead / crab / training
+PASS Catch sweep and overhead / crab / aram
+PASS Catch sweep and overhead / crab / titan
+PASS Catch sweep and overhead / kaiser / training
+PASS Catch sweep and overhead / kaiser / aram
+PASS Catch sweep and overhead / kaiser / titan
+PASS rake cuts a replicated trench
+PASS crusher over intact rampart
+PASS guest parry saves rampart
+PASS crusher crater respects parry
+PASS crusher over intact rampart
+PASS crusher crater respects parry
+PASS crusher hitbox follows shattered rampart on both peers
+PASS bell crater and raised rim persist on guest
+PASS retry reaches guest in game
+PASS retry clears host and guest craters
+PASS retry restores both hunters and titan at the court
+PASS retry reaches guest in game
+PASS retry clears host and guest craters
+PASS retry restores both hunters and titan at the court

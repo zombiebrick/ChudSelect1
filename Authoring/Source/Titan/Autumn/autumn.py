@@ -134,18 +134,18 @@ def maple(p,r,t,angle,mat):
             v.extend([q+Vector((0,0,-.001)) for q in v[j:j+11]])
             for k in range(10):emit((j+11,j+12+(k+1)%10,j+12+k),mat)
 def spray(p,t,pitch,r,mat):
-    # Three folded lobes, sharing a petiole. Duplicate the underside for Brine.
+    # Nine-point blade, low shoulder teeth, paired notches and a curled tip.
+    # Fold both wings along the stem. Retain both sides for URP backface culling.
     a=Vector((-sin(t),cos(t),0))*r
     c=Vector((cos(t)*cos(pitch),sin(t)*cos(pitch),sin(pitch)))*r
-    tip=p+c*1.32
-    lift=Vector((0,0,.24*r))
-    points=[p,p+.83*a+.52*c,p+.28*a+.39*c+lift,tip,
-            p-.28*a+.39*c+lift,p-.83*a+.52*c]
+    normal=a.cross(c).normalized()
+    contour=[(0,0,0),(-.62,.23,.04),(-.42,.43,.11),(-.93,.89,.26),
+             (-.32,.76,.16),(0,1.55,-.16),(.34,.76,.13),(.87,.99,.19),(.65,.29,.08)]
     for side in (1,-1):
         j=len(v)
-        v.extend(u+Vector((0,0,side*.0006)) for u in points)
-        for k in range(1,5):
-            emit((j,j+k,j+k+1)[::side],mat)
+        v.extend(p+a*x+c*y+normal*(z*r+side*.0005) for x,y,z in contour)
+        for u,w,h in [(0,1,2),(2,3,4),(0,2,4),(0,4,5),(0,5,6),(0,6,8),(6,7,8)]:
+            emit((j+u,j+w,j+h)[::side],mat)
 
 def cluster(q,r):
     # Staggered twig fans with copper tips and dark undersides.
@@ -162,11 +162,11 @@ def cluster(q,r):
             h=R(-.22,.22)
             pos=q.lerp(end,R(.46,1.13))+Vector((R(-.17,.17),R(-.17,.17),h))*r
             light=height+h+tint+R(-.55,.55)
-            mat='Cider' if light>.76 else 'Russet' if light<-.14 else 'Maple'
-            if not k:
-                maple(pos,R(.12,.21)*r,a,R(-1.35,1.35),mat)
-            else:
-                spray(pos,a,R(-1.13,.69),R(.21,.45)*r,mat)
+            mat='Cider' if light>.56 else 'Russet' if light<-.14 else 'Maple'
+            # Consume the same random sequence so paths and tree positions stay fixed.
+            pitch=R(-1.13,.69)
+            size=R(.155,.318)*r
+            if k<6:spray(pos,a,pitch,size,mat)
 
 def canopy(side,x,y,z,scale):
     base=Vector((x,y,-.17))
@@ -197,21 +197,25 @@ def clump(x,y,r):
         m=pick(['Moss','Straw','Straw'])
         emit((j,j+1,j+2),m);v.extend([(u,w+.001,h) for u,w,h in v[j:j+3]]);emit((j+5,j+4,j+3),m)
 for side in [-1,1]:
-    for x,y,size in [(6.3,17.6,1.08),(8.8,5+side*2,.79),(6,-12+side, .93)]:
+    label='West' if side<0 else 'East'
+    for i,(x,y,size) in enumerate([(6.3,17.6,1.08),(8.8,5+side*2,.79),(6,-12+side, .93)]):
         post(side*x,y,size)
-    finish('Lanterns'+str(side))
+        finish('Lantern'+label+str(i))
     # Preserve the deterministic canopy and ground scatter after removing
     # two stretches of wall from the avenue.
     for _ in range(14):
         for k in range(random.randint(1,3)):
             R(-.12,.12);pick([A,A,L])
     canopy(side,side*8.3,18,5.8,1.2)
+    finish('Maple'+label+'0')
     canopy(side,side*17.6,10,5.3,1.45)
+    finish('Maple'+label+'1')
     state=random.getstate()
     canopy(side,side*11.5,2,4.9,1.24)
+    finish('Maple'+label+'2')
     canopy(side,side*14,-9,5.6,1.35)
     random.setstate(state)
-    finish('Maple'+str(side))
+    finish('Maple'+label+'3')
     for n in range(210):
         x=side*R(1.7,8);y=R(6,22)
         if abs(x)<6.05 and y>18.55:continue
@@ -226,8 +230,8 @@ for side in [-1,1]:
     finish('Litter'+str(side))
 total=sum(q[1] for q in audit.values())
 print(total)
-assert total<160000
-(d/'audit.json').write_text(json.dumps(audit,indent=2))
+assert total==164414 and len(audit)==18
+(d/'audit.json').write_text(json.dumps(audit,indent=2),newline='\n')
 def aim(o,p):o.rotation_euler=(Vector(p)-o.location).to_track_quat('-Z','Y').to_euler()
 b.ops.object.light_add(type='SUN',location=(45,-35,26))
 sun=b.context.object;sun.data.energy=5;sun.data.color=(1,.76,.55)

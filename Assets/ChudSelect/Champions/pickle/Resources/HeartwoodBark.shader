@@ -100,7 +100,7 @@ Shader "ChudSelect/Heartwood Bark"
                 rgb+=float3(1,.235,.029)*_Heat*halo*(.29+.87*split);
                 rgb+=lerp(float3(1.42,.196,.009),float3(3.7,1.53,.21),sap)*sap*_Heat*(1+.34*pores);
                 
-                return half4(rgb,1);
+                return half4(rgb+TitanBounce(i.w,rim),1);
             }
             ENDHLSL
         }

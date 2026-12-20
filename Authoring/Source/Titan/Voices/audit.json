@@ -1,27 +1,67 @@
 {
+  "Vespers": {
+    "seconds": 10.0,
+    "rms_db": -14.9,
+    "peak_db": -3.79
+  },
+  "Toll": {
+    "seconds": 6.0,
+    "rms_db": -18.37,
+    "peak_db": -3.55
+  },
   "Rooks": {
-    "seconds": 2.95,
-    "rms_db": -20.27,
-    "peak_db": -4.95
+    "seconds": 3.8,
+    "rms_db": -16.36,
+    "peak_db": -3.21
   },
   "Undertow": {
-    "seconds": 4.84,
-    "rms_db": -17.2,
-    "peak_db": -2.99
+    "seconds": 5.0,
+    "rms_db": -16.13,
+    "peak_db": -2.66
   },
   "Scissor": {
-    "seconds": 1.85,
-    "rms_db": -18.32,
-    "peak_db": -2.88
+    "seconds": 1.02,
+    "rms_db": -14.84,
+    "peak_db": -2.25
+  },
+  "Downdraft": {
+    "seconds": 1.28,
+    "rms_db": -14.65,
+    "peak_db": -2.25
   },
   "Bedrock": {
-    "seconds": 1.92,
-    "rms_db": -17.94,
-    "peak_db": -1.95
+    "seconds": 1.35,
+    "rms_db": -18.82,
+    "peak_db": -1.48
+  },
+  "Avalanche": {
+    "seconds": 3.35,
+    "rms_db": -19.77,
+    "peak_db": -1.48
+  },
+  "Sundering": {
+    "seconds": 4.35,
+    "rms_db": -20.25,
+    "peak_db": -1.48
   },
   "Strain": {
-    "seconds": 1.8,
-    "rms_db": -14.17,
-    "peak_db": -3.1
+    "seconds": 2.0,
+    "rms_db": -15.01,
+    "peak_db": -2.56
+  },
+  "Carapace": {
+    "seconds": 0.71,
+    "rms_db": -17.84,
+    "peak_db": -2.45
+  },
+  "Pincer": {
+    "seconds": 0.71,
+    "rms_db": -16.58,
+    "peak_db": -2.45
+  },
+  "Brood": {
+    "seconds": 0.71,
+    "rms_db": -18.7,
+    "peak_db": -2.45
   }
 }

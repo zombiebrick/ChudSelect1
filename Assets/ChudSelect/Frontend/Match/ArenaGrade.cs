@@ -54,8 +54,20 @@ namespace ChudSelect.Frontend
         static readonly Color[] Highlights={
             new Color(.57f,.52f,.45f),new Color(.72f,.54f,.38f),new Color(.49f,.56f,.64f),
             new Color(.61f,.61f,.38f),Color.gray,new Color(.79f,.42f,.25f)};
+        // Titan uses the training volume stack, with a darker Moonstone dusk.
+        bool dusk;
+        public void HuntLook()
+        {
+            SelectLook(Moonstone);
+            dusk=true;
+            white.temperature.value=9;
+            white.tint.value=5;
+            if(glow){glow.threshold.value=1.19f;glow.scatter.value=.52f;}
+        }
         public void SelectLook(int index)
         {
+            dusk=false;
+            if(glow)glow.threshold.value=.99f;
             look=Mathf.Clamp(index,0,Names.Length-1);
             volume.weight=look==Names.Length-1?0:1;
             if(volume.weight==0)return;
@@ -234,18 +246,18 @@ namespace ChudSelect.Frontend
             }
             else if(cinematic){lens.fieldOfView=baseField;cinematic=false;}
             if(volume.weight==0)return;
-            edge.intensity.value=Mathf.Lerp(Grades[look,6],.419f,envelope)+.055f*hit;
+            edge.intensity.value=Mathf.Lerp(dusk?.27f:Grades[look,6],.419f,envelope)+.055f*hit;
             edge.smoothness.value=.48f+.23f*envelope;
             // Brief contrast cut on heavy contacts. Fall back to the exact chosen look.
             float snap=FrontPrefs.Lite?0:Mathf.SmoothStep(0,1,Mathf.InverseLerp(.54f,.96f,shock));
             snap*=impactStroke==4 || impactStroke==6?1:.36f;
-            grade.contrast.value=Grades[look,0]+31*snap;
-            grade.saturation.value=Mathf.Max(-100,Grades[look,1]-20*envelope+13*bloom+6*hit-46*snap);
-            grade.postExposure.value=Grades[look,4]+.13f*hit-(high?0:.14f)-.26f*envelope+.6f*strike+.32f*bloom;
+            grade.contrast.value=(dusk?23:Grades[look,0])+31*snap;
+            grade.saturation.value=Mathf.Max(-100,(dusk?-5:Grades[look,1])-20*envelope+13*bloom+6*hit-46*snap);
+            grade.postExposure.value=(dusk?-.22f:Grades[look,4])+.13f*hit-(high?0:.14f)-.26f*envelope+.6f*strike+.32f*bloom;
             if(high)
             {
                 fringe.intensity.value=FrontPrefs.Lite?0:.067f*strike+.029f*hit;
-                glow.intensity.value=Grades[look,5]+.29f*hit+.23f*envelope+.49f*strike+.28f*bloom;
+                glow.intensity.value=(dusk?.32f:Grades[look,5])+.29f*hit+.23f*envelope+.49f*strike+.28f*bloom;
                 grain.intensity.value=FrontPrefs.Lite?0:(look==4?.29f:.087f)+.09f*envelope;
             }
         }
