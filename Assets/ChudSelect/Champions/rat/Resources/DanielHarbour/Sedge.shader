@@ -1,0 +1,49 @@
+Shader "ChudSelect/Daniel/Sedge"
+{
+    SubShader
+    {
+        Tags { "RenderPipeline"="UniversalPipeline" "RenderType"="Opaque" }
+        Pass
+        {
+            Cull Off
+            HLSLPROGRAM
+            #pragma vertex Vert
+            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
+            #pragma multi_compile_fragment _ _SHADOWS_SOFT
+            #pragma fragment Frag
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "Grove.hlsl"
+            float4 _Lamp;
+            float4 _Walker;
+            struct Varying { float4 pos:SV_POSITION; half3 paint:COLOR;float3 world:TEXCOORD0; };
+            Varying Vert(float3 root:POSITION, float2 uv:TEXCOORD0, float2 eventData:TEXCOORD1, half4 paint:COLOR)
+            {
+                float3 p=TransformObjectToWorld(root);
+                float3 right=normalize(UNITY_MATRIX_I_V._m00_m10_m20);
+                float3 front=cross(right,float3(0,1,0));
+                float age=_Time.y-eventData.x;
+                float growth=1-.91*smoothstep(.025,.135,age)*(1-smoothstep(5,8,age));
+                float3 away=p-_Walker.xyz;
+                float bend=(1-smoothstep(.05,1.34,length(away)))*growth;
+                float wave=.24*gustField(p)+.055*sin(_Time.y*4+eventData.y*9+p.z);
+                float h=uv.y*growth;
+                p+=right*(uv.x*(.28+.72*growth)+wave*h)+front*eventData.y;
+                p.y+=h*(1-.68*bend);
+                p.xz+=away.xz*rsqrt(dot(away.xz,away.xz)+.03)*bend*h*1.1;
+                Varying o;
+                o.pos=TransformWorldToHClip(p);
+                o.world=p;
+                o.paint=paint.rgb*(.52+.48*growth+wave);
+                return o;
+            }
+            half4 Frag(Varying i):SV_Target { 
+                Light sun=GetMainLight(TransformWorldToShadowCoord(i.world));
+                half forward=pow(saturate(dot(sun.direction,normalize(i.world-_WorldSpaceCameraPos))),3);
+                half3 shade=half3(.25,.35,.49)+sun.shadowAttenuation*sun.color*(.48+.31*forward);
+                shade+=lantern(i.world,half3(0,1,0),_Lamp.xyz);
+                return half4(horizon(i.world,i.paint*shade,sun.direction),1);
+             }
+            ENDHLSL
+        }
+    }
+}

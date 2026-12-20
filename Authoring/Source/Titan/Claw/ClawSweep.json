@@ -1,0 +1,10 @@
+{
+  "vertices": 37775,
+  "triangles": 75546,
+  "badEdges": 0,
+  "shapes": [
+    "Basis",
+    "Close",
+    "Crush"
+  ]
+}

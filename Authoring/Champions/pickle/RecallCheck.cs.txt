@@ -1,0 +1,53 @@
+                    front.enabled=false;
+                    hero.State.Position=new System.Numerics.Vector2(0,-9);
+                    victim=new Enemy(1,hero.State.Position){Hp=10000};
+                    var origin=new Vector3(2,0,2);
+                    ChampionOrbit.Follow(garden,origin+Vector3.up*1.45f,78,0,9,0,true);
+                    foreach(float limit in new[]{PickleCombat.LeapRange,PickleCombat.HurlRange})
+                        if((VineAim.WardenPoint(garden,origin,limit)-origin).magnitude>.01f)errors++;
+                }
+                var k=hero.State;
+                var fwd=System.Numerics.Vector2.UnitY;
+                if(frame>0 && frame%2==0)Photograph(frame);
+                if(frame==350){
+                    k.Position=new System.Numerics.Vector2(0,-15);
+                    hero.Step(new Command{Cast=Button.R,Aim=fwd},empty);
+                    for(int j=0;j<PickleCombat.RitualTicks;j++)hero.Step(default,empty);
+                    if(k.Life==0)errors++;
+                }
+                var cmd=new Command{Aim=fwd};
+                if(frame>=8 && frame<161)cmd.Attack=true;
+                if(frame>=195 && frame<331 || frame>=352 && frame<490){cmd.Move=fwd;cmd.Sprint=frame>=419;}
+                if(frame==500 || frame==575){cmd.Cast=frame==500?Button.E:Button.C;cmd.ThrowPoint=k.Position;}
+                if(frame==626)cmd.Cast=Button.Q;
+                if(frame==710)cmd.Cast=Button.R;
+                if(frame<576)victim.Position=k.Position+(frame<350?1.7f:0)*fwd;
+                hero.Step(cmd,new[]{victim});
+                if(victim.RootTicks==60)marks++;
+                if(frame==190 || frame==574 || frame==626 || frame==710 || frame==814){
+                    File.AppendAllText("Library/Recall.result"," f"+frame+" marks"+marks+" root"+victim.RootTicks+" exit"+k.Return+" lift"+hero.SwordGrip.y);
+                }
+                if(frame==190 && marks!=1 || frame==574 && victim.RootTicks!=60 || frame==626 && (k.Leap!=0 || (k.Position-victim.Position).Length()>.001f) ||
+                   frame==710 && k.Return!=104 || frame==814 && k.Transformed)errors++;
+                if(frame==770 && hero.SwordGrip.y>=0 || frame==800 && hero.SwordGrip.y<1)errors++;
+                foreach(var cue in k.Events)if(cue.Raw==0)File.AppendAllText("Library/Recall.result"," "+frame+" "+cue.Kind);
+                garden.fieldOfView=44;
+                var focus=hero.transform.position;
+                if(frame<350){
+                    focus.y=1.35f;
+                    garden.transform.position=focus+(frame<190?new Vector3(5,2.8f,-7):new Vector3(4,1.1f,-5));
+                }else{
+                    float t=Mathf.SmoothStep(0,1,Mathf.InverseLerp(708,759,frame));
+                    float land=Mathf.SmoothStep(0,1,Mathf.InverseLerp(796,825,frame));
+                    focus.y=2.46f+.92f*focus.y-land;
+                    garden.transform.position=focus+new Vector3(10-6.8f*t,2-1.4f*t,6+1.25f*t)*(1+.078f*(float)k.Height);
+                }
+                garden.transform.LookAt(focus);
+                if(++frame<840)return;
+                var test=new PickleCombat();
+                test.Step(new Command{Cast=Button.R},empty);
+                for(int j=0;j<PickleCombat.RitualTicks+PickleCombat.LifeTicks;j++)test.Step(default,empty);
+                if(test.Return!=104)errors++;
+                for(int j=0;j<104;j++)test.Step(default,empty);
+                if(test.Transformed)errors++;
+                File.AppendAllText("Library/Recall.result"," errors "+errors);

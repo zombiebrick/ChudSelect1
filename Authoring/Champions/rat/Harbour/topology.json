@@ -1,0 +1,82 @@
+{
+  "Arcade00": {
+    "triangles": 5536,
+    "boundaries": 0,
+    "winding": 0
+  },
+  "Arcade01": {
+    "triangles": 5536,
+    "boundaries": 0,
+    "winding": 0
+  },
+  "Arcade02": {
+    "triangles": 5536,
+    "boundaries": 0,
+    "winding": 0
+  },
+  "Arcade03": {
+    "triangles": 5536,
+    "boundaries": 0,
+    "winding": 0
+  },
+  "Arcade04": {
+    "triangles": 5536,
+    "boundaries": 0,
+    "winding": 0
+  },
+  "Effigy": {
+    "triangles": 2376,
+    "boundaries": 0,
+    "winding": 0
+  },
+  "Lagoon": {
+    "triangles": 508,
+    "boundaries": 0,
+    "winding": 0
+  },
+  "Quay": {
+    "triangles": 14772,
+    "boundaries": 0,
+    "winding": 0
+  },
+  "Reef00": {
+    "triangles": 1584,
+    "boundaries": 0,
+    "winding": 0
+  },
+  "Reef01": {
+    "triangles": 1584,
+    "boundaries": 0,
+    "winding": 0
+  },
+  "Reef02": {
+    "triangles": 1584,
+    "boundaries": 0,
+    "winding": 0
+  },
+  "Reef03": {
+    "triangles": 1584,
+    "boundaries": 0,
+    "winding": 0
+  },
+  "Reef04": {
+    "triangles": 1584,
+    "boundaries": 0,
+    "winding": 0
+  },
+  "Reef05": {
+    "triangles": 1584,
+    "boundaries": 0,
+    "winding": 0
+  },
+  "Reef06": {
+    "triangles": 1584,
+    "boundaries": 0,
+    "winding": 0
+  },
+  "Reef07": {
+    "triangles": 1584,
+    "boundaries": 0,
+    "winding": 0
+  }
+}

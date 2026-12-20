@@ -1,0 +1,207 @@
+using UnityEngine;
+using System.IO;
+using System.Collections.Generic;
+using static UnityEngine.Mathf;
+
+namespace ChudSelect.Champions.Broccosloan
+{
+    // Packed glTF local transforms. Reflect X to retain the game's +Z forward.
+    internal sealed class BriarRig
+    {
+        sealed class Link
+        {
+            public Transform bone;
+            public Renderer surface;
+            public SkinnedMeshRenderer shape;
+            public Vector3[] pos, scale;
+            public Quaternion[] rot;
+            public float[] weight;
+            public bool replace;
+            public int pod=-1;
+            public string name;
+        }
+        readonly List<Object> owned=new List<Object>();
+        T Own<T>(T item) where T:Object { owned.Add(item); return item; }
+        readonly Link[] links;
+        readonly SkinnedMeshRenderer giant;
+        readonly Material paint,face;
+        public readonly AudioClip Call;
+        BinaryReader stream;
+        int Int() => stream.ReadInt32();
+        float F() => stream.ReadSingle();
+        Vector3 Vec() => new Vector3(-F(),F(),F());
+        Vector3[] Vectors(int count,bool scale=false)
+        {
+            var a=new Vector3[count];
+            for(int i=0;i<count;i++) a[i]=scale ? new Vector3(F(),F(),F()) : Vec();
+            return a;
+        }
+
+        Mesh ReadMesh(string name,bool skin)
+        {
+            int count=Int(), length=Int();
+            if(count==0) return null;
+            var mesh=Own(new Mesh{name=name});
+            mesh.vertices=Vectors(count);
+            var colors=new Color[count];
+            if(name=="Portrait")
+            {
+                var uv=new Vector2[count];
+                for(int i=0;i<count;i++) { uv[i]=new Vector2(F(),1-F()); colors[i]=Color.white; }
+                mesh.uv=uv;
+            }
+            else for(int i=0;i<count;i++) colors[i]=new Color(F(),F(),F());
+            mesh.colors=colors;
+            var indices=new int[length];
+            for(int i=0;i<length;i+=3)
+            {
+                indices[i]=stream.ReadUInt16(); indices[i+2]=stream.ReadUInt16(); indices[i+1]=stream.ReadUInt16();
+            }
+            mesh.triangles=indices;
+            if(skin) mesh.RecalculateNormals();
+            else
+            {
+                mesh.normals=Vectors(count);
+                int shapes=Int();
+                for(int i=0;i<shapes;i++) mesh.AddBlendShapeFrame("Growth"+i,100,Vectors(count),Vectors(count),null);
+            }
+            return mesh;
+        }
+
+        Link ReadLink(Transform root,int[] parents,int index)
+        {
+            var l=new Link{name=stream.ReadString()};
+            l.bone=new GameObject(l.name).transform;
+            l.bone.SetParent(root,false);
+            parents[index]=Int();
+            l.pos=Vectors(Int()); l.rot=new Quaternion[Int()];
+            for(int i=0;i<l.rot.Length;i++) l.rot[i]=new Quaternion(F(),-F(),-F(),F());
+            l.scale=Vectors(Int(),true); l.weight=new float[Int()];
+            for(int i=0;i<l.weight.Length;i++) l.weight[i]=F();
+            var mesh=ReadMesh(l.name,false);
+            if(!mesh) return l;
+            if(mesh.blendShapeCount>0)
+            {
+                l.shape=l.bone.gameObject.AddComponent<SkinnedMeshRenderer>();
+                l.shape.sharedMesh=mesh; l.shape.updateWhenOffscreen=true;
+                l.surface=l.shape;
+            }
+            else
+            {
+                l.bone.gameObject.AddComponent<MeshFilter>().sharedMesh=mesh;
+                l.surface=l.bone.gameObject.AddComponent<MeshRenderer>();
+            }
+            l.surface.sharedMaterial=l.name=="Portrait" ? face : paint;
+            if(l.name.StartsWith("Pod")) l.pod=int.Parse(l.name.Substring(3));
+            l.replace=System.Text.RegularExpressions.Regex.IsMatch(l.name,"^(Body|Arm|Bicep|Glove|Fist|Wrist|Hip|Quad|Knee|Foot|Sole|Shin|Chest)(-?1)?$");
+            return l;
+        }
+
+        SkinnedMeshRenderer ReadSkin(Transform growth)
+        {
+            var mesh=ReadMesh("Colossus",true);
+            var bones=new Transform[Int()];
+            var bind=new Matrix4x4[bones.Length];
+            for(int i=0;i<bones.Length;i++) bones[i]=links[Int()].bone;
+            for(int i=0;i<bind.Length;i++) bind[i]=Matrix4x4.Translate(-Vec());
+            var weights=new BoneWeight[mesh.vertexCount];
+            for(int i=0;i<weights.Length;i++) weights[i]=new BoneWeight{
+                boneIndex0=stream.ReadByte(),boneIndex1=stream.ReadByte(),boneIndex2=stream.ReadByte(),boneIndex3=stream.ReadByte()};
+            for(int i=0;i<weights.Length;i++)
+            {
+                weights[i].weight0=F(); weights[i].weight1=F(); weights[i].weight2=F(); weights[i].weight3=F();
+            }
+            mesh.bindposes=bind; mesh.boneWeights=weights;
+            var body=growth.gameObject.AddComponent<SkinnedMeshRenderer>();
+            body.sharedMesh=mesh; body.bones=bones; body.rootBone=growth;
+            body.localBounds=new Bounds(Vector3.up,Vector3.one*9);
+            body.sharedMaterial=paint;
+            return body;
+        }
+
+        public BriarRig(Transform root)
+        {
+            paint=Own(new Material(Resources.Load<Shader>("BriarSurface")));
+            face=Own(new Material(paint));
+            using(stream=new BinaryReader(new MemoryStream(Resources.Load<TextAsset>("Briar").bytes)))
+            {
+                links=new Link[Int()];
+                var parents=new int[links.Length];
+                for(int i=0;i<links.Length;i++) links[i]=ReadLink(root,parents,i);
+                for(int i=0;i<links.Length;i++) if(parents[i]>=0) links[i].bone.SetParent(links[parents[i]].bone,false);
+                giant=ReadSkin(links[links.Length-1].bone);
+                var tex=Own(new Texture2D(2,2));
+                tex.LoadImage(stream.ReadBytes(Int()));
+                face.mainTexture=tex;
+                var pcm=new float[(int)(stream.BaseStream.Length-stream.BaseStream.Position)/2];
+                for(int i=0;i<pcm.Length;i++) pcm[i]=stream.ReadInt16()/32768f;
+                Call=Own(AudioClip.Create("Broccosloan",pcm.Length,1,24000,false));
+                Call.SetData(pcm,0);
+            }
+            stream=null;
+        }
+        public void Dispose() { foreach(var o in owned) Object.Destroy(o); }
+
+        // broc.js multiplexes one 547-sample timeline across the two kits.
+        static float Frame(PickleCombat k,float elapsed)
+        {
+            float t=k.Duration==0 ? 1 : Clamp01((float)(k.Elapsed/k.Duration));
+            if(k.Giant+k.Shrink==0)
+            {
+                int seq=k.Action>=ActionId.Fault && k.Action<=ActionId.Spin ? 3+(int)k.Action-(int)ActionId.Fault : Max(0,k.Combo-1);
+                return 301+41*seq+(seq==2 ? (t<.5f ? t*32 : 16+48*(t-.5f)) : t*40);
+            }
+            if(elapsed<1.55f) return elapsed*60;
+            if(k.Finish>0) return 178+24*t;
+            if(k.Rush>0) return 96+41*(FloorToInt(t*3)%2)+40*Repeat(t*3,1);
+            if(k.Quake>0) return 260+40*Repeat(t*4,1);
+            if(k.Action==ActionId.Meteor && t<1) return 219+40*t;
+            if(k.Action==ActionId.Claw && t<1) return 96+41*(k.Combo-1)+40*t;
+            return 93;
+        }
+
+        public void Pose(PickleCombat k,float stride,float motion,bool duck)
+        {
+            float elapsed=(float)(k.Giant>0 ? 17.55-k.Giant : 1.55*k.Shrink/.85);
+            float frame=Clamp(Frame(k,elapsed),0,546);
+            int i=FloorToInt(frame), j=Min(546,i+1);
+            float f=frame-i, clock=(float)(k.Tick*PickleCombat.Dt);
+            giant.enabled=elapsed>=.84f;
+            foreach(var l in links)
+            {
+                var b=l.bone;
+                b.localPosition=l.pos.Length==1 ? l.pos[0] : Vector3.Lerp(l.pos[i],l.pos[j],f);
+                b.localRotation=l.rot.Length==1 ? l.rot[0] : Quaternion.Slerp(l.rot[i],l.rot[j],f);
+                b.localScale=l.scale.Length==1 ? l.scale[0] : Vector3.Lerp(l.scale[i],l.scale[j],f);
+                if(l.shape) l.shape.SetBlendShapeWeight(0,100*(l.weight.Length==1 ? l.weight[0] : Lerp(l.weight[i],l.weight[j],f)));
+                if(!l.surface) continue;
+                bool visible=!(giant.enabled && l.replace) && l.name!="ReloadBud" && b.localScale.x>.005f;
+                if(l.pod>=0)
+                {
+                    visible &= l.pod<k.Florets;
+                    b.localRotation*=Quaternion.Euler(3*Sin(clock*4+l.pod),0,0);
+                }
+                if(l.name=="Crest")
+                {
+                    float bloom=k.Giant+k.Shrink>0 ? 1 : (float)k.Rage*.01f;
+                    visible=bloom>.01f; b.localScale=Vector3.one*(.74f*Sqrt(bloom));
+                }
+                if(l.name=="Body")
+                {
+                    float lean=(duck ? 20 : 0)+(k.Rush>0 ? 34 : k.Giant>0 && k.Giant<=16 ? 18 : 0)+motion*10;
+                    b.localRotation*=Quaternion.Euler(lean,0,3*motion*Sin(stride));
+                    b.localPosition+=new Vector3(0,.014f*Sin(clock*3)+.045f*motion*Abs(Sin(stride))-(duck ? .26f : 0),lean*.006f);
+                }
+                if(l.name=="Hip1" || l.name=="Hip-1")
+                {
+                    float phase=stride+(l.name=="Hip1" ? PI : 0);
+                    b.localRotation*=Quaternion.Euler(33*motion*Sin(phase)-(k.Height>0 ? 20 : 0)-(duck ? 28 : 0),0,0);
+                }
+                if(l.name=="Knee1" || l.name=="Knee-1")
+                    b.localRotation*=Quaternion.Euler(38*motion*Max(0,Cos(stride)*(l.name=="Knee1" ? -1 : 1))+(duck ? 52 : 0),0,0);
+                l.surface.enabled=visible;
+            }
+        }
+    }
+}
+

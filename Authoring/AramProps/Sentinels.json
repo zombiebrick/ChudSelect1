@@ -1,0 +1,42 @@
+{
+  "turret": {
+    "vertices": 21336,
+    "triangles": 42780,
+    "connected": true,
+    "dimensions": [
+      3.5710041522979736,
+      3.823674201965332,
+      6.0
+    ]
+  },
+  "nexus": {
+    "vertices": 21321,
+    "triangles": 42758,
+    "connected": true,
+    "dimensions": [
+      4.1939802169799805,
+      4.36878776550293,
+      5.0
+    ]
+  },
+  "nexusCity": {
+    "vertices": 21212,
+    "triangles": 42800,
+    "connected": true,
+    "dimensions": [
+      4.1140875816345215,
+      4.166695594787598,
+      5.0
+    ]
+  },
+  "turretCity": {
+    "vertices": 21370,
+    "triangles": 42800,
+    "connected": true,
+    "dimensions": [
+      3.626694440841675,
+      3.538928747177124,
+      6.0
+    ]
+  }
+}

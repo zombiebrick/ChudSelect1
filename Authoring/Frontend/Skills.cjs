@@ -1,0 +1,10 @@
+const fs=require("node:fs"),cp=require("node:child_process"),path=require("node:path");
+const base="PortReference/Reference/app/src/";
+const ids=["burgerball","chud","moderator","spaceglider","buckshot","jar","hop","broc","bober","napfield","drift","bigsleep","mace","shards","siphon","curse"];
+const source=fs.readFileSync(base+"icons.js","utf8").replace("export function","function");
+const file=path.resolve("Library/FrontReview/skills.html");
+fs.writeFileSync(file,"<body><script>"+source+"\ndocument.body.textContent=JSON.stringify("+JSON.stringify(ids)+".map(id=>uiIcon(id)))</script></body>");
+const out=cp.execFileSync(process.argv[2],['--headless','--disable-background-networking','--disable-gpu','--dump-dom','--user-data-dir='+path.resolve('Library/FrontReview/SkillProfile'),require('url').pathToFileURL(file).href],{encoding:'utf8',maxBuffer:16000000,windowsHide:true});
+const data=JSON.parse(out.match(/<body>(\[.*?\])<\/body>/s)[1]);
+ids.forEach((id,i)=>fs.writeFileSync("Assets/ChudSelect/Frontend/Resources/Menu/"+id+".png",Buffer.from(data[i].split(',')[1],'base64')));
+console.log("Rendered",ids.length);

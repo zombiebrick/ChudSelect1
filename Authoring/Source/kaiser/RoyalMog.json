@@ -1,0 +1,11 @@
+{
+  "mace": 4071,
+  "vertices": 95330,
+  "triangles": 186004,
+  "weighted": 18428,
+  "bones": 60,
+  "actions": 26,
+  "drift": 1.1259689927101135e-06,
+  "peak": 0.22264409065246582,
+  "closure": 0.0
+}

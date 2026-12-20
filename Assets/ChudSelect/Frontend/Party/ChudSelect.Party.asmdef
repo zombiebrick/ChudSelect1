@@ -1,0 +1,16 @@
+{
+    "name": "ChudSelect.Party",
+    "rootNamespace": "ChudSelect.Frontend",
+    "references": [
+        "Unity.Services.Core",
+        "Unity.Services.Authentication",
+        "Unity.Services.Relay",
+        "Unity.Collections",
+        "Unity.Networking.Transport"
+    ],
+    "autoReferenced": true,
+    "versionDefines": [
+        {"name": "com.unity.services.relay", "expression": "1.2.0", "define": "CHUD_RELAY"},
+        {"name": "com.unity.transport", "expression": "[1.5.0,2.0.0)", "define": "CHUD_UTP"}
+    ]
+}

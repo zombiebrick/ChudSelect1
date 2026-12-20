@@ -1,0 +1,52 @@
+                    front.enabled=false;
+                    hero.State.Position=new System.Numerics.Vector2(0,-9);
+                }
+                var k=hero.State;
+                var fwd=System.Numerics.Vector2.UnitY;
+                if(frame>0 && frame%2==0)Photograph(frame);
+                if(frame==330){
+                    k.Position=new System.Numerics.Vector2(0,-19);
+                    hero.Step(new Command{Cast=Button.R,Aim=fwd},empty);
+                    for(int j=0;j<PickleCombat.RitualTicks;j++)hero.Step(default,empty);
+                    if(k.Life==0)errors++;
+                }
+                var cmd=new Command{Aim=fwd};
+                if(frame<37){cmd.Sprint=true;cmd.Move=fwd;}
+                if(frame>=36 && frame<190)cmd.Aim=System.Numerics.Vector2.UnitX;
+                if(frame==36 || frame==94 || frame==145 || frame==596)cmd.Cast=Button.Q;
+                if(frame>=211 && frame<301)cmd.Attack=true;
+                if(frame==219)cmd.Jump=true;
+                if(frame>=338 && frame<470){cmd.Move=fwd;cmd.Sprint=frame>=398;}
+                if(frame==480)cmd.Cast=Button.E;
+                if(frame==553)cmd.Cast=Button.C;
+                if(frame==675)cmd.Click=cmd.Attack=true;
+                hero.Step(cmd,empty);
+                if(frame==36 && (k.Skid<=0 || k.Forward.X<.98f))errors++;
+                if(frame==229 && k.Height<.1)errors++;
+                if(frame==555 && k.Hurl==0)errors++;
+                if(frame==526 || frame==543 || frame==554){
+                    var rock=hero.transform.Find("Stonecast");
+                    if(!rock || rock.gameObject.activeSelf!=(frame<554))errors++;
+                    else if(frame==526 && rock.position.y<4)errors++;
+                }
+                if(frame==570 && k.Leap==0)errors++;
+                if(frame==618 && k.Heavy==0)errors++;
+                if(frame==687 && k.Smash==0)errors++;
+                if(frame==36 || frame==110 || frame==160 || frame==229 || frame==500 || frame==526 || frame==570 || frame==618 || frame==687)
+                    File.AppendAllText("Library/Stone.result"," "+frame+"="+k.Action+" h"+k.Height+" stage"+k.Stage);
+                foreach(var cue in k.Events)File.AppendAllText("Library/Stone.result"," "+frame+" "+cue.Kind+" "+cue.Damage);
+                garden.fieldOfView=43;
+                var focus=hero.transform.position;
+                if(frame<330){
+                    focus.y=1.58f+focus.y*.55f;
+                    garden.transform.position=focus+new Vector3(5,2.8f,-7);
+                }else{
+                    float t=Mathf.SmoothStep(0,1,Mathf.InverseLerp(510,537,frame))*(1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(560,587,frame)));
+                    float orbit=Mathf.SmoothStep(0,1,Mathf.InverseLerp(375,470,frame));
+                    focus.y=2.46f+.94f*focus.y+1.21f*t;
+                    focus.z+=6*t;
+                    garden.transform.position=focus+new Vector3(11.3f+10*t+1.3f*(float)k.Height,2+2*t,6*orbit+1);
+                }
+                garden.transform.LookAt(focus);
+                if(++frame<740)return;
+                File.AppendAllText("Library/Stone.result"," errors "+errors);

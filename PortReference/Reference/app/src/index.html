@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover,user-scalable=no"/>
+<link rel="icon" href="data:,"><title>Chud Select</title>
+<style>/*style*/</style>
+</head>
+<body>
+<canvas id="world" aria-label="Chud Select 3D arena"></canvas>
+<div id="lobby" hidden>
+  <div id="brand"></div>
+  <button id="rooms">Online</button><button id="watch">Watch demo</button><div id="tools"></div>
+  <section id="lineup">
+    <h3 class="label">Choose champion</h3>
+    <div id="portraits"></div>
+    <div id="details"></div>
+  </section>
+  <div id="rotate"></div>
+  <footer>
+    <div id="modes"></div>
+    <button id="opponent"></button>
+    <button class="primary" id="play"></button>
+  </footer>
+</div>
+<div id="arena" hidden>
+ <div id="blur"></div><div id="ouch"></div><canvas id="overlay"></canvas>
+ <div id="scores"></div><div id="notice"></div><div id="hint"></div>
+ <div id="hud"></div><div id="signal"></div><div id="augments"></div>
+ <div id="tour" hidden>
+ <span id="chapter"></span><button id="freeze">Pause</button><button id="skip">Next mode</button><button id="take">Take over</button><button id="exitDemo">Exit</button>
+ </div>
+</div>
+<div id="shade" hidden><div id="box"></div></div>
+<div id="tip" hidden></div>
+<div id="boot"><div id="bootbrand"></div><div id="progress"><i></i></div><span id="loading">Warming up the grill…</span></div>
+<script>/*game*/</script>
+</body>
+</html>

@@ -1,0 +1,196 @@
+using UnityEngine;
+using System.IO;
+using System.Collections.Generic;
+using static UnityEngine.Mathf;
+
+namespace ChudSelect.Champions.Broccosloan
+{
+    // One skin per form. Both use the same host-timed skeletal channels.
+    internal sealed class BriarRig
+    {
+        sealed class Link
+        {
+            public Transform bone;
+            public Vector3[] pos, scale;
+            public Quaternion[] rot;
+            public int pod=-1;
+            public string name;
+        }
+        sealed class Form
+        {
+            public SkinnedMeshRenderer body;
+            public Quaternion[][] idle, gait;
+            public Vector3[][] step;
+        }
+        readonly List<Object> owned=new List<Object>();
+        T Own<T>(T item) where T:Object { owned.Add(item); return item; }
+        readonly Link[] links;
+        readonly Form small,large;
+        readonly Material paint,face,leaf;
+        public readonly AudioClip Call;
+        BinaryReader stream;
+        int Int() => stream.ReadInt32();
+        float F() => stream.ReadSingle();
+        Vector3 Vec() => new Vector3(F(),F(),F());
+        Quaternion Rotation() => new Quaternion(F(),F(),F(),F());
+        Vector3[] Vectors(int count)
+        {
+            var a=new Vector3[count];
+            for(int i=0;i<count;i++) a[i]=Vec();
+            return a;
+        }
+
+        Link ReadLink(Transform root,int[] parents,int index)
+        {
+            var l=new Link{name=stream.ReadString()};
+            l.bone=new GameObject(l.name).transform;
+            l.bone.SetParent(root,false);
+            parents[index]=Int();
+            l.pos=Vectors(Int());
+            for(int i=0;i<l.pos.Length;i++) l.pos[i].x*=-1;
+            l.rot=new Quaternion[Int()];
+            for(int i=0;i<l.rot.Length;i++) l.rot[i]=new Quaternion(F(),-F(),-F(),F());
+            l.scale=Vectors(Int());
+            if(l.name.StartsWith("Pod")) l.pod=int.Parse(l.name.Substring(3));
+            return l;
+        }
+
+        Form ReadForm(string name,Transform[] bones,bool sword)
+        {
+            int n=Int();
+            var mesh=Own(new Mesh{name=name,indexFormat=UnityEngine.Rendering.IndexFormat.UInt32});
+            mesh.vertices=Vectors(n);
+            mesh.normals=Vectors(n);
+            var colors=new Color[n];
+            for(int i=0;i<n;i++) colors[i]=new Color(F(),F(),F());
+            mesh.colors=colors;
+            var uv=new Vector2[n];
+            for(int i=0;i<n;i++) uv[i]=new Vector2(F(),F());
+            mesh.uv=uv;
+            var weights=new BoneWeight[n];
+            for(int i=0;i<n;i++) weights[i]=new BoneWeight{
+                boneIndex0=stream.ReadByte(),boneIndex1=stream.ReadByte(),boneIndex2=stream.ReadByte(),boneIndex3=stream.ReadByte()};
+            for(int i=0;i<n;i++)
+            {
+                weights[i].weight0=F(); weights[i].weight1=F(); weights[i].weight2=F(); weights[i].weight3=F();
+            }
+            mesh.subMeshCount=sword ? 3 : 2;
+            for(int slot=0;slot<3;slot++)
+            {
+                int count=Int();
+                if(count==0) continue;
+                int[] indices=new int[count];
+                System.Buffer.BlockCopy(stream.ReadBytes(count*4),0,indices,0,count*4);
+                mesh.SetTriangles(indices,slot,false);
+            }
+            int size=bones.Length;
+            var bind=new Matrix4x4[size];
+            for(int i=0;i<size;i++)
+                for(int row=0;row<4;row++)
+                    for(int col=0;col<4;col++) bind[i][row,col]=F();
+            mesh.bindposes=bind; mesh.boneWeights=weights;
+            mesh.RecalculateBounds();
+            var go=new GameObject(name);
+            var growth=bones[size-1];
+            go.transform.SetParent(growth,false);
+            var body=go.AddComponent<SkinnedMeshRenderer>();
+            body.sharedMesh=mesh; body.bones=bones; body.rootBone=growth;
+            body.quality=SkinQuality.Bone4;
+            body.localBounds=new Bounds(Vector3.up,Vector3.one*10);
+            body.sharedMaterials=sword ? new[]{paint,face,leaf} : new[]{paint,face};
+            var form=new Form{body=body,idle=new Quaternion[size][],gait=new Quaternion[size][],step=new Vector3[size][]};
+            int channels=Int();
+            for(int i=0;i<channels;i++)
+            {
+                var keys=form.idle[Int()]=new Quaternion[241];
+                for(int j=0;j<=240;j++) keys[j]=Rotation();
+            }
+            for(int i=0;i<size;i++)
+            {
+                form.step[i]=new Vector3[61]; form.gait[i]=new Quaternion[61];
+                for(int j=0;j<=60;j++) { form.step[i][j]=Vec(); form.gait[i][j]=Rotation(); }
+            }
+            return form;
+        }
+
+        public BriarRig(Transform root)
+        {
+            paint=Own(new Material(Resources.Load<Shader>("BriarSurface")));
+            face=Own(new Material(paint));
+            leaf=Own(new Material(Resources.Load<Shader>("RootstockLeaf")));
+            using(stream=new BinaryReader(new MemoryStream(Resources.Load<TextAsset>("BriarForms").bytes)))
+            {
+                links=new Link[Int()];
+                var parents=new int[links.Length];
+                var bones=new Transform[links.Length];
+                for(int i=0;i<links.Length;i++) bones[i]=(links[i]=ReadLink(root,parents,i)).bone;
+                for(int i=0;i<links.Length;i++) if(parents[i]>=0) bones[i].SetParent(bones[parents[i]],false);
+                var tex=Own(new Texture2D(2,2));
+                tex.LoadImage(stream.ReadBytes(Int()));
+                face.mainTexture=tex;
+                var pcm=new float[Int()/2];
+                for(int i=0;i<pcm.Length;i++) pcm[i]=stream.ReadInt16()/32768f;
+                Call=Own(AudioClip.Create("Broccosloan",pcm.Length,1,24000,false));
+                Call.SetData(pcm,0);
+                small=ReadForm("Broccosloan",bones,true);
+                large=ReadForm("Brocclk",bones,false);
+                if(stream.BaseStream.Position!=stream.BaseStream.Length) throw new InvalidDataException("BriarForms payload mismatch");
+            }
+            stream=null;
+        }
+        public void Dispose() { foreach(var o in owned) Object.Destroy(o); }
+
+FRAME
+
+        public void Pose(PickleCombat k,float stride,float motion,bool duck)
+        {
+            float elapsed=(float)(k.Giant>0 ? 17.55-k.Giant : 1.55*k.Shrink/.85);
+            float frame=Clamp(Frame(k,elapsed),0,546);
+            int i=FloorToInt(frame), j=Min(546,i+1);
+            float f=frame-i;
+            bool big=elapsed>=.84f;
+            small.body.enabled=!big;
+            large.body.enabled=big;
+            Form form=big ? large : small;
+            int idle=(int)(k.Tick%240);
+            float phase=Repeat(stride/(2*PI),1)*60;
+            int step=Min(59,FloorToInt(phase));
+            float t=k.Duration>0 ? Clamp01((float)(k.Elapsed/k.Duration)) : 1;
+            float rest=1-SmoothStep(0,1,Min(t,1-t)*6);
+            if(k.Giant>16 || k.Shrink>0) rest=0;
+            if(k.Giant>0 && k.Giant<=16 && k.Action==ActionId.Grow) rest=Clamp01((float)(16-k.Giant)*5);
+            for(int index=0;index<links.Length;index++)
+            {
+                var l=links[index];
+                var b=l.bone;
+                Vector3 pos=l.pos.Length==1 ? l.pos[0] : Vector3.Lerp(l.pos[i],l.pos[j],f);
+                Quaternion rot=l.rot.Length==1 ? l.rot[0] : Quaternion.Slerp(l.rot[i],l.rot[j],f);
+                Vector3 scale=l.scale.Length==1 ? l.scale[0] : Vector3.Lerp(l.scale[i],l.scale[j],f);
+                if(form.idle[index]!=null)
+                    rot*=Quaternion.Slerp(Quaternion.identity,form.idle[index][idle],rest*(1-.55f*motion));
+                if(l.name=="Body")
+                {
+                    float lean=(duck ? 20 : 0)+(k.Rush>0 ? 34 : k.Giant>0 && k.Giant<=16 ? 19*(1-rest*(1-.55f*motion)) : 0);
+                    rot*=Quaternion.Euler(lean,0,0);
+                    if(duck) pos+=new Vector3(0,-.26f,.12f);
+                }
+                if(l.pod>=k.Florets && l.pod>=0) scale=Vector3.one*.0001f;
+                if(l.name=="Crest")
+                {
+                    float bloom=k.Giant+k.Shrink>0 ? 1 : (float)k.Rage*.01f;
+                    scale=Vector3.one*Max(.0001f,.74f*Sqrt(bloom));
+                }
+                if(motion>0)
+                {
+                    float blend=motion*(.35f+.65f*rest);
+                    pos+=Vector3.Lerp(form.step[index][step],form.step[index][step+1],phase-step)*blend;
+                    rot*=Quaternion.Slerp(Quaternion.identity,Quaternion.Slerp(form.gait[index][step],form.gait[index][step+1],phase-step),blend);
+                }
+                if(l.name=="Hip1" || l.name=="Hip-1") rot*=Quaternion.Euler((k.Height>0 ? -20 : 0)-(duck ? 28 : 0),0,0);
+                if(duck && (l.name=="Knee1" || l.name=="Knee-1")) rot*=Quaternion.Euler(52,0,0);
+                b.SetLocalPositionAndRotation(pos,rot);
+                b.localScale=scale;
+            }
+        }
+    }
+}

@@ -1,0 +1,148 @@
+{
+  "Vigil": {
+    "low": 0.3104,
+    "end": 0.0,
+    "grip": 0
+  },
+  "Walk": {
+    "low": 2.8796,
+    "end": 0.0,
+    "grip": 0
+  },
+  "Sprint": {
+    "low": 2.8534,
+    "end": 0.0,
+    "grip": 0
+  },
+  "Retreat": {
+    "low": 2.8796,
+    "end": 0.0,
+    "grip": 0
+  },
+  "Left": {
+    "low": 2.8797,
+    "end": 0.0,
+    "grip": 0
+  },
+  "Right": {
+    "low": 2.8797,
+    "end": 0.0,
+    "grip": 0
+  },
+  "Creep": {
+    "low": 2.6523,
+    "end": 0.0,
+    "grip": 0
+  },
+  "Crouch": {
+    "low": 0.3697,
+    "end": 0.0,
+    "grip": 0
+  },
+  "Jump": {
+    "low": 0.3561,
+    "end": 0.0,
+    "grip": 0
+  },
+  "Land": {
+    "low": 0.2731,
+    "end": 0.0,
+    "grip": 0
+  },
+  "SweepL": {
+    "low": 0.3561,
+    "end": 0.0,
+    "grip": 0
+  },
+  "SweepR": {
+    "low": 0.3561,
+    "end": 0.0,
+    "grip": 0
+  },
+  "CrushContact": [
+    0.0,
+    6.143906154658885e-08
+  ],
+  "Crush": {
+    "low": 0.0,
+    "end": 0.0,
+    "grip": 0.0
+  },
+  "FaultContact": [
+    0.0,
+    6.143906154658885e-08
+  ],
+  "Fault": {
+    "low": 0.0,
+    "end": 0.0,
+    "grip": 0.0
+  },
+  "LeapContact": [
+    0.0,
+    6.143906154658885e-08
+  ],
+  "Leap": {
+    "low": 0.0,
+    "end": 0.0,
+    "grip": 0.0
+  },
+  "StompContact": [
+    0.0,
+    6.143906154658885e-08
+  ],
+  "Stomp": {
+    "low": 0.0,
+    "end": 0.0,
+    "grip": 0.0
+  },
+  "Gate": {
+    "low": 0.3561,
+    "end": 0.0,
+    "grip": 0
+  },
+  "Drain": {
+    "low": 0.3561,
+    "end": 0.0,
+    "grip": 0
+  },
+  "Ascend": {
+    "low": 0.3561,
+    "end": 0.0,
+    "grip": 0
+  },
+  "Crown": {
+    "low": 0.3561,
+    "end": 1.8031,
+    "grip": 0
+  },
+  "Masked": {
+    "low": 0.3104,
+    "end": 0.0,
+    "grip": 0
+  },
+  "Unhelm": {
+    "low": 0.3561,
+    "end": 1.8031,
+    "grip": 0
+  },
+  "Recoil": {
+    "low": 0.3561,
+    "end": 0.0,
+    "grip": 0
+  },
+  "Fall": {
+    "low": 0.3561,
+    "end": 1.097,
+    "grip": 0
+  },
+  "ShoulderUp": {
+    "low": 0.3561,
+    "end": 2.7945,
+    "grip": 0
+  },
+  "ShoulderDown": {
+    "low": 0.3561,
+    "end": 2.7945,
+    "grip": 0
+  }
+}

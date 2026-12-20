@@ -1,0 +1,373 @@
+using System;
+using System.IO;
+using System.Text;
+using System.Linq;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using ChudSelect.Frontend;
+using Object=UnityEngine.Object;
+
+namespace ChudSelect.Editor
+{
+    // Opt-in, local mailbox in a disposable project copy. No listener, code
+    // evaluation, arbitrary file paths or type/member names in the protocol.
+    [InitializeOnLoad]
+    public static class LiveBridge
+    {
+        const string Key="Chud.Tools.Worker", Hero=Key+".Hero";
+        const string Dir="Library/ChudTools/";
+        static readonly string[] Ids={"rat","burger","pickle","crab","kaiser"};
+        static readonly int Pid=System.Diagnostics.Process.GetCurrentProcess().Id;
+        static string Mail=>Dir+Pid+"/";
+        [Serializable] sealed class Request
+        {
+            public string command,hero,action,property;
+            public int ticks,id,frame;
+            public float x,z,yaw,pitch,distance,value,range;
+            public bool sprint;
+        }
+        [Serializable] sealed class Reply
+        {
+            public bool sector;
+            public float lightWeight,inhaleWeight,drag,channel,rush,exhale,dig;
+            public int pack;
+            public bool divine;
+            public int mog,flex,clash,guard,blocks,stamina,lockout,attempts,defences,maceFrame,maceSwing; public float facing;
+            public float maxHp;
+            public bool ok;
+            public string result,hero,phase;
+            public int frame,hits,charge,bladeState,life,ritual,returnTicks;
+            public float hp,damage,x,y,z;
+            public float[] cooldown;
+        }
+        static OnlineArena arena;
+        static Request run;
+        static int left,frame;
+        static int filmStart=-1,filmLast;
+        static readonly System.Collections.Generic.List<string> film=new System.Collections.Generic.List<string>();
+        static bool joining,finish;
+        static string ticket;
+        static double next,deadline;
+        static bool Enabled=>SessionState.GetBool(Key,false);
+        static LiveBridge()
+        {
+            EditorApplication.update+=Pump;
+            EditorApplication.playModeStateChanged+=s=>{
+                if(!Enabled)return;
+                if(s==PlayModeStateChange.EnteredPlayMode)
+                {
+                    // -noaudio can still open a Windows mixer session. FrontDoor
+                    // restores its own levels, so pause the listener as well.
+                    AudioListener.pause=true;
+                    AudioListener.volume=0;
+                    if(SessionState.GetBool("Front.Review",false))return;
+                    joining=true;
+                    Application.runInBackground=true;
+                    Time.captureFramerate=60;
+                    ChudSelect.Champions.Crickykaiser.KaiserView.ReviewCue=(clip,gain,pitch)=>
+                        Debug.Log(FormattableString.Invariant($"[CrickCue] {frame} {clip} {gain} {pitch}"));
+                    frame=0;
+                }
+                if(s==PlayModeStateChange.ExitingPlayMode)
+                {
+                    OnlineArena.WorkshopInput=null;
+                    Time.captureFramerate=0;
+                    if(ticket!=null)Respond(false,"Play ended during request");
+                    ChudSelect.Champions.Crickykaiser.KaiserView.ReviewCue=null;
+                    filmStart=-1;film.Clear();arena=null; joining=false; run=null; finish=false;
+                }
+            };
+        }
+        public static void Boot()
+        {
+            if(!File.Exists("Library/ChudTools/isolated") || EditorApplication.isPlayingOrWillChangePlaymode ||
+               UnityEngine.SceneManagement.SceneManager.GetActiveScene().isDirty)
+                throw new InvalidOperationException("Start this worker with Chud.ps1 in the isolated project.");
+            SessionState.SetBool(Key,true);
+            Directory.CreateDirectory(Mail);
+            File.WriteAllText(Dir+"worker.pid",Pid.ToString());
+            StartHero(Environment.GetEnvironmentVariable("CHUD_HERO")??"pickle");
+        }
+        static void StartHero(string hero)
+        {
+            SessionState.SetBool(Key+".Titan",hero=="titan" || hero.StartsWith("titan-"));
+            if(hero.StartsWith("titan-"))hero=hero.Substring(6);
+            if(hero=="titan")hero="rat";
+            if(Array.IndexOf(Ids,hero)<0)throw new ArgumentException("Unknown champion ID");
+            if(EditorApplication.isPlayingOrWillChangePlaymode)throw new InvalidOperationException("Use stop before play.");
+            SessionState.SetString(Hero,hero);
+            EditorSceneManager.OpenScene(TrainingScene.Path);
+            EditorApplication.isPlaying=true;
+        }
+        static string Phase=>EditorApplication.isCompiling?"compiling":!EditorApplication.isPlaying?"edit":
+            !arena || arena.WorkshopBattle?.Ready!=true || !arena.WorkshopBody?"loading":
+            EditorApplication.isPaused?"paused":"playing";
+        // Hidden editors may stop dispatching GUI delayCall after leaving Play.
+        static void RefreshWorker()
+        {
+            EditorApplication.update-=RefreshWorker;
+            AssetDatabase.Refresh();
+        }
+        static void CloseWorker()
+        {
+            EditorApplication.update-=CloseWorker;
+            EditorApplication.Exit(0);
+        }
+        static void Pump()
+        {
+            if(!Enabled || EditorApplication.isCompiling || EditorApplication.isUpdating)return;
+            try
+            {
+                if(EditorApplication.isPlaying && !AudioListener.pause)AudioListener.pause=true;
+                if(SessionState.GetBool("Front.Review",false) && EditorApplication.isPlaying)return;
+                if(joining && EditorApplication.isPlaying)
+                {
+                    var menu=Object.FindObjectOfType<FrontDoor>();
+                    if(menu && menu.Loaded)
+                    {
+                        joining=false;
+                        menu.Host(true);
+                        menu.Session.SetMode(SessionState.GetBool(Key+".Titan",false)?"titan":"training");
+                        menu.Feature(Array.IndexOf(Ids,SessionState.GetString(Hero,"pickle")));
+                        menu.Session.Ready(true);
+                    }
+                }
+                if(EditorApplication.isPlaying && !arena)arena=Object.FindObjectOfType<OnlineArena>();
+                if(arena && arena.WorkshopBody && OnlineArena.WorkshopInput==null)
+                {
+                    var door=Object.FindObjectOfType<FrontDoor>();
+                    if(door && door.Session.IsHost && door.Session.Members.Count==1 &&
+                        door.Session.Code=="" && arena.WorkshopBattle.Practice)
+                    {
+                        OnlineArena.WorkshopInput=Drive;
+                        EditorApplication.isPaused=true;
+                    }
+                }
+                if(filmStart>=0 && frame>filmLast && (frame-filmStart)%2==0)
+                {
+                    filmLast=frame;
+                    try { film.Add(Capture(new Request(),arena.WorkshopBody)); }
+                    catch { filmStart=-1;finish=false;run=null;EditorApplication.isPaused=true;throw; }
+                }
+                if(finish)
+                {
+                    EditorApplication.isPaused=true;finish=false;
+                    string result=filmStart<0?"Stepped":string.Join("\n",film);
+                    filmStart=-1;film.Clear();Respond(true,result);
+                }
+                if(ticket!=null)
+                {
+                    if(EditorApplication.timeSinceStartup>deadline)
+                    {
+                        filmStart=-1;run=null;EditorApplication.isPaused=true;Respond(false,"Timed out while stepping.");
+                    }
+                    return;
+                }
+                if(EditorApplication.timeSinceStartup<next)return;
+                next=EditorApplication.timeSinceStartup+.075;
+                var path=Directory.GetFiles(Mail,"*.request").OrderBy(File.GetCreationTimeUtc).FirstOrDefault();
+                if(path==null)return;
+                // Claim before dispatch. A locked request remains queued, never
+                // both rejected and executed on the following editor update.
+                string claimed=Path.ChangeExtension(path,"processing");
+                try { File.Move(path,claimed); }
+                catch(IOException) { return; }
+                ticket=Path.ChangeExtension(path,"reply");
+                string json=File.ReadAllText(claimed);
+                try { File.Delete(claimed); } catch(IOException) { /* disposable mailbox */ }
+                if(json.Length>4096)throw new ArgumentException("Request too large");
+                Dispatch(JsonUtility.FromJson<Request>(json));
+            }
+            catch(Exception e)
+            {
+                if(ticket!=null)Respond(false,e.GetType().Name+" "+e.Message);
+                else { Debug.LogException(e); SessionState.SetBool(Key,false); }
+            }
+        }
+        static void Drive(SharedBattle b)
+        {
+            if(run==null || left<=0)return;
+            bool first=left==run.ticks;
+            string key=run.action;
+            if(first && key=="gauntlet")b.ToggleGauntlet();
+            if(first && key=="drill")b.NextDrill();
+            int cast=first && key=="charge" && b.Me.MaceFrame<0?1:first?Array.IndexOf(new[]{"idle","q","e","c","r"},key):0;
+            bool attack=key=="hold" || (first && key=="tap");
+            b.Step(1f/60,run.x,run.z,run.yaw,attack,run.sprint,first && key=="jump",Math.Max(0,cast),
+                run.range,first && attack && b.Me.Charges==0,null,first && key=="spin",key=="block",key=="charge",key=="crouch");
+            frame++;
+            if(--left==0){run=null;finish=true;}
+        }
+        static void Respond(bool ok,string message)
+        {
+            var p=arena?arena.WorkshopBattle?.Me:null;
+            var response=new Reply{mog=p?.MogTicks??0,flex=p?.FlexTicks??0,divine=p?.Divine??false,maceFrame=p?.MaceFrame??-1,maceSwing=p?.MaceSwing??0,facing=p?.Yaw??0,ok=ok,result=message,phase=Phase,frame=frame,
+                attempts=arena?arena.WorkshopBattle?.Attempts??0:0,defences=arena?arena.WorkshopBattle?.Defences??0:0,
+                stamina=p?.GuardStamina??0,lockout=p?.GuardCooldown??0,blocks=arena?arena.BlockCues:0,clash=p?.ClashTicks??0,guard=p?.GuardTicks??0,hero=p?.Champion,hits=p?.Hits??0,hp=p?.Hp??0,maxHp=p?.MaxHp??0,damage=p?.Damage??0,
+                x=p?.X??0,y=p?.Y??0,z=p?.Z??0,bladeState=p?.Charges??0,charge=p?.SlamTicks??0,
+                life=p?.Life??0,ritual=p?.Ritual??0,returnTicks=p?.Return??0,cooldown=p?.Cd};
+            if(p?.Rat!=null && arena.WorkshopBody)
+            {
+                var k=p.Rat;
+                response.drag=k.N.Drag;response.channel=k.N.Channel;response.rush=k.N.Rush;
+                response.pack=k.N.Pack;response.exhale=k.N.Exhale;response.dig=k.Dig;
+                response.lightWeight=arena.LightWeight;response.inhaleWeight=arena.InhaleWeight;
+                var sector=arena.WorkshopBody.Find("Cast sector");
+                response.sector=sector && sector.GetComponent<LineRenderer>().enabled;
+            }
+            string path=ticket;ticket=null;
+            File.WriteAllText(path+".tmp",JsonUtility.ToJson(response));
+            File.Move(path+".tmp",path);
+        }
+        static void Dispatch(Request q)
+        {
+            switch(q.command)
+            {
+                case "status": Respond(true,"Worker online");return;
+                case "shutdown":
+                    Respond(true,"Closing worker");SessionState.SetBool(Key,false);
+                    EditorApplication.update+=CloseWorker;return;
+                case "play":StartHero(q.hero);Respond(true,"Starting");return;
+                case "stop":Respond(true,"Stopping");EditorApplication.isPlaying=false;return;
+                case "front":
+                    if(Phase!="edit")throw new InvalidOperationException("Stop training first");
+                    Respond(true,"Starting front door check");
+                    FrontCheck.Run();
+                    return;
+                case "refresh":
+                    if(Phase!="edit")throw new InvalidOperationException("Stop Play before syncing");
+                    Respond(true,"Refreshing");EditorApplication.update+=RefreshWorker;return;
+                case "visual":
+                    string path=ChampionCreator.Scan();
+                    Respond(true,Path.GetFullPath(path)+" review="+File.ReadLines(path).Count(s=>s.StartsWith("Review") || s.Contains("REVIEW")));return;
+                case "coverage":Respond(true,ChangeReview.Verify());return;
+                case "verify":RatCombatChecks.Check();Respond(true,CombatLab.Verify());return;
+            }
+            if(Phase!="paused" || OnlineArena.WorkshopInput!=Drive)
+                throw new InvalidOperationException("Requires paused solo practice");
+            Transform root=arena.WorkshopBody;
+            string result;
+            switch(q.command)
+            {
+                case "run":
+                    if(!new[]{"idle","tap","hold","q","charge","e","c","r","jump","spin","drill","block","gauntlet","crouch"}.Contains(q.action) ||
+                        q.ticks<1 || q.ticks>600 || Math.Abs(q.x)>1 || Math.Abs(q.z)>1)
+                        throw new ArgumentException("Check action, ticks (1-600) and movement (-1 to 1)");
+                    film.Clear();filmStart=q.property=="film"?frame:-1;filmLast=frame;
+                    run=q;left=q.ticks;deadline=EditorApplication.timeSinceStartup+120;
+                    EditorApplication.isPaused=false;return;
+                case "target":
+                    var b=arena.WorkshopBattle;
+                    var d=b.Players.Single(t=>t.Id<0);
+                    d.X=Mathf.Clamp(b.Me.X+q.x,-9,9);d.Z=Mathf.Clamp(b.Me.Z+q.z,-19,19);
+                    result=$"Target {d.X}, {d.Z}";break;
+                case "inspect":
+                    result=string.Join("\n",root.GetComponentsInChildren<Transform>(true)
+                        .Where(t=>t.name.IndexOf(q.property??"",StringComparison.OrdinalIgnoreCase)>=0)
+                        .Take(200).Select(t=>$"{t.name} {t.position:F3} "+string.Join(",",t.GetComponents<Component>().Select(c=>c?c.GetType().Name:"missing"))));
+                    break;
+                case "frame":
+                    if(q.action=="hud")
+                    {
+                        deadline=EditorApplication.timeSinceStartup+15;
+                        arena.StartCoroutine(CaptureHud(ticket));
+                        EditorApplication.Step();
+                        return;
+                    }
+                    result=Capture(q,root);break;
+                case "replay":result=ReplayInspector.Command(q.action,root.gameObject,q.frame,q.yaw,q.pitch,q.distance);break;
+                case "vfx":result=VfxStudio.Command(q.action,q.id,q.property,q.value);break;
+                case "anim":
+                    switch(q.action)
+                    {
+                        case "record":AnimationWorkshop.StartCapture(root);break;
+                        case "stop":AnimationWorkshop.StopCapture();break;
+                        case "seek":AnimationWorkshop.SelectFrame(q.frame);break;
+                        case "export":Respond(true,AnimationWorkshop.Export());return;
+                        case "status":break;
+                        default:throw new ArgumentException("Expected record, stop, status, seek or export");
+                    }
+                    result="frames="+AnimationWorkshop.Count;break;
+                case "smoke":
+                    AnimationWorkshop.SmokeTest();VfxStudio.SmokeTest();
+                    EnvironmentStudio.SmokeTest();ChampionCreator.SmokeTest();SoundStudio.SmokeTest();
+                    result="Animation, VFX, environment, creator and sound checks passed";break;
+                case "profile":result=PerformanceLab.Command(q.action);break;
+                default:throw new ArgumentException("Unknown command");
+            }
+            Respond(true,result);
+        }
+
+        // Render a single Game view frame, including OnGUI. Drive has no
+        // queued input here, so the authoritative tick stays unchanged.
+        static System.Collections.IEnumerator CaptureHud(string request)
+        {
+            yield return new WaitForEndOfFrame();
+            if(ticket!=request)yield break;
+            Texture2D shot=null;
+            try
+            {
+                shot=ScreenCapture.CaptureScreenshotAsTexture();
+                if(!shot)throw new InvalidOperationException("Game view did not render");
+                string path=Dir+$"hud-{frame:D5}-{DateTime.UtcNow:HHmmssfff}.png";
+                File.WriteAllBytes(path,shot.EncodeToPNG());
+                Respond(true,Path.GetFullPath(path));
+            }
+            catch(Exception e){Respond(false,e.Message);}
+            finally {if(shot)Object.Destroy(shot);}
+        }
+
+        static string Capture(Request q,Transform root)
+        {
+            if(q.action=="gallery" || q.action=="portrait" || q.action=="hall")
+            {
+                bool hall=q.action=="hall",portrait=q.action=="portrait";
+                using(var stage=hall?null:new HeroStage(4,portrait))
+                using(var room=hall?new CathedralHall():null)
+                {
+                    stage?.Show(q.hero);
+                    for(int i=0;i<32;i++){stage?.Tick(.066f,0);room?.Tick(.066f);}
+                    var preview=Object.FindObjectsOfType<Camera>().First(c=>hall?c.name=="Choir":c.targetTexture==stage.Image);
+                    if(hall)Object.FindObjectsOfType<Camera>().First(c=>c.name=="Marble reflection").Render();
+                    return Snapshot(q,root,preview,hall?1280:800,hall?720:800);
+                }
+            }
+            return Snapshot(q,root,arena.WorkshopCamera,1280,720);
+        }
+
+        static string Snapshot(Request q,Transform root,Camera camera,int width,int height)
+        {
+            var t=camera.transform;var pos=t.position;var rot=t.rotation;
+            var old=camera.targetTexture;var active=RenderTexture.active;
+            var rt=RenderTexture.GetTemporary(width,height,24);
+            var tex=new Texture2D(width,height,TextureFormat.RGB24,false);
+            try
+            {
+                if(q.action=="orbit")
+                {
+                    t.rotation=Quaternion.Euler(Mathf.Clamp(q.pitch,-85,85),q.yaw,0);
+                    t.position=root.position+Vector3.up*1.25f-t.forward*Mathf.Clamp(q.distance,.5f,50);
+                }
+                camera.targetTexture=rt;camera.Render();RenderTexture.active=rt;
+                tex.ReadPixels(new Rect(0,0,width,height),0,0);tex.Apply();
+                string path=Dir+$"{arena.WorkshopBattle.Me.Champion}-{frame:D5}-{DateTime.UtcNow:HHmmssfff}.png";
+                File.WriteAllBytes(path,tex.EncodeToPNG());
+                var px=tex.GetRawTextureData<byte>();
+                int lo=255,hi=0;
+                for(int i=0;i<px.Length;i+=93)
+                {
+                    int v=(px[i]+2*px[i+1]+px[i+2])/4;
+                    lo=Math.Min(v,lo);hi=Math.Max(v,hi);
+                }
+                if(hi-lo<12)throw new InvalidOperationException("Blank or low contrast frame "+path);
+                return Path.GetFullPath(path);
+            }
+            finally
+            {
+                t.SetPositionAndRotation(pos,rot);camera.targetTexture=old;RenderTexture.active=active;
+                RenderTexture.ReleaseTemporary(rt);Object.DestroyImmediate(tex);
+            }
+        }
+    }
+}

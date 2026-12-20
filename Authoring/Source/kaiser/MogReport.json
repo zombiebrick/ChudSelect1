@@ -1,0 +1,138 @@
+{
+  "Vigil": {
+    "low": 2.6073,
+    "end": 0.0,
+    "grip": 0
+  },
+  "Walk": {
+    "low": 2.5205,
+    "end": 0.0,
+    "grip": 0
+  },
+  "Sprint": {
+    "low": 2.5258,
+    "end": 0.0,
+    "grip": 0
+  },
+  "Retreat": {
+    "low": 2.5202,
+    "end": 0.0,
+    "grip": 0
+  },
+  "Left": {
+    "low": 2.5202,
+    "end": 0.0,
+    "grip": 0
+  },
+  "Right": {
+    "low": 2.5202,
+    "end": 0.0,
+    "grip": 0
+  },
+  "Creep": {
+    "low": 2.2348,
+    "end": 0.0,
+    "grip": 0
+  },
+  "Crouch": {
+    "low": 2.3367,
+    "end": 0.0,
+    "grip": 0
+  },
+  "Jump": {
+    "low": 2.6183,
+    "end": 0.0,
+    "grip": 0
+  },
+  "Land": {
+    "low": 2.5049,
+    "end": 0.0,
+    "grip": 0
+  },
+  "SweepL": {
+    "low": 0.5583,
+    "end": 0.0,
+    "grip": 0
+  },
+  "SweepR": {
+    "low": 0.6662,
+    "end": 0.0,
+    "grip": 0
+  },
+  "CrushContact": [
+    0.0,
+    1.2128666487410446e-07
+  ],
+  "Crush": {
+    "low": 0.0,
+    "end": 0.0,
+    "grip": 0.0
+  },
+  "FaultContact": [
+    0.0,
+    1.2128666487410446e-07
+  ],
+  "Fault": {
+    "low": 0.0,
+    "end": 0.0,
+    "grip": 0.0
+  },
+  "LeapContact": [
+    0.0,
+    1.2128666487410446e-07
+  ],
+  "Leap": {
+    "low": 0.0,
+    "end": 0.0,
+    "grip": 0.0
+  },
+  "StompContact": [
+    0.0,
+    1.2128666487410446e-07
+  ],
+  "Stomp": {
+    "low": 0.0,
+    "end": 0.0,
+    "grip": 0.0
+  },
+  "Gate": {
+    "low": 2.6183,
+    "end": 0.0,
+    "grip": 0
+  },
+  "Drain": {
+    "low": 2.6183,
+    "end": 0.0,
+    "grip": 0
+  },
+  "Ascend": {
+    "low": 2.6183,
+    "end": 0.0,
+    "grip": 0
+  },
+  "Crown": {
+    "low": 2.6183,
+    "end": 1.5914,
+    "grip": 0
+  },
+  "Masked": {
+    "low": 2.6183,
+    "end": 0.0,
+    "grip": 0
+  },
+  "Unhelm": {
+    "low": 2.6183,
+    "end": 1.5914,
+    "grip": 0
+  },
+  "Recoil": {
+    "low": 2.6183,
+    "end": 0.0,
+    "grip": 0
+  },
+  "Fall": {
+    "low": 2.1069,
+    "end": 1.391,
+    "grip": 0
+  }
+}

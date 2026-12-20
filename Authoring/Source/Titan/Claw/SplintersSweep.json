@@ -1,0 +1,18 @@
+{
+  "vertices": 1640,
+  "triangles": 2460,
+  "badEdges": 0,
+  "shapes": [
+    "Basis",
+    "Flight01",
+    "Flight02",
+    "Flight03",
+    "Flight04",
+    "Flight05",
+    "Flight06",
+    "Flight07",
+    "Flight08",
+    "Flight09",
+    "Flight10"
+  ]
+}

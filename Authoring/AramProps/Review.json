@@ -1,0 +1,46 @@
+{
+  "turretCity": {
+    "triangles": 42800,
+    "parts": 1,
+    "bad": 0,
+    "badWinding": 0
+  },
+  "turret": {
+    "triangles": 42780,
+    "parts": 1,
+    "bad": 0,
+    "badWinding": 0
+  },
+  "nexusCity": {
+    "triangles": 42800,
+    "parts": 1,
+    "bad": 0,
+    "badWinding": 0
+  },
+  "nexus": {
+    "triangles": 42758,
+    "parts": 1,
+    "bad": 0,
+    "badWinding": 0
+  },
+  "ford": {
+    "triangles": 17844,
+    "parts": 693,
+    "bad": 0,
+    "badWinding": 0
+  },
+  "Knight3": {
+    "triangles": 31296,
+    "parts": 1,
+    "bad": 0,
+    "badWinding": 0,
+    "bones": 17
+  },
+  "Chuddle3": {
+    "triangles": 24240,
+    "parts": 1,
+    "bad": 0,
+    "badWinding": 0,
+    "bones": 24
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "dimensions": [
+    350.0,
+    95.0,
+    64.6614990234375
+  ],
+  "vertices": 16706,
+  "triangles": 27892,
+  "materials": [
+    "FarCrag",
+    "Castle",
+    "Spire",
+    "Pines",
+    "Votive"
+  ]
+}

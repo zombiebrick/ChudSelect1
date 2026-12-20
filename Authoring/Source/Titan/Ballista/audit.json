@@ -1,0 +1,37 @@
+{
+  "Turntable": [
+    1312,
+    2476,
+    [
+      "Limestone",
+      "Ashlar",
+      "Slate",
+      "Brass",
+      "Obsidian",
+      "Votive"
+    ]
+  ],
+  "Tiller": [
+    4176,
+    7868,
+    [
+      "Brass",
+      "Obsidian",
+      "Bronze",
+      "Slate",
+      "Damask",
+      "Votive",
+      "Ivory"
+    ]
+  ],
+  "Quarrel": [
+    432,
+    816,
+    [
+      "Slate",
+      "Brass",
+      "Votive",
+      "Damask"
+    ]
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "vertices": 50985,
+  "triangles": 102002,
+  "groups": [
+    50985
+  ],
+  "materials": [
+    "Jade",
+    "Verdigris",
+    "Kelp",
+    "Obsidian",
+    "Ivory",
+    "Honey",
+    "Lantern",
+    "Brass",
+    "Moss"
+  ],
+  "targets": [
+    "Basis",
+    "Blink",
+    "Watch",
+    "Feelers"
+  ],
+  "size": [
+    99.89927673339844,
+    62.94093322753906,
+    62.07231521606445
+  ],
+  "bad_edges": 0
+}

@@ -1,0 +1,64 @@
+{
+  "Abbey": {
+    "objects": [
+      "FoundationWest",
+      "Fracture_Portal-1",
+      "Fracture_Buttress-1",
+      "Fracture_Spire-1",
+      "Fracture_Gable-1",
+      "Foundation_Aisle-10",
+      "Fracture_Aisle-10",
+      "Foundation_Aisle-11",
+      "Fracture_Aisle-11",
+      "Fracture_End-1",
+      "FoundationEast",
+      "Fracture_Portal1",
+      "Fracture_Buttress1",
+      "Fracture_Spire1",
+      "Fracture_Gable1",
+      "Foundation_Aisle10",
+      "Fracture_Aisle10",
+      "Foundation_Aisle11",
+      "Fracture_Aisle11",
+      "Fracture_End1",
+      "Fracture_Rose",
+      "Fracture_Banner-1",
+      "Foundation_Flame-1",
+      "Fracture_Banner1",
+      "Foundation_Flame1"
+    ],
+    "dimensions": [
+      32.27,
+      4.23,
+      23.0
+    ],
+    "triangles": 45300
+  },
+  "Bell": {
+    "objects": [
+      "Foundation_Bell",
+      "Fracture_Storey0-1",
+      "Fracture_Storey01",
+      "Fracture_Cornice0",
+      "Fracture_Storey1-1",
+      "Fracture_Storey11",
+      "Fracture_Storey2-1",
+      "Fracture_Storey21",
+      "Fracture_Cornice2",
+      "Fracture_Post-1-1",
+      "Fracture_Post-11",
+      "Fracture_Belfry-1",
+      "Fracture_Post1-1",
+      "Fracture_Post11",
+      "Fracture_Belfry1",
+      "Fracture_Bell",
+      "Fracture_Crown"
+    ],
+    "dimensions": [
+      5.869,
+      5.869,
+      18.1
+    ],
+    "triangles": 8064
+  }
+}

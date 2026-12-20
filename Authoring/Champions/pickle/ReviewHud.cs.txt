@@ -1,0 +1,34 @@
+using UnityEngine;
+using ChudSelect.Champions.Broccosloan;
+namespace ChudSelect {
+[DefaultExecutionOrder(999)]
+class ReviewHud : MonoBehaviour {
+    [RuntimeInitializeOnLoadMethod]
+    static void Boot(){AudioListener.pause=true;new GameObject("HUD Test").AddComponent<ReviewHud>();}
+    PickleController hero;
+    Camera lens;
+    ChudSelect.Frontend.SwordAudition panel;
+    void OnGUI(){
+        if(Event.current.type!=EventType.Repaint)return;
+        if(!hero)hero=FindObjectOfType<PickleController>();
+        if(!lens && GameObject.Find("Sword camera"))lens=GameObject.Find("Sword camera").GetComponent<Camera>();
+        if(!hero || !lens || !lens.targetTexture || hero.State.Tick<623)return;
+        var k=hero.State;
+        GUI.depth=0;
+        GUI.DrawTexture(new Rect(0,0,Screen.width,Screen.height),lens.targetTexture);
+        BriarMeter.Draw(k,k.Hp,1550,(float)k.Cd[0],(float)k.Cd[1],k.NextQ,k.Window,k.VaultWindow,"TRAINING",RatHud.Stamp);
+        if(k.Tick>=820 && k.Tick<846){
+            if(!panel){panel=gameObject.AddComponent<ChudSelect.Frontend.SwordAudition>();panel.enabled=false;panel.Show();}
+            panel.Draw();
+        }
+        if(k.Tick>=1140 || k.Tick%2!=0 || (k.Tick<850 && k.Tick!=658 && k.Tick!=746 && k.Tick!=840) || (k.Tick>900 && k.Tick<1058 && k.Tick!=966))return;
+        ScreenCapture.CaptureScreenshot("Library/Hud"+k.Tick+".png"); }}}
+
+
+
+
+
+
+
+
+

@@ -1,0 +1,11 @@
+# Pincer review
+Run Blender 5.3.1 in background with --factory-startup -P build.py -- 11 12 for the two shipping poses. Inspect both and audit.json before copying Claw.fbx and ClawPaint.png to Assets/ChudSelect/Resources/Titan. Keep meta files. Use white URP Lit, metallic .25 and smoothness .42.
+
+Baseline Pass1 looked soft with a closed tip. Pass2 added plate margins and Pass3 gave an interlocking bite. Pass4 added keel relief, asymmetric rake and jade mottling. Pass5 added gold highlights to the cutting edges. Pass6 introduced shell wear. Pass7 raised paint resolution and Pass8 confirmed the starting morph was already closed. Pass9 reset the starting weight, strengthened facets and corrected doubled gamma. Pass10 verified near contact. Pass11 and Pass12 corrected the visible horizontal wrap seam at open and closed poses. All twelve rendered at one camera. Agent 1 suggested jade, dark joints and brass tips.
+
+FBX roundtrip passed with one mesh, one UV set, 37,775 vertices, 29.98 m length, Close at zero. Edge manifold check passed before export. Hide flat wrist cap beyond view. Root owns Unity verification including direction, gameplay coverage, texture filtering, close contact and camera occlusion. Blender warns that use_nodes is deprecated for 6.0.
+
+### Ref02 pincer revision
+Compared Ref02 and the prior 0524 reveal before changing the broad ridge shoulders and gold lip, then inspected two subsequent open and closed poses. New preview command is Blender 5.3.1 -b --factory-startup -P sweep.py. Inspect Crush.png, Guard.png and ClawSweep.json. Run Blender with -P verify.py against the staging FBX, then copy Claw.fbx and ClawPaint.png only. The source of the final pose is CathedralSweep.blend. The active shader is Vespers with Carapace.hlsl.
+
+Both passes retained one manifold 37,775 vertex claw with 75,546 triangles and Basis, Close and Crush. Reimport passed one UV map and zero starting weights. Close caps at x -29.98 m and z .2114 / .0789 m. Published to the existing GUIDs. Dedicated Titan presentation change only. Root owns offline Play, hero checklist, Change Review and Check.ps1. Still inspect catch flash clipping at 760 and wrist continuity against Ref02 at 524 in Unity.

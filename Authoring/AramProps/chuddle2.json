@@ -1,0 +1,32 @@
+{
+  "points": 12074,
+  "triangles": 24240,
+  "components": 1,
+  "nonmanifold": 0,
+  "inconsistent": 0,
+  "volume": 1.4741213152439676,
+  "dimensions": [
+    2.2385988235473633,
+    2.1444334983825684,
+    1.546525478363037
+  ],
+  "maxWeights": 2,
+  "worstError": 2.9802322387695312e-08,
+  "boneUse": {
+    "Root": 7930,
+    "LegL0": 363,
+    "LegL1": 312,
+    "LegL2": 357,
+    "ClawL": 673,
+    "AntennaL": 352,
+    "LegR0": 352,
+    "LegR1": 319,
+    "LegR2": 374,
+    "ClawR": 690,
+    "AntennaR": 352
+  },
+  "glowing": 364,
+  "nonmanifoldVertices": 0,
+  "degenerate": 0,
+  "floor": 0.0
+}

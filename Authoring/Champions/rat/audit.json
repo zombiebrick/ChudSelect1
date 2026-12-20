@@ -1,0 +1,15 @@
+{
+  "seamMatrixError": 0.0,
+  "stanceVerticalError": {
+    "ForeRPaw": 8.940696716308594e-08,
+    "RearLPaw": 5.960464477539063e-08,
+    "ForeLPaw": 8.940696716308594e-08,
+    "RearRPaw": 5.960464477539063e-08
+  },
+  "weightError": 2.9802322387695312e-08,
+  "earRangeRadians": {
+    "L": 0.3297433406114578,
+    "R": 0.3162829950451851
+  },
+  "tailBonesAtRest": 18
+}

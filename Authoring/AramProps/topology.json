@@ -1,0 +1,16 @@
+{
+  "Chuddle": {
+    "objects": 12,
+    "islands": 132,
+    "largest": 64,
+    "vertices": 2918,
+    "armatures": 0
+  },
+  "Knight": {
+    "objects": 1,
+    "islands": 235,
+    "largest": 32,
+    "vertices": 3982,
+    "armatures": 0
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "vertices": 17378,
+  "triangles": 34752,
+  "manifold": true,
+  "bounds": [
+    7.35386848449707,
+    6.804623603820801,
+    9.0
+  ],
+  "materials": [
+    "Jade",
+    "Kelp",
+    "Obsidian",
+    "Brass",
+    "Verdigris",
+    "Honey",
+    "Votive"
+  ]
+}

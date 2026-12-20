@@ -1,0 +1,8 @@
+{
+  "stations": 145,
+  "sides": 48,
+  "vertices": 6960,
+  "triangles": 13916,
+  "manifold": true,
+  "length": 240.0
+}

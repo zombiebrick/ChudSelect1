@@ -1,0 +1,57 @@
+{
+  "Chuddle3": {
+    "vertices": 12074,
+    "triangles": 24240,
+    "bones": [
+      "Root",
+      "LegL0",
+      "LegL1",
+      "LegL2",
+      "ClawL",
+      "AntennaL",
+      "LegR0",
+      "LegR1",
+      "LegR2",
+      "ClawR",
+      "AntennaR",
+      "Jaw",
+      "TarsusL0",
+      "TarsusL1",
+      "TarsusL2",
+      "HandL",
+      "TipL",
+      "TarsusR0",
+      "TarsusR1",
+      "TarsusR2",
+      "HandR",
+      "TipR",
+      "NipL",
+      "NipR"
+    ],
+    "connected": true
+  },
+  "Knight3": {
+    "vertices": 15650,
+    "triangles": 31296,
+    "bones": [
+      "root",
+      "spine",
+      "thigh.L",
+      "thigh.R",
+      "cloak",
+      "head",
+      "arm.L",
+      "arm.R",
+      "shin.L",
+      "shin.R",
+      "plume",
+      "forearm.L",
+      "forearm.R",
+      "foot.L",
+      "foot.R",
+      "aegis",
+      "sword"
+    ],
+    "connected": true
+  }
+}

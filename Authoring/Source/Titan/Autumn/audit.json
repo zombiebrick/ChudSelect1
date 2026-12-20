@@ -1,0 +1,86 @@
+{
+  "Lanterns-1": [
+    1826,
+    3024,
+    [
+      "Ashlar",
+      "Limestone",
+      "Slate",
+      "Bronze",
+      "Votive",
+      "Wax"
+    ]
+  ],
+  "Maple-1": [
+    24856,
+    22656,
+    [
+      "Bark",
+      "Russet",
+      "Maple",
+      "Cider"
+    ]
+  ],
+  "Verge-1": [
+    13650,
+    6020,
+    [
+      "Straw",
+      "Moss",
+      "Ashlar",
+      "Slate"
+    ]
+  ],
+  "Litter-1": [
+    11220,
+    10200,
+    [
+      "Straw",
+      "Cider",
+      "Maple",
+      "Russet"
+    ]
+  ],
+  "Lanterns1": [
+    1858,
+    3072,
+    [
+      "Ashlar",
+      "Limestone",
+      "Slate",
+      "Bronze",
+      "Votive",
+      "Wax"
+    ]
+  ],
+  "Maple1": [
+    24856,
+    22656,
+    [
+      "Bark",
+      "Maple",
+      "Cider",
+      "Russet"
+    ]
+  ],
+  "Verge1": [
+    13650,
+    6020,
+    [
+      "Moss",
+      "Straw",
+      "Ashlar",
+      "Slate"
+    ]
+  ],
+  "Litter1": [
+    11220,
+    10200,
+    [
+      "Straw",
+      "Russet",
+      "Maple",
+      "Cider"
+    ]
+  ]
+}

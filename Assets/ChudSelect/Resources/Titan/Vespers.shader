@@ -1,0 +1,198 @@
+Shader "ChudSelect/Vespers"
+{
+ Properties {
+    _Tint("Stone",Color)=(1,1,1,1)
+    _Patina("Wear",2D)="gray"{}
+    _Paint("Chitin",2D)="white"{}
+    _Glow("Incandescence",Float)=0
+    _Kind("Surface",Float)=0
+    _Altitude("Eye elevation",Float)=0
+ }
+ SubShader {
+ Tags {"RenderPipeline"="UniversalPipeline" "RenderType"="Opaque" "Queue"="Geometry"}
+ Pass {
+ Tags {"LightMode"="UniversalForward"}
+ HLSLPROGRAM
+ #pragma vertex vert
+ #pragma fragment frag
+ #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
+ #pragma multi_compile_fragment _ _SHADOWS_SOFT
+ #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+ #include "EveningSky.hlsl"
+ TEXTURE2D(_Patina); SAMPLER(sampler_Patina);
+ TEXTURE2D(_Paint); SAMPLER(sampler_Paint);
+ CBUFFER_START(UnityPerMaterial)
+ float4 _Tint;
+ float _Glow,_Kind;
+ float _Altitude;
+ CBUFFER_END
+ struct V {float4 pos:SV_POSITION; float3 ws:TEXCOORD0; float3 normal:TEXCOORD1; float2 uv:TEXCOORD2; float2 detail:TEXCOORD3; half4 paint:COLOR;};
+ V vert(float3 p:POSITION,float3 n:NORMAL,float2 uv:TEXCOORD0,float2 detail:TEXCOORD1,half4 paint:COLOR){
+    V o;o.ws=TransformObjectToWorld(p);o.pos=TransformWorldToHClip(o.ws);
+    o.normal=TransformObjectToWorldNormal(n);o.uv=uv;o.detail=detail;o.paint=paint;return o;
+ }
+ // The Blender strips wrap thumb and finger separately in thirds of the atlas.
+    // Anchor the lip to the same angular stations as sweep.py.
+    float2 shellWear(float2 uv,float grit){
+        float band=floor(uv.y*3);
+        float x=(frac(uv.y*3)-.024)/.952*(band>0?19:11)+(band>0?11:0);
+        float a=(uv.x-.0125)/.975*6.2831853;
+        float p=x/4.84+.27*sin(a)+.16*abs(cos(a))+.05*cos(3*a+.22*x)+.038*sin(.82*x);
+        float split=frac(p+.5)-.5;
+        float aperture=1-smoothstep(.005,.026,abs(split));
+        float gold=(1-smoothstep(.002,.021,abs(split+.049)))*saturate(grit*3-.73);
+        return float2(aperture,gold)*smoothstep(11,13,x)*(1-smoothstep(26,28,x));
+    }
+    #include "Iris.hlsl"
+    #include "Carapace.hlsl"
+    half3 weathered(half3 color,float2 uv,half grit){
+        float2 course=uv*float2(2.78,6.1);
+        float streak=.14+.74*valueNoise(uv*float2(10,2.3));
+        course.x+=.5*frac(floor(course.y)*.5)*2;
+        float tone=hash21(floor(course));
+        float2 edge=abs(frac(course)-.5);
+        float width=max(fwidth(course.y),fwidth(course.x));
+        float joint=smoothstep(.43,.495,max(edge.x,edge.y)+(grit-.5)*.11)*(1-smoothstep(.3,1,width));
+        half3 aged=color*(.42+.47*tone+.56*grit)*(1-.59*joint);
+        aged*=lerp(half3(.29,.27,.22),half3(1.16,1.04,.96),smoothstep(.1,.65,streak+.27*(grit-.5)));
+        return lerp(aged,aged*half3(.47,.69,.31),smoothstep(.6,.82,valueNoise(uv*3.3)+.32*(grit-.5)));
+    }
+ half4 frag(V i):SV_Target{
+    float3 v=normalize(_WorldSpaceCameraPos-i.ws);
+    float3 n=normalize(i.normal);
+    float2 uv=i.ws.xy*.31+i.ws.z*float2(.13,.24);
+    if(_Kind==1) uv=TransformWorldToObject(i.ws).xy*.44+TransformWorldToObject(i.ws).z*float2(.15,.26);
+    half3 wear=SAMPLE_TEXTURE2D(_Patina,sampler_Patina,uv).rgb;
+    half3 base=_Tint.rgb*SAMPLE_TEXTURE2D(_Paint,sampler_Paint,i.uv).rgb;
+    if(_Kind==8){
+        float3 talon=TransformWorldToObject(i.ws);
+        float2 veins=talon.xy*float2(3.7,5.4)+talon.z*float2(.9,-1.6);
+        float fleck=valueNoise(veins)*.61+.39*valueNoise(veins*5.1);
+        base=lerp(i.paint.rgb,base,_Glow>.1?1:.08)*(.7+.69*fleck);
+        base+=half3(.26,.14,.042)*smoothstep(.74,.94,fleck);
+    }
+    Light l=GetMainLight(TransformWorldToShadowCoord(i.ws));
+    half s=l.shadowAttenuation;
+    half rim=pow(1-saturate(dot(n,v)),3);
+    half sheen=pow(saturate(dot(n,normalize(l.direction+v))),24);
+    half3 col=base*(.72+.72*wear.g)*(.35+.2*n.y+l.color*(.16+.67*s*saturate(dot(n,l.direction))));
+    col+=l.color*(.24*sheen*s+rim*.084)*(.45+wear.b);
+    float dist=distance(i.ws,_WorldSpaceCameraPos);
+    if(_Kind==9)clip(dist-1.85);
+    float haze=.28*smoothstep(13,60,dist)+.48*smoothstep(45,168,dist);
+    half3 mist=half3(.45,.29,.26);
+    if(_Kind==6){
+        float3 local=TransformWorldToObject(i.ws);
+        half3 eye=IrisLight(i.paint.rgb,local,n,v,rim,sheen,_Glow);
+        float cloud=smoothstep(78,348,dist);
+        float reveal=smoothstep(110,150,_Altitude);
+        half3 sky=EveningSky(-v).rgb;
+        half3 mist=lerp(min(sky,half3(.64,.41,.29)),half3(.45,.274,.21),.56);
+        float banks=valueNoise(i.ws.xy*float2(.018,.14)+_Time.y*.014);
+        // Keep the glacier-like edge of the close mesh inside the same
+        // horizontal veil as the distant brow.
+        float edge=smoothstep(7,22,abs(i.ws.y-_Altitude+3)+(banks-.5)*6);
+        eye*=half3(.79,.73,.64)*(1-.48*cloud);
+        eye=lerp(eye,mist,cloud*.34);
+        eye=lerp(eye,sky,cloud*edge*.88);
+        return half4(lerp(sky,lerp(eye,mist,.215*cloud),reveal),1);
+    }
+    if(_Kind==5){
+        float depth=smoothstep(18,227,dist);
+        float stratus=valueNoise(i.ws.xy*float2(.032,.14)+_Time.y*.014);
+        float veil=saturate(depth*(.66+.43*stratus)+.16*i.detail.x);
+        half3 rock=col*i.paint.rgb+rim*half3(.18,.09,.04);
+        return half4(lerp(rock,EveningSky(-v).rgb,veil),1);
+    }
+    if(_Kind==4){
+        half3 shell=i.paint.rgb*half3(.65,.86,.89)*(.32+.84*l.color*s*saturate(dot(n,l.direction))+.14*n.y);
+        return half4(shell+rim*half3(.15,.095,.042)+sheen*.17+i.paint.rgb*_Glow+_Tint.rgb+(1-i.paint.a)*half3(2,1.32,.04),1);
+    }
+    if(_Kind==2){
+        // Keep the original painted face in bind UV space. The two high
+        // cloud decks cross the brow and jaw independently as the titan rises.
+        float2 u=float2(i.ws.x*.027+_Time.y*.014,i.ws.y*.092+i.ws.z*.016);
+        float billow=valueNoise(u)*.52+valueNoise(u*2.4)*.30+valueNoise(u*5.9)*.18;
+        float h=i.ws.y/1.56+5+(billow-.5)*24;
+        half3 sky=EveningSky(-v).rgb;
+        half3 pigment=lerp(i.paint.rgb*(.62+.28*n.y),base,smoothstep(.04,.92,i.detail.x));
+        float light=saturate(i.detail.y)*smoothstep(12,29,i.ws.y-_Altitude);
+        float deck=smoothstep(78,96,h)*(1-.46*smoothstep(113,122,h)*(1-smoothstep(125,134,h)));
+        float bank=valueNoise(float2(i.ws.x*.018+_Time.y*.012,i.ws.y*.18));
+        deck*=.87+.13*smoothstep(.26,.65,bank);
+        float crown=1-smoothstep(8,24,h-_Altitude/1.56);
+        float veil=lerp(.31,.88,crown)+.1*(billow-.5);
+        half3 shadow=lerp(half3(.215,.155,.18),sky,.13);
+        half3 jade=lerp(shadow,pigment*.57,veil);
+        float ridge=valueNoise(float2(i.ws.x*.021+_Time.y*.013,i.ws.y*.162));
+        float roll=h+3.4*(ridge-.5);
+        float fogBand=exp(-abs(roll-115)*.19)+.72*exp(-abs(roll-93)*.19);
+        deck*=(.79+.16*smoothstep(.35,.72,billow))*(1-.52*saturate(fogBand));
+        float stem=smoothstep(19,34,i.ws.y-_Altitude);
+        float core=pow(saturate(dot(n,v)),5)*(.46+.54*saturate(n.y+.48));
+        half3 ember=lerp(half3(.18,.22,.019),half3(4.3,3.53,.21),core);
+        half3 body=lerp(jade,ember,light);
+        float cover=lerp(lerp(deck*lerp(.98,.28,smoothstep(28,57,abs(i.ws.x/1.56-94))),.75*smoothstep(97,114,h),stem),smoothstep(97,113,h),light);
+        // Part the cloud bank across the painted spectacles. Carry a neutral
+        // haze over them so sunlight cannot erase the brow and the bridge.
+        float frame=smoothstep(.18,.83,i.detail.x)*(1-smoothstep(8,29,abs(i.ws.y-_Altitude+4)));
+        frame*=smoothstep(105,148,_Altitude);
+        float lift=1-smoothstep(95,270,dist);
+        float gap=frame*(.93+.07*bank);
+        half3 haze=lerp(min(sky,half3(.79,.48,.32)),half3(.45,.274,.21),gap*.51);
+        haze=lerp(sky,haze,smoothstep(.1,.47,cover));
+        half3 clear=lerp(pigment*(.85+.15*n.y),ember,light);
+        body=lerp(body,clear,max(lift,gap*.75));
+        cover=lerp(lerp(cover,.78,gap),.97,lift);
+        return half4(lerp(haze,body,cover),1);
+    }
+    if(_Kind==1){
+        float3 local=TransformWorldToObject(i.ws);
+        float cap=smoothstep(23,29,abs(local.x));
+        float grain=valueNoise(local.xy*float2(3.6,5)+local.z*float2(2,4))*.58+.42*wear.g;
+        float2 lip=shellWear(i.uv,grain);
+        // Fine mineral pitting stays in object space as the pincers rotate.
+        if(dist<16){
+            float2 flake=local.xy*float2(32,46)+local.z*float2(-15,31);
+            float speck=valueNoise(flake)*.6+valueNoise(flake*3.7)*.4;
+            grain+=.62*(speck-.5)*(1-smoothstep(7,16,dist));
+        }
+        col=lerp(col,half3(.63,.35,.044)*(.28+.29*n.y+.55*grain),cap*.9);
+        col*=(.41+1.03*grain)*(1-lip.x*.78);
+        col=PlateLight(col,base,i.uv,local,n,v,l.direction,rim,grain,cap,_Glow);
+        haze=.16*smoothstep(20,72,dist);
+    }else{
+        if(_Kind==3) col=weathered(col,i.uv,wear.g);
+        float2 uvFog=float2(i.ws.x*.036+_Time.y*.012,i.ws.y*.19+i.ws.z*.025);
+        float layer=valueNoise(uvFog)*.64+valueNoise(uvFog*2.8)*.36;
+        haze+=smoothstep(42,98,dist)*(.08+.21*layer-.21*smoothstep(7,35,i.ws.y));
+        if(_Kind==0)haze+=.13*smoothstep(49,98,dist);
+        mist=lerp(half3(.22,.159,.194),half3(.62,.35,.25),layer);
+        if(_Kind==7){
+            float2 ridge=i.ws.xz*.021;
+            float contour=valueNoise(ridge)*.56+valueNoise(ridge*3.9)*.29+valueNoise(ridge*12)*.15;
+            float peak=smoothstep(18,64,i.ws.y+contour*26-10);
+            float stratus=valueNoise(ridge*1.22+_Time.y*.014)*.65+valueNoise(ridge*3.6-_Time.y*.021)*.35;
+            float shelf=smoothstep(0,26,44+stratus*46-i.ws.y);
+            float air=smoothstep(15,95,_WorldSpaceCameraPos.y);
+            float veil=shelf*smoothstep(.28,.72,stratus)*air;
+            if(abs(_Tint.g-.181)<.012 && _Tint.r>.21){
+                half3 woodland=lerp(half3(.027,.048,.052),half3(.18,.087,.045),smoothstep(.26,.7,contour));
+                half3 crag=lerp(half3(.12,.093,.109),half3(.48,.33,.25),contour);
+                col=lerp(woodland,crag,peak)*(.31+.86*l.color*saturate(dot(l.direction,n)))*(.68+.74*wear.g);
+            }
+            mist=lerp(half3(.142,.115,.153),half3(.69,.37,.26),stratus);
+            mist+=half3(.38,.29,.22)*veil;
+            haze=.36*smoothstep(36,202,dist)+.38*smoothstep(150,430,dist)+.52*veil;
+        }
+    }
+    return half4(lerp(col,mist,saturate(haze))+base*_Glow*(_Kind==1?0:1),1);
+ }
+ ENDHLSL
+ }
+ UsePass "Universal Render Pipeline/Lit/ShadowCaster"
+ UsePass "Universal Render Pipeline/Lit/DepthOnly"
+ UsePass "Universal Render Pipeline/Lit/DepthNormals"
+ }
+}
+

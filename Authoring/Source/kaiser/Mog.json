@@ -1,0 +1,26 @@
+{
+  "source": {
+    "vertices": 66567,
+    "quads": 51734,
+    "triangles": 131396,
+    "bones": 27,
+    "multi": 5510,
+    "action": [
+      1.0,
+      121.0
+    ],
+    "peak": 0.37331289052963257
+  },
+  "fbx": {
+    "vertices": 66567,
+    "quads": 51734,
+    "triangles": 131396,
+    "bones": 27,
+    "multi": 5510,
+    "action": [
+      2.0,
+      122.0
+    ],
+    "peak": 0.37331289052963257
+  }
+}

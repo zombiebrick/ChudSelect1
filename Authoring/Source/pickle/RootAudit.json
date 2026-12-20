@@ -1,0 +1,15 @@
+{
+  "Broccosloan": {
+    "vertices": 10059,
+    "triangles": 18514,
+    "blended": 2658,
+    "maxError": 1.6049041769309354e-06,
+    "idleClearance": 0.6633658887688345
+  },
+  "Brocclk": {
+    "vertices": 100919,
+    "triangles": 163802,
+    "blended": 47327,
+    "maxError": 6.664001874625056e-07
+  }
+}

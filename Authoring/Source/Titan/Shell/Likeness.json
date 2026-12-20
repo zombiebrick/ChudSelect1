@@ -1,0 +1,22 @@
+{
+  "vertices": 12074,
+  "triangles": 24240,
+  "bad_edges": 0,
+  "islands": [
+    12074
+  ],
+  "uv": [
+    "Original portrait",
+    "Mask and light"
+  ],
+  "portrait": [
+    716,
+    710
+  ],
+  "keys": [
+    "Basis",
+    "Blink",
+    "Watch",
+    "Feelers"
+  ]
+}

@@ -1,0 +1,269 @@
+{
+  "Fracture_Stair0": [
+    568,
+    1004,
+    [
+      "Ashlar",
+      "Bronze",
+      "Limestone"
+    ]
+  ],
+  "Fracture_Stair1": [
+    632,
+    1116,
+    [
+      "Ashlar",
+      "Bronze",
+      "Limestone"
+    ]
+  ],
+  "Fracture_Stair2": [
+    568,
+    1004,
+    [
+      "Ashlar",
+      "Bronze",
+      "Limestone"
+    ]
+  ],
+  "Fracture_Stair3": [
+    632,
+    1116,
+    [
+      "Ashlar",
+      "Bronze",
+      "Limestone"
+    ]
+  ],
+  "Fracture_Rail-1_0": [
+    248,
+    456,
+    [
+      "Ashlar",
+      "Limestone",
+      "Bronze",
+      "Votive",
+      "Slate"
+    ]
+  ],
+  "Fracture_Rail-1_1": [
+    64,
+    116,
+    [
+      "Ashlar",
+      "Limestone",
+      "Slate"
+    ]
+  ],
+  "Fracture_Rail-1_2": [
+    224,
+    412,
+    [
+      "Ashlar",
+      "Limestone",
+      "Bronze",
+      "Votive"
+    ]
+  ],
+  "Fracture_Pier-1_-1": [
+    400,
+    776,
+    [
+      "Ashlar",
+      "Limestone"
+    ]
+  ],
+  "Fracture_Crown-1_-1": [
+    356,
+    664,
+    [
+      "Ashlar",
+      "Limestone",
+      "Damask",
+      "Bronze"
+    ]
+  ],
+  "Fracture_Vault-1_-1": [
+    296,
+    532,
+    [
+      "Ashlar",
+      "Limestone"
+    ]
+  ],
+  "Fracture_Pier-1_1": [
+    400,
+    776,
+    [
+      "Ashlar",
+      "Limestone"
+    ]
+  ],
+  "Fracture_Crown-1_1": [
+    116,
+    208,
+    [
+      "Ashlar",
+      "Limestone",
+      "Damask",
+      "Bronze"
+    ]
+  ],
+  "Fracture_Vault-1_1": [
+    296,
+    532,
+    [
+      "Ashlar",
+      "Limestone"
+    ]
+  ],
+  "Fracture_Flank-1": [
+    480,
+    864,
+    [
+      "Ashlar",
+      "Limestone"
+    ]
+  ],
+  "Fracture_Merlon-1": [
+    164,
+    284,
+    [
+      "Ashlar",
+      "Limestone"
+    ]
+  ],
+  "Fracture_Rail1_0": [
+    248,
+    456,
+    [
+      "Ashlar",
+      "Limestone",
+      "Bronze",
+      "Votive",
+      "Slate"
+    ]
+  ],
+  "Fracture_Rail1_1": [
+    64,
+    116,
+    [
+      "Ashlar",
+      "Limestone",
+      "Slate"
+    ]
+  ],
+  "Fracture_Rail1_2": [
+    224,
+    412,
+    [
+      "Ashlar",
+      "Limestone",
+      "Bronze",
+      "Votive"
+    ]
+  ],
+  "Fracture_Pier1_-1": [
+    400,
+    776,
+    [
+      "Ashlar",
+      "Limestone"
+    ]
+  ],
+  "Fracture_Crown1_-1": [
+    92,
+    164,
+    [
+      "Ashlar",
+      "Damask",
+      "Bronze"
+    ]
+  ],
+  "Fracture_Vault1_-1": [
+    296,
+    532,
+    [
+      "Ashlar",
+      "Limestone"
+    ]
+  ],
+  "Fracture_Pier1_1": [
+    400,
+    776,
+    [
+      "Ashlar",
+      "Limestone"
+    ]
+  ],
+  "Fracture_Crown1_1": [
+    324,
+    604,
+    [
+      "Ashlar",
+      "Limestone",
+      "Damask",
+      "Bronze"
+    ]
+  ],
+  "Fracture_Vault1_1": [
+    296,
+    532,
+    [
+      "Ashlar",
+      "Limestone"
+    ]
+  ],
+  "Fracture_Flank1": [
+    480,
+    864,
+    [
+      "Ashlar",
+      "Limestone"
+    ]
+  ],
+  "Fracture_Merlon1": [
+    158,
+    280,
+    [
+      "Ashlar",
+      "Limestone"
+    ]
+  ],
+  "Fracture_Deck-1_-1": [
+    488,
+    856,
+    [
+      "Ashlar",
+      "Limestone",
+      "Bronze"
+    ]
+  ],
+  "Fracture_Deck-1_1": [
+    488,
+    856,
+    [
+      "Ashlar",
+      "Limestone",
+      "Bronze"
+    ]
+  ],
+  "Fracture_Deck1_-1": [
+    488,
+    856,
+    [
+      "Ashlar",
+      "Limestone",
+      "Bronze"
+    ]
+  ],
+  "Fracture_Deck1_1": [
+    488,
+    856,
+    [
+      "Ashlar",
+      "Limestone",
+      "Bronze"
+    ]
+  ]
+}

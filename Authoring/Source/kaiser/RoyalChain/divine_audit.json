@@ -1,0 +1,116 @@
+{
+  "before": {
+    "SweepL": {
+      "heel": 44.829,
+      "when": [
+        15,
+        "1"
+      ],
+      "chestGap": 0.778,
+      "floor": 0.3561,
+      "highest": 3.132,
+      "hit": [
+        0.681,
+        -3.332,
+        1.428
+      ]
+    },
+    "SweepR": {
+      "heel": 40.969,
+      "when": [
+        7,
+        "1"
+      ],
+      "chestGap": 0.687,
+      "floor": 0.3561,
+      "highest": 3.999,
+      "hit": [
+        0.729,
+        -3.344,
+        1.547
+      ]
+    },
+    "Fault": {
+      "heel": 45.933,
+      "when": [
+        37,
+        "1"
+      ],
+      "chestGap": 0.528,
+      "floor": 0.0,
+      "highest": 6.504,
+      "hit": [
+        -0.501,
+        -3.971,
+        0.78
+      ]
+    },
+    "SweepL->SweepR": {
+      "bell": 1.2338613271713257,
+      "max": 1.3695423603057861,
+      "bone": "Impact"
+    },
+    "SweepR->SweepL": {
+      "bell": 1.2465236186981201,
+      "max": 1.4111154079437256,
+      "bone": "Impact"
+    }
+  },
+  "after": {
+    "SweepL": {
+      "heel": 34.817,
+      "when": [
+        0,
+        "1"
+      ],
+      "chestGap": 0.812,
+      "floor": 0.3561,
+      "highest": 2.746,
+      "hit": [
+        0.303,
+        -3.314,
+        1.646
+      ]
+    },
+    "SweepR": {
+      "heel": 44.503,
+      "when": [
+        39,
+        "1"
+      ],
+      "chestGap": 0.812,
+      "floor": 0.3524,
+      "highest": 2.551,
+      "hit": [
+        -0.294,
+        -3.531,
+        1.304
+      ]
+    },
+    "Fault": {
+      "heel": 43.673,
+      "when": [
+        35,
+        "1"
+      ],
+      "chestGap": 0.721,
+      "floor": -0.0,
+      "highest": 6.63,
+      "hit": [
+        -0.05,
+        -4.783,
+        0.618
+      ]
+    },
+    "SweepL->SweepR": {
+      "bell": 5.960464477539063e-08,
+      "max": 4.805480102731963e-07,
+      "bone": "Eclipse"
+    },
+    "SweepR->SweepL": {
+      "bell": 0.0,
+      "max": 0.0,
+      "bone": "Root"
+    }
+  }
+}

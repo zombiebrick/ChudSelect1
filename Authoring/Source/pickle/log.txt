@@ -1,0 +1,25 @@
+C:\Users\matth\ChudSelect\Authoring\Champions\pickle\rebuild.py:264: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  mat=bpy.data.materials.new('Graphite');mat.use_nodes=True
+C:\Users\matth\ChudSelect\Authoring\Champions\pickle\rebuild.py:320: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  green=bpy.data.materials.new('Rind');green.use_nodes=True
+C:\Users\matth\ChudSelect\Authoring\Champions\pickle\rebuild.py:324: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  portrait=bpy.data.materials.new('PortraitSkin');portrait.use_nodes=True
+00:09.860  render           | Saved: 'C:\Users\matth\ChudSelect\Docs\Champions\pickle\Previews\Broccosloan-original.png'
+Extensions: writing cache failed ([WinError 5] Access is denied: 'C:\\Users\\matth\\AppData\\Roaming\\Blender Foundation').
+shells [42382, 536, 16, 16, 8, 8, 8, 8, 8, 8, 8, 8]
+bounds [-0.9749074   0.         -0.37980431] [0.97781861 2.21819475 0.599199  ]
+Broccosloan 88694 148586 blended 25840 max error 2.220446049250313e-16
+00:13.844  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\matth\.thumbnails\large\blender_3068_ea38883ff2015d9dfa6ddbd493140e0e.png.png"
+00:21.281  render           | Saved: 'C:\Users\matth\ChudSelect\Docs\Champions\pickle\Previews\Broccosloan-rebuilt.png'
+00:27.953  render           | Saved: 'C:\Users\matth\ChudSelect\Docs\Champions\pickle\Previews\Brocclk-original.png'
+Info: Saved as "05-Broccosloan.blend"
+Extensions: writing cache failed ([WinError 5] Access is denied: 'C:\\Users\\matth\\AppData\\Roaming\\Blender Foundation').
+shells [49140]
+bounds [-1.11865187  0.         -0.48399079] [1.11866677 1.97269805 0.60445487]
+Brocclk 100919 163802 blended 47327 max error 4.440892098500626e-16
+00:32.656  image.write      | ERROR OpenImageIO write failed: Could not open file "C:\Users\matth\.thumbnails\large\blender_3068_e7ed2fad987b84f17501add835543a3b.png.png"
+00:38.344  render           | Saved: 'C:\Users\matth\ChudSelect\Docs\Champions\pickle\Previews\Brocclk-rebuilt.png'
+Info: Saved as "05-Brocclk.blend"
+Blender 5.3.1 (hash 6dba84d904e6 built 2026-12-08 02:50:58)
+
+Blender quit

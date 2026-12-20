@@ -1,0 +1,27 @@
+{
+  "Rooks": {
+    "seconds": 2.95,
+    "rms_db": -20.27,
+    "peak_db": -4.95
+  },
+  "Undertow": {
+    "seconds": 4.84,
+    "rms_db": -17.2,
+    "peak_db": -2.99
+  },
+  "Scissor": {
+    "seconds": 1.85,
+    "rms_db": -18.32,
+    "peak_db": -2.88
+  },
+  "Bedrock": {
+    "seconds": 1.92,
+    "rms_db": -17.94,
+    "peak_db": -1.95
+  },
+  "Strain": {
+    "seconds": 1.8,
+    "rms_db": -14.17,
+    "peak_db": -3.1
+  }
+}
