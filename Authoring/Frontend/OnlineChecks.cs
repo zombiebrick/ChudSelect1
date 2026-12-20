@@ -156,6 +156,17 @@ static partial class OnlineChecks
     }
     static void Pursuit()
     {
+        // Each wound and the cut timestamp must reach a guest without
+        // consuming a separate event packet.
+        Start("titan","pickle","rat");
+        Pump(160-a.HuntTick);
+        a.Players[1].X=a.Limbs[0].X;
+        a.Players[1].Z=a.Limbs[0].Z-1.5f;
+        Pump(115,attack:true,guestYaw:0);
+        Pump(12);
+        Check(a.Severed(0) && b.Severed(0) && a.CutTick(0)==b.CutTick(0) && b.Limbs[0].Hp==0 &&
+              b.Wound(0)==3 && b.LoadedLeg(1),"sever persists on host and guest");
+        End();
         // Isolate a side joint from the main impact. Only the guest issues attacks.
         Start("titan","rat","pickle");
         Pump(160-a.HuntTick);
@@ -163,7 +174,7 @@ static partial class OnlineChecks
         guestHunter.X=a.Limbs[0].X;
         guestHunter.Z=a.Limbs[0].Z-1.5f;
         Pump(55,attack:true,guestYaw:0);
-        Pump(45,guestYaw:0);
+        Pump(100,guestYaw:0);
         Check(a.HuntTick<360 && a.Claw.Hp<a.Claw.MaxHp && b.Claw.Hp==Math.Ceiling(a.Claw.Hp) &&
               a.JointLift(0)>0 && b.JointLift(0)>0 && b.Me.Damage>0,"guest wounds and lifts a joint before first claw");
         // The low-HP fixture checks the win path, not full-fight balance.

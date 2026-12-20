@@ -147,7 +147,11 @@ namespace ChudSelect.Frontend
         public int BroodCharge;
         public float FrostLine=>4.6f*Max(0,Min(1,TrialAge/92f))*(1-Max(0,Min(1,(TrialAge-95)/45f)));
         public bool FrostFallback=>RuinTick[4]>0 && RuinTick[5]>0 && RuinTick[6]>0;
-        readonly int[] wounds=new int[4];
+        readonly int[] wounds=new int[4],cuts=new int[4];
+        public bool Severed(int i)=>i>=0 && i<4 && cuts[i]>0;
+        public bool AllLegsCut=>Severed(0) && Severed(1) && Severed(2) && Severed(3);
+        public int CutTick(int i)=>cuts[i];
+        public int Wound(int i)=>wounds[i];
         public void ChooseHunt(int id)
         {
             if(!Titan || !party.IsHost || party.Members.Count!=1 || HuntTick!=-Prelude || id<1 || id>10)
@@ -202,6 +206,16 @@ namespace ChudSelect.Frontend
                 {
                     hookTarget=p.Id;HookSide=sign;HookMode=Trial==4?3:Trial==5?1:Trial==7?2:1+MarkCount%3;
                     HookAt=HuntTick+62;hookMask=HookVictim=0;nextHunt=HookAt+100;
+                }
+            }
+            if(Trial==9)
+            {
+                int pick=(MarkCount&1)==1?1:0;
+                for(int j=0;j<4;j++)
+                {
+                    int k=pick^j;
+                    if(Severed(k))continue;
+                    MarkX=Limbs[k].X;MarkZ=Limbs[k].Z;break;
                 }
             }
             float d=Length(p.X-MarkX,p.Z-MarkZ);
@@ -516,8 +530,8 @@ namespace ChudSelect.Frontend
         // positions from the same clock on the host and each renderer.
         public BattlePlayer[] Limbs {get;}=new BattlePlayer[5];
         readonly int[] soreness=new int[4];
-        readonly float[] strain=new float[4];
-        public bool LoadedLeg(int i)=>i<4 && soreness[i^1]>HuntTick && soreness[i]<=HuntTick;
+
+        public bool LoadedLeg(int i)=>i<4 && !Severed(i) && (Severed(i^1) || soreness[i^1]>HuntTick) && soreness[i]<=HuntTick;
         public int StompIn(int i)=>soreness[i]-HuntTick;
         const int LiftTicks=246;
         public float JointLift(int i)
@@ -534,12 +548,18 @@ namespace ChudSelect.Frontend
             {
                 bool hook=i==4;
                 int side=(i&1)==0?-1:1;
-                float stride=(float)Sin(HuntTick*.009+i*1.9);
+                float stride=(float)Sin((Severed(i)?cuts[i]:HuntTick)*.009+i*1.9);
                 var q=Limbs[i];
                 if(q==null)q=Limbs[i]=new BattlePlayer {Id=-301-i,Team=1,Champion="joint",Name="Chuddle",MaxHp=9999};
                 q.X=hook?HookTipX:side*(i<2?11.85f+.6f*stride:40+stride);
                 q.Z=hook?HookTipZ:i<2?((Trial==4 || Trial==5)?-5:-19.6f)+stride:-14+stride*2;
                 q.Deck=hook?HookDeck:WalkingFloor(q.X,q.Z);
+                if(Severed(i))
+                {
+                    q.Hp=q.Y=0;
+                    q.Flash=party.IsHost?Down(q.Flash):((jointLights>>(3*i))&7)/38f;
+                    continue;
+                }
                 q.Y=JointLift(i);
                 if(!hook && party.IsHost && soreness[i]>0 && StompIn(i)==0)
                 {
@@ -574,15 +594,22 @@ namespace ChudSelect.Frontend
                         amount+=105;
                         source.Hp=Min(source.MaxHp,source.Hp+85);
                     }
-                    soreness[i]=HuntTick+LiftTicks+35;strain[i]=0;
+                    soreness[i]=HuntTick+LiftTicks+61;
                 }
-                if(direct && ++wounds[i]%3==0)amount+=85;
+                if(direct && ++wounds[i]==3)
+                {
+                    // Finish a joint across multiple openings, even with different hunters.
+                    // Keep committed blows and guard windows intact. Delay the next tell.
+                    cuts[i]=HuntTick;soreness[i]=0;
+                    limb.Hp=limb.Y=0;
+                    amount+=85;
+                    if(Strike>0 && Age< -32)Impact+=36;
+                    nextHunt=Max(nextHunt,HuntTick+88);
+                }
                 // The outer pair already carries a higher base damage factor.
                 if(Trial==9 && Length(limb.X-MarkX,limb.Z-MarkZ)<BeaconRadius)scale*=2.5f;
                 if(Trial==1 && source.Y>.6f)scale*=1.6f;
                 if(SplitJoint==i && HuntTick<SplitUntil)scale*=2.1f;
-                strain[i]+=amount*scale;
-                if(strain[i]>160+45*(Players.Count-2))soreness[i]=Min(soreness[i],HuntTick+LiftTicks-15);
             }
             if(i==4 && (Trial==4 || Trial==5 || Trial==7))scale*=1.65f;
             if(Trial==3 && BroodCharge>0 && direct){amount+=65*BroodCharge;BroodCharge=0;}
@@ -975,7 +1002,11 @@ namespace ChudSelect.Frontend
         {
             output.Write(HookAt);output.Write((byte)HookMode);output.Write((sbyte)HookSide);output.Write(HookVictim);
             Coord(HookX);Coord(HookZ);Coord(HookY);Coord(HookDX);Coord(HookDZ);
-            foreach(int until in soreness)output.Write((ushort)Max(0,until-HuntTick));
+            // Keep the existing two bytes per leg. Intact joints carry a 9-bit lift
+            // timer and wound count. Detached ones carry the age of the break.
+            for(int i=0;i<4;i++)
+                output.Write((ushort)(Severed(i)?0x8000|Min(32767,HuntTick-cuts[i]):
+                    (wounds[i]<<9)|Max(0,soreness[i]-HuntTick)));
             // Five three-bit joint flashes fit the reserved word.
             int flashes=0;
             for(int i=0;i<5;i++)
@@ -1008,7 +1039,20 @@ namespace ChudSelect.Frontend
             Heading=r.ReadSByte()*.5f;SweepWidth=r.ReadByte()/20f;SlamRadius=r.ReadByte()/20f;
             TargetId=r.ReadInt32();Pattern=r.ReadByte();AimY=r.ReadInt16()*.01f;
             HuntTick=r.ReadInt32();
-            for(int i=0;i<4;i++)soreness[i]+=HuntTick;
+            for(int i=0;i<4;i++)
+            {
+                int state=soreness[i];
+                if((state&0x8000)!=0)
+                {
+                    if(cuts[i]==0)cuts[i]=Max(1,HuntTick-(state&32767));
+                    wounds[i]=3;soreness[i]=0;
+                }
+                else
+                {
+                    cuts[i]=0;wounds[i]=(state>>9)&3;
+                    soreness[i]=HuntTick+(state&511);
+                }
+            }
             for(int i=0;i<RuinTick.Length;i++){
                 int age=r.ReadByte();
                 RuinTick[i]=age==0?0:HuntTick-age+1;

@@ -11,6 +11,9 @@ namespace ChudSelect.Frontend
         readonly AudioSource bronze,stone,wind,pressure;
         readonly AudioClip bell,slam,collapse,air,carapace,pincer,hatchling;
         readonly AudioSource choir,contact;
+        readonly AudioSource rupture;
+        readonly AudioClip wound,sever;
+        readonly int[] lastCut=new int[4];
         readonly int[] broodSerial=new int[6];
         int clawSerial,nextContact;
         readonly AudioSource valley,undertow,shell;
@@ -157,6 +160,9 @@ namespace ChudSelect.Frontend
             valley=Voice(1);
             undertow=Voice(1);
             shell=Voice(1);
+            rupture=Voice(1);
+            rupture.clip=sever=Resources.Load<AudioClip>("Titan/Sever");
+            wound=Resources.Load<AudioClip>("Titan/Wound");
             rooks=Resources.Load<AudioClip>("Titan/Rooks");
             breath=Resources.Load<AudioClip>("Titan/Undertow");
             scissor=Resources.Load<AudioClip>("Titan/Scissor");
@@ -244,6 +250,21 @@ namespace ChudSelect.Frontend
         // Baseline on spawn. A single sweep can hit several targets in a snapshot.
         void Contacts(SharedBattle b,int now)
         {
+            bool cut=false;
+            for(int i=0;i<lastCut.Length;i++)
+            {
+                int tick=b.CutTick(i);
+                if(tick<=lastCut[i] || tick>now)continue;
+                lastCut[i]=tick;
+                cut|=previous!=int.MinValue && now-tick<15;
+            }
+            // Coalesce simultaneous breaks, including cuts inside the normal hit cooldown.
+            if(cut && sever)
+            {
+                rupture.pitch=1+.04f*Sin(now);
+                rupture.volume=.55f;
+                rupture.Play();
+            }
             int serial=b.Claw.DamageSerial;
             bool hit=serial>clawSerial,small=false;
             clawSerial=serial;
@@ -258,6 +279,7 @@ namespace ChudSelect.Frontend
             bool claw=b.Exposed || b.Limbs[4]?.Flash>0;
             contact.pitch=1+.061f*Sin(now*1.37f);
             contact.PlayOneShot(hit?(claw?pincer:carapace):hatchling,hit?(b.Claw.LastHeavy?.55f:.41f):.28f);
+            if(!cut && wound)contact.PlayOneShot(wound,hit?(b.Claw.LastHeavy?.34f:.24f):.15f);
         }
 
         void Plume(float x,float z,float width,bool collapse)

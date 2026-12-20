@@ -13,7 +13,7 @@ for name in re.findall(r'Resources.Load<AudioClip>\("Titan/(\w+)"\)',runtime):
     with wave.open(str(path),'rb') as w:
         assert (w.getframerate(),w.getnchannels(),w.getsampwidth())==(32000,2,2)
         sounds[name]=array.array('h',w.readframes(w.getnframes()))
-assert len(sounds)==13
+assert len(sounds)==15 and {"Wound","Sever"} <= sounds.keys()
 def check(duration,flag):
     mix=array.array('f',[0])*round(64000*duration/60)
     def cue(t,name,gain):

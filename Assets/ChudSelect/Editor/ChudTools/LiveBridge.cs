@@ -59,7 +59,7 @@ namespace ChudSelect.Editor
             public string result,hero,phase;
             public int frame,hits,charge,bladeState,life,ritual,returnTicks,winner,huntTick;
             public float hp,damage,x,y,z,deck,aimX,aimZ;
-            public int side,age,venom;
+            public int side,age,venom,legWounds,severAt;
             public bool onTine;
             public int[] ruined;
             public int eastStairs,westStairs;
@@ -237,6 +237,8 @@ namespace ChudSelect.Editor
                 x=p?.X??0,y=p?.Y??0,z=p?.Z??0,deck=p?.Deck??0,
                 aimX=arena?arena.WorkshopBattle?.AimX??0:0,aimZ=arena?arena.WorkshopBattle?.AimZ??0:0,
                 age=arena?arena.WorkshopBattle?.Age??0:0,side=arena?(int)(arena.WorkshopBattle?.Side??0):0,
+                legWounds=arena && arena.WorkshopBattle?.Titan==true?arena.WorkshopBattle.Wound(1):0,
+                severAt=arena && arena.WorkshopBattle?.Titan==true?arena.WorkshopBattle.CutTick(1):0,
                 onTine=arena && (arena.WorkshopBattle?.OnTine??false),venom=arena?arena.WorkshopBattle?.BroodCharge??0:0,
                 ruined=arena && arena.WorkshopBattle?.Titan==true?arena.WorkshopBattle.RuinTick:null,bladeState=p?.Charges??0,charge=p?.SlamTicks??0,
                 life=p?.Life??0,ritual=p?.Ritual??0,returnTicks=p?.Return??0,cooldown=p?.Cd};

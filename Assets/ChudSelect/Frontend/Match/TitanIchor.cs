@@ -7,7 +7,10 @@ namespace ChudSelect.Frontend
     // A bounded, tick-driven batch shared by both pincers, the legs and brood.
     sealed class TitanIchor
     {
-        struct Burst { public Vector3 at,axis; public int start; public float size; }
+        struct Burst { public Vector3 at,axis; public int start; public float size; public bool cut; }
+        readonly Burst[] stains=new Burst[22],fountains=new Burst[4];
+        int stainIndex;
+        Camera view;
         // 0..3 walking legs, 4 free pincer, 5 embedded pincer.
         readonly Burst[] strikes=new Burst[6];
         float health=-1,chip;
@@ -19,6 +22,7 @@ namespace ChudSelect.Frontend
         readonly List<Vector2> offsets=new List<Vector2>(8000);
         readonly Burst[] bursts=new Burst[10];
         readonly int[] broodSerial=new int[6];
+        readonly int[] woundsSeen=new int[4];
         readonly float[] flash=new float[5];
         int serial,next;
         readonly Transform space;
@@ -44,16 +48,28 @@ namespace ChudSelect.Frontend
             surface.enabled=false;
         }
 
-        void Spray(Vector3 at,int tick,float size,int part=-1)
+        void Spray(Vector3 at,int tick,float size,int part=-1,bool cut=false)
         {
             var axis=part<0?Vector3.zero:new Vector3(Sign(at.x),0,.44f).normalized;
             var burst=new Burst{at=at,start=tick,size=size,axis=axis};
             if(part>=0)
             {
+                // Keep the original pivot for the reaction. Only project the
+                // spray to the near face of the armour at the moment of contact.
                 strikes[part]=burst;
-                contactPoint=at;
                 contact=tick;
             }
+            if(!view)view=Camera.main;
+            var toward=view?(view.transform.position-at).normalized:Vector3.back;
+            float shell=part<0?.36f:part<4?1.75f:1.06f;
+            if(view)shell=Min(shell,Max(0,Vector3.Distance(view.transform.position,at)-2.6f));
+            burst.at+=toward*shell;
+            burst.axis=Vector3.ProjectOnPlane(toward,Vector3.up).normalized;
+            burst.cut=cut;
+            if(part>=0)contactPoint=burst.at;
+            if(cut)fountains[part]=burst;
+            stains[stainIndex]=burst;
+            stainIndex=(stainIndex+1)%stains.Length;
             bursts[next]=burst;
             next=(next+1)%bursts.Length;
         }
@@ -69,8 +85,9 @@ namespace ChudSelect.Frontend
             {
                 int tick=b.HuntTick;
                 chip=Max(health,Trail(tick));
-                damage=(tick-lastLoss<13?damage:0)+health-hp;
-                damageText="−"+CeilToInt(damage);
+                // Match the change in the displayed whole-HP bar, including fractional armour scaling.
+                damage=(tick-lastLoss<13?damage:0)+CeilToInt(health)-CeilToInt(hp);
+                damageText=damage>0?"−"+(int)damage:null;
                 lastLoss=tick;
             }
             health=hp;
@@ -78,6 +95,7 @@ namespace ChudSelect.Frontend
 
         public void Hud(SharedBattle b,Camera lens,float w,float h)
         {
+            view=lens;
             int age=b.HuntTick-lastLoss;
             if(age<0 || age>47 || damageText==null || b.Winner>=0)return;
             Color old=GUI.color;
@@ -119,6 +137,16 @@ namespace ChudSelect.Frontend
 
         // Applied after the current frame's authored pose, before resolving
         // shoulder geometry. Never freeze party time or move the hurt volume.
+        public void Kick(SharedBattle b,Transform cam)
+        {
+            int age=b.HuntTick-contact;
+            if(age<0 || age>13 || b.Winner>=0 || b.Catching)return;
+            float local=1-InverseLerp(6,15,Vector3.Distance(contactPoint,new Vector3(b.Me.X,b.Me.Deck,b.Me.Z)));
+            float force=local*Exp(-age*.24f)*(b.Claw.LastHeavy?1.35f:.76f);
+            cam.position+=cam.forward*(force*.24f*Cos(age*.43f));
+            cam.Rotate(-force*.56f*Cos(age*.66f),0,force*.38f*Sin(age*.72f));
+        }
+
         public void Recoil(SharedBattle b,int part,Transform limb)
         {
             var hit=strikes[part];
@@ -143,9 +171,20 @@ namespace ChudSelect.Frontend
                 var q=b.Limbs[i];
                 if(q==null)continue;
                 // Guest impact and pose packets can arrive on separate frames.
-                if(q.Flash>flash[i] && q.Flash>0)
+                if(i<4 && b.Severed(i))
                 {
-                    Spray(new Vector3(q.X,q.Deck+q.Y+1.35f,q.Z),b.HuntTick,b.Claw.LastHeavy?1.33f:1,i);
+                    int cut=b.CutTick(i);
+                    if(cut>0 && fountains[i].start!=cut)
+                        Spray(new Vector3(q.X,q.Deck+1.5f,q.Z),cut,1.65f,i,true);
+                    if(b.HuntTick-cut<=2)hit=false;
+                    flash[i]=0;
+                    continue;
+                }
+                if(q.Flash>0 && (q.Flash>flash[i] || i<4 && woundsSeen[i]!=b.Wound(i)))
+                {
+                    if(i<4)woundsSeen[i]=b.Wound(i);
+                    float tear=i<4?b.Wound(i)*.075f:0;
+                    Spray(new Vector3(q.X,q.Deck+q.Y+1.35f,q.Z),b.HuntTick,(b.Claw.LastHeavy?1.33f:1)+tear,i);
                     hit=false;
                 }
                 if(q.Flash>0 && (freshest<0 || q.Flash>flash[freshest]))freshest=i;
@@ -158,7 +197,7 @@ namespace ChudSelect.Frontend
                 var q=b.Limbs[freshest];
                 Spray(new Vector3(q.X,q.Deck+q.Y+1.35f,q.Z),b.HuntTick,.9f,freshest);
             }
-            for(int i=0;i<b.Brood.Length;i++)
+            for(int i=0;i<Min(b.Brood.Length,broodSerial.Length);i++)
             {
                 var q=b.Brood[i];
                 if(q.DamageSerial==broodSerial[i])continue;
@@ -211,6 +250,81 @@ namespace ChudSelect.Frontend
             indices.Add(first+2);indices.Add(first+3);indices.Add(first);
         }
 
+        void Triangle(int a,int b,int c)
+        {
+            indices.Add(a);indices.Add(b);indices.Add(c);
+        }
+
+        // Sample consecutive moments of a ballistic stream. The narrower
+        // bright ridge is offset from the dark outer edge like wet enamel.
+        void Jet(Burst wound,int i,float age,bool fountain)
+        {
+            float t=age-.018f*i;
+            if(t<0 || t>.68f)return;
+            float seed=Repeat(i*.713f+wound.start*.079f,1);
+            float sign=i%2==0?1:-1;
+            var side=Vector3.Cross(Vector3.up,wound.axis);
+            float lift=fountain?8+seed*9:4+seed*6;
+            float bias=Sin(wound.start*1.3f+i*7.56f);
+            Vector3 velocity=side*(sign*(fountain?1.1f+seed*5:4+i*.86f)+bias*2.1f)
+                +wound.axis*(.7f+seed+bias*2)+Vector3.up*lift;
+            float tail=Max(0,t-(fountain?.19f:.12f)-.035f*bias);
+            for(int j=0;j<=9;j++)
+            {
+                float s=j/9f,flight=Lerp(tail,t,s);
+                var p=wound.at+velocity*flight-Vector3.up*(flight*flight*19);
+                p+=side*(.125f*Sin(flight*25+seed*5)*s);
+                var normal=Vector3.Cross(velocity-Vector3.up*(38*flight),wound.axis).normalized;
+                float a=1-SmoothStep(0,1,InverseLerp(.25f,.65f,t));
+                float width=(fountain?.087f:.098f)*wound.size*a*(.09f+.91f*Sin(PI*s))*(1+.53f*Sin(56*flight+i));
+                if(j==0)
+                {
+                    var trail=(velocity-Vector3.up*(38*flight)).normalized;
+                    Drop(wound.at+velocity*t-Vector3.up*(t*t*19)+side*bias*.19f+trail*.26f,trail,wound.size*a*(.026f+.043f*seed),.22f*a,
+                        new Color(.1f,.95f,.012f,a));
+                }
+                int n=v.Count;
+                Vertex(p-normal*width,new Color(.004f,.18f,.032f,a),-1,s);
+                Vertex(p+normal*(width*.43f)+wound.axis*(width*.28f),new Color(.29f,1.29f+.39f*seed,.04f,a),.4f,s);
+                Vertex(p+normal*width,new Color(.019f,.52f,.045f,a),1,s);
+                if(j>0)
+                {
+                    Triangle(n-3,n-2,n);Triangle(n,n-2,n+1);
+                    Triangle(n-2,n-1,n+1);Triangle(n+1,n-1,n+2);
+                }
+            }
+        }
+
+        void Pool(Burst wound,int age,SharedBattle b)
+        {
+            if(wound.size==0 || age<9 || age>=600)return;
+            float fade=1-SmoothStep(0,1,InverseLerp(420,600,age));
+            var p=wound.at;
+            p.y=b.WalkingFloor(p.x,p.z)+.042f;
+            float spread=wound.size*SmoothStep(0,1,InverseLerp(9,42,age))*(wound.cut?1.23f:.88f);
+            int start=v.Count;
+            Vertex(p,new Color(.008f,.11f,.019f,fade),0,0);
+            for(int i=0;i<16;i++)
+            {
+                float angle=i*PI/8+wound.start;
+                var ray=new Vector3(Cos(angle),0,Sin(angle));
+                float r=spread*(.66f+.56f*Repeat(i*.587f+wound.start*.17f,1));
+                var q=p+ray*r;
+                q.y=b.WalkingFloor(q.x,q.z)+.041f;
+                if(Abs(q.y-p.y)>.43f)q=p;
+                Vertex(q,new Color(.05f,.46f,.037f,fade*.88f),ray.x,ray.z);
+                Triangle(start,start+1+i,start+1+(i+1)%16);
+            }
+            for(int i=0;i<6;i++)
+            {
+                float angle=i*2.4f+wound.start;
+                var q=p+new Vector3(Cos(angle),0,Sin(angle))*spread*(1.27f+.19f*i);
+                q.y=b.WalkingFloor(q.x,q.z)+.046f;
+                if(Abs(p.y-q.y)<1)
+                    Drop(q,Vector3.down,spread*(.17f-.018f*i),.015f,new Color(.13f,.64f,.025f,fade));
+            }
+        }
+
         void Draw(Burst wound,float t,SharedBattle b)
         {
             if(t<.17f && wound.size>.6f)
@@ -222,16 +336,18 @@ namespace ChudSelect.Frontend
                 Glint(core,Motif.Impact,1.65f*size,1.65f*size,angle,new Color(2.25f,1.67f,.51f,f));
                 Glint(core,Motif.Silk,.17f*size,3.4f*size,angle,new Color(2.9f,2.6f,1.64f,f));
             }
-            for(int i=0;i<33;i++)
+            for(int i=0;i<(wound.cut?7:4);i++)Jet(wound,i,t,false);
+            for(int i=0;i<(wound.cut?68:38);i++)
             {
                 float a=i*2.4f+wound.start*.37f,f=Repeat(i*.741f,1),k=Repeat(i*.319f,1);
                 float u=t-f*.055f;
                 if(u<0)continue;
-                Vector3 ray=(new Vector3(Cos(a),0,Sin(a))+wound.axis*.88f).normalized;
+                Vector3 ray=(new Vector3(Cos(a),0,Sin(a))+wound.axis*.53f).normalized;
                 Vector3 speed=(ray*(2+6*k)+Vector3.up*(2+7*f))*wound.size;
                 Vector3 point=wound.at+ray*(wound.size*.31f)+speed*u-Vector3.up*(16*u*u);
                 float fade=1-InverseLerp(.42f,1.03f,u);
-                float width=(.019f+.048f*f)*wound.size*fade;
+                float width=(.035f+.073f*f)*wound.size*fade;
+                if(view)width*=InverseLerp(1.55f,3.6f,Vector3.Distance(view.transform.position,point));
                 if(width<=0)continue;
                 float ground=b.WalkingFloor(point.x,point.z);
                 if(point.y<ground)
@@ -242,16 +358,18 @@ namespace ChudSelect.Frontend
                     point.y=b.WalkingFloor(point.x,point.z)+.027f;
                     Drop(point,Vector3.down,width*1.7f,.025f,new Color(.09f,.47f,.012f,fade));
                 }
-                else if(i%8==0)
+                else if(i%5==0)
                 {
                     var spin=Quaternion.Euler(360*k+u*530,a*37,360*f-u*300);
-                    CombatArt.Place(Relic.Shale,space,point,spin*Vector3.right*width*4,spin*Vector3.up*width*2,
-                        spin*Vector3.forward*width*.9f,new Color(.39f,.62f,.22f,fade),v,uv,colors,indices);
+                    CombatArt.Place(Relic.Shale,space,point,spin*Vector3.right*width*(3+3*k),spin*Vector3.up*width*2,
+                        spin*Vector3.forward*width*.8f,new Color(.18f,.6f,.12f,fade),v,uv,colors,indices);
+                    Drop(point+spin*Vector3.up*width,spin*Vector3.right,width*.68f,width*2,
+                        new Color(.36f,1.38f,.035f,fade));
                 }
                 else
                 {
                     float hot=1-InverseLerp(.025f,.19f,u);
-                    var color=new Color(.037f+.18f*k+.19f*hot,.39f+.73f*k+.9f*hot,.030f+.12f*hot,fade);
+                    var color=new Color(.02f+.18f*k+.26f*hot,.48f+.84f*k+1.15f*hot,.026f+.042f*hot,fade);
                     Drop(point,(speed-Vector3.up*(32*u)).normalized,width,width*(1.7f+hot*5),color);
                 }
             }
@@ -261,6 +379,21 @@ namespace ChudSelect.Frontend
         {
             ReadHits(b);
             v.Clear();uv.Clear();colors.Clear();indices.Clear();offsets.Clear();
+            int now=b.HuntTick+residual;
+            foreach(var stain in stains)Pool(stain,now-stain.start,b);
+            foreach(var cut in fountains)
+            {
+                int age=now-cut.start;
+                if(!cut.cut || age<0 || age>=102)continue;
+                for(int j=0;j<4;j++)
+                {
+                    var pulse=cut;
+                    pulse.start+=13*j;
+                    pulse.size*=1-j*.18f;
+                    pulse.at+=new Vector3(Sign(cut.at.x)*j*.83f,Sin(j*1.1f)*1.7f,j*.38f);
+                    for(int i=0;i<6;i++)Jet(pulse,i,(age-j*13)/60f,true);
+                }
+            }
             foreach(var wound in bursts)
             {
                 int age=b.HuntTick+residual-wound.start;

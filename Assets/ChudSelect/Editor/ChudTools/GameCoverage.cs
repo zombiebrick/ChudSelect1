@@ -157,7 +157,8 @@ namespace ChudSelect.Editor
             }
             Require(wound,"early damage without joint feedback");
             Require(game.Claw.Hp<game.Claw.MaxHp && game.HuntTick<360,"no direct limb damage before tower");
-            Require(game.JointLift(0)>0,"hit leg did not flinch");
+            Step(game,55);
+            Require(game.Wound(0)>0 && (game.JointLift(0)>0 || game.Severed(0) && game.Limbs[0].Hp==0),"joint neither flinched nor broke");
         }
 
         static void CourtPrimary(SharedBattle game)

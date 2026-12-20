@@ -349,11 +349,11 @@ namespace ChudSelect.Frontend
                         Box(u+30,v-21,4,42,Ink);
                         Box(u+30,v+21-time,3,time,Ally);
                     }
-                    if(control=="" && p.Hp>0 && Cursor.lockState!=CursorLockMode.Locked &&
+                    if(control=="" && p.Hp>0 && Cursor.lockState!=CursorLockMode.Locked && !UrgentCombatCue &&
                         new Rect(u-39,v-26,78,74).Contains(Event.current.mousePosition))
                         SloanHint(center,y,i);
                 }
-                if(hero==4 && control=="" && p.Hp>0 && Cursor.lockState!=CursorLockMode.Locked &&
+                if(hero==4 && control=="" && p.Hp>0 && Cursor.lockState!=CursorLockMode.Locked && !UrgentCombatCue &&
                     new Rect(u-39,v-26,78,74).Contains(Event.current.mousePosition))
                 {
                     string hint=i==0?"Q after a swing slams immediately. Three hits ignite a damaging aura.":

@@ -8,6 +8,11 @@ class HuntRoutes
 {
     static void Main(string[] args)
     {
+        if(args.Length==1 && args[0]=="sever")
+        {
+            foreach(string hero in PartySession.Heroes)Run(hero,"sever");
+            return;
+        }
         if(args.Length==1 && args[0]=="studies")
         {
             Console.WriteLine("study hero result seconds hp bossHp marks scars counters peakBrood kills maxKillsInTick maxCharge spent");
@@ -149,7 +154,20 @@ class HuntRoutes
                         int hook=trial==4?3:trial==5?1:trial==7?2:trial==10?2:0;
                         if(hook>0 && (b.HookMode!=hook || b.HookAge>=0))fail("missing second claw");
                         if((trial==3 && count<5) || (trial==10 && count<2))fail("missing hatchlings");
-                        if(trial==9 && (b.MarkX!=11.85f || b.MarkZ!=-19.6f))fail("lost marked leg");
+                    }
+                    // Mark the actual moving joint. TestPattern precedes this
+                    // tick's attacks, so a same-tick cut still owns that mark.
+                    if(trial==9 && b.HuntTick>=138)
+                    {
+                        for(int n=0;n<4;n++)
+                        {
+                            int k=(b.MarkCount&1)^n;
+                            if(b.Severed(k) && b.CutTick(k)<b.HuntTick)continue;
+                            var marked=b.Limbs[k];
+                            if(Abs(b.MarkX-marked.X)>.05f || Abs(b.MarkZ-marked.Z)>.05f)
+                                fail("lost moving joint after retarget");
+                            break;
+                        }
                     }
                     if(b.HuntTick==192 && (trial==1 || trial==8 || trial==10) && b.Scars.Count==0)
                         fail("strike left no crater");
@@ -180,14 +198,31 @@ class HuntRoutes
                 var p=b.Me;
                 if(!b.Ready || p.Champion!=id)throw new Exception("Invalid solo setup");
                 int first=-1,tick=0,grab=0,guarded=0,prev=0,held=0,leg=route=="roofs"?2:start;
+                int cut=0,wounds=0;
                 float pre=0,height=0;int rake=0,crush=0;
                 bool approach=route=="roofs",last=false;
                 while(b.Winner<0 && tick<7200)
                 {
                     tick++;
                     if(tick==1){b.Step(1f/60,0,0,0,false,false,false,0);continue;}
-                    if(route=="switch" && b.Limbs[leg].Hp<=0 && b.HuntTick>=132)leg=1-leg;
-                    var q=b.Limbs[leg];
+                    if(route=="switch" && b.Limbs[leg].Hp<=0 && b.HuntTick>=132 &&
+                        !b.Severed(leg^1) && b.Limbs[leg^1].Hp>0)leg^=1;
+                    // Keep the fixed-leg strategy during ordinary lifts. Only
+                    // retire a target permanently once the limb is gone.
+                    if(route!="sever" && b.Severed(leg))
+                    {
+                        int next=-1;
+                        for(int i=1;i<=3;i++)
+                        {
+                            int candidate=leg^i;
+                            if(b.Severed(candidate))continue;
+                            if(next<0 || b.Limbs[candidate].Hp>0)next=candidate;
+                            if(b.Limbs[candidate].Hp>0)break;
+                        }
+                        if(next>=0)leg=next;
+                    }
+                    var q=!b.Severed(leg) || route=="sever"?b.Limbs[leg]:
+                        b.Exposed?b.Claw:b.Limbs[4].Hp>0?b.Limbs[4]:p;
                     if(approach && p.X< -39 && p.Z< -33)approach=false;
                     float dx=approach?-40-p.X:q.X-p.X,dz=approach?-34-p.Z:q.Z-p.Z;
                     float r=(float)Sqrt(dx*dx+dz*dz);
@@ -197,12 +232,35 @@ class HuntRoutes
                     bool danger=b.HookAt>0 && b.HookAge<0 && b.HookAge>=-9;
                     bool guard=!primary && (threat || danger || b.Backlash && Abs(b.WaveRadius-Sqrt(Pow(p.X-b.AimX,2)+Pow(p.Z-b.AimZ,2)))<.9);
                     bool moving=r>(approach?.22f:1.4f);
-                    bool inRange=!approach && r<3 && q.Hp>0;
+                    bool inRange=q!=p && !approach && r<3 && q.Hp>0;
                     int skill=0;
                     if(!primary && !guard && inRange && tick%15==0 && p.Cd[1]<=0)skill=1;
                     bool attack=!guard && inRange && skill==0 && (primary || tick%32<27);
                     bool leap=!primary && held>=9;
                     b.Step(1f/60,moving?dx/r:0,moving?dz/r:0,yaw,attack,moving,leap,skill,click:attack&&!last,guard:guard);
+                    if(route=="sever")
+                    {
+                        int stage=b.Wound(leg);
+                        if(stage<wounds || stage>3)throw new Exception($"{id} invalid wound transition {wounds} to {stage}");
+                        if(cut==0 && b.Severed(leg))
+                        {
+                            cut=b.CutTick(leg);
+                            if(cut!=b.HuntTick || stage!=3 || wounds==0 || first<0)
+                                throw new Exception($"{id} premature cut at {cut}, stage {wounds} to {stage}");
+                        }
+                        wounds=stage;
+                        if(cut>0)
+                        {
+                            if(!b.Severed(leg) || b.CutTick(leg)!=cut || q.Hp>0 || b.StompIn(leg)>0 || b.JointLift(leg)>0)
+                                throw new Exception($"{id} severed leg active at {b.HuntTick}");
+                            // Stay beside the stump longer than a full lift and return.
+                            if(b.HuntTick-cut>=300)
+                            {
+                                Console.WriteLine($"PASS {id} leg={leg} first={first} cut={cut} untargetable through {b.HuntTick}");
+                                return;
+                            }
+                        }
+                    }
                     last=attack;height=Max(height,p.Deck);
                     if(b.HuntTick<360)pre=b.Claw.MaxHp-b.Claw.Hp;
                     if(first==-1 && p.Damage>0)first=b.HuntTick;
@@ -211,6 +269,7 @@ class HuntRoutes
                     if(held==1)grab++;
                     if(b.Age==0 && b.Catching)guarded++;
                 }
+                if(route=="sever")throw new Exception($"{id} ended at {b.HuntTick}, wounds={wounds}, cut={cut}, winner={b.Winner}");
                 Console.WriteLine($"{id} {route} {(b.Winner==0?"won":b.Winner==1?"lost":"timeout")} {tick/60f:0.0} {first} {pre:0} {p.Hp:0} {b.Claw.Hp:0} {rake} {grab} {crush} {guarded} {height:0.0}"+(compare?$" {start} {lead}":""));
             }
         }

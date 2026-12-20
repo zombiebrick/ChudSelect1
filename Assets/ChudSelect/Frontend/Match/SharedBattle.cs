@@ -547,7 +547,7 @@ namespace ChudSelect.Frontend
             float x=q.X-p.X,z=q.Z-p.Z,dx=Dx(p.Aim),dz=Dz(p.Aim);
             float along=x*dx+z*dz,side=Abs(x*dz-z*dx);
             float a=Max(0,Max(-along,along-FaultLength)),b=Max(0,side-FaultHalfWidth);
-            float radius=q.Id==0||q.Structure?1.8f:.76f;
+            float radius=q.Id==0||q.Structure?1.8f:q.Champion=="joint"?1.55f:.76f;
             return a*a+b*b<=radius*radius;
         }
         public const int GuardCapacity=240, GuardDelay=120, ClashDuration=75;
@@ -873,7 +873,7 @@ namespace ChudSelect.Frontend
             if(kit.Leap==1 || kit.Smash==23 || kit.Heavy==P.PickleCombat.HeavyImpact+1 || kit.Hurl==P.PickleCombat.HurlImpact+1)
             {
                 targets=Targets.FindAll(q=>q.Team!=p.Team && q.Hp>0 && !q.Protected)
-                    .ConvertAll(q=>new P.Enemy(q.Id,new V(q.X,q.Z)){Hp=proxyHealth,Height=q.Y,Radius=q.Id==0 || q.Structure?1.8:.8,Boss=q.Id==0}).ToArray();
+                    .ConvertAll(q=>new P.Enemy(q.Id,new V(q.X,q.Z)){Hp=proxyHealth,Height=q.Y,Radius=q.Id==0 || q.Structure?1.8:q.Champion=="joint"?1.55:.8,Boss=q.Id==0}).ToArray();
             }
             kit.Step(input,targets);
             p.Hp=Min(p.MaxHp,p.Hp+kit.HealTick);
@@ -957,7 +957,7 @@ namespace ChudSelect.Frontend
                 {
                     if(q.Team==p.Team || q.Hp<=0 || q.Protected)continue;
                     float dx=q.X-e.Point.X,dz=q.Z-e.Point.Y;
-                    if(!P.PickleCombat.Covers(beat,kit.Combo,dx*e.Forward.X+dz*e.Forward.Y,dx*e.Forward.Y-dz*e.Forward.X,q.Id==0 || q.Structure?1.8:.8,q.Y-p.Y,kit.ChargeAge))continue;
+                    if(!P.PickleCombat.Covers(beat,kit.Combo,dx*e.Forward.X+dz*e.Forward.Y,dx*e.Forward.Y-dz*e.Forward.X,q.Id==0 || q.Structure?1.8:q.Champion=="joint"?1.55:.8,q.Y-p.Y,kit.ChargeAge))continue;
                     bool upheaval=beat==0 && kit.Combo==5;
                     Hurt(p,q,e.Damage,true,upheaval?1:beat==0?0:beat==4?2:1,q.Structure?0:kit.MarksFor(beat,q.Id),
                         briar:upheaval?BriarImpact.Upheaval:beat==0?BriarImpact.Cut:BriarImpact.Root);
@@ -976,7 +976,7 @@ namespace ChudSelect.Frontend
             {
                 if(q.Team==p.Team || q.Hp<=0 || q.Protected ||
                     !Practice && q.Build!=null && q.Augments.Count==0 ||
-                    !wave.Crosses(q.Id,new V(q.X,q.Z),q.Y,q.Id==0 || q.Structure?1.8:.8))continue;
+                    !wave.Crosses(q.Id,new V(q.X,q.Z),q.Y,q.Id==0 || q.Structure?1.8:q.Champion=="joint"?1.55:.8))continue;
                 Hurt(p,q,P.PickleCombat.StrokeDamage(4),true,0,q.Structure?0:P.PickleCombat.SlamMarks,briar:BriarImpact.Cut);
                 if(q.Id!=0 && q.Hp>0 && !q.Structure && q.AirTicks<P.PickleCombat.SlamAirTicks)
                     Launch(q,P.PickleCombat.SlamAirTicks,true);
@@ -999,7 +999,7 @@ namespace ChudSelect.Frontend
 
         static void Launch(BattlePlayer q,int ticks,bool briar=false)
         {
-            if(q.Structure || ticks<=0)return;
+            if(q.Structure || q.Champion=="joint" || ticks<=0)return;
             q.BriarLaunch=briar;
             q.AirDuration=q.AirTicks=ticks;
             q.Speed=0;
@@ -1195,7 +1195,7 @@ namespace ChudSelect.Frontend
         {
             foreach(var q in Targets)
             {
-                if(q.Team==p.Team || q.Structure || q.Id==0 || q.Hp<=0 || q.Protected)continue;
+                if(q.Team==p.Team || q.Structure || q.Id==0 || q.Champion=="joint" || q.Hp<=0 || q.Protected)continue;
                 float dx=q.X-p.X,dz=q.Z-p.Z,d=Length(dx,dz);
                 if(d>WardRadius)continue;
                 float distance=1.55f-.55f*d/WardRadius;
@@ -1400,7 +1400,7 @@ namespace ChudSelect.Frontend
 
         static bool HitArea(BattlePlayer q,float x,float z,float yaw,float range,float cosine)
         {
-            float dx=q.X-x, dz=q.Z-z, dist=Length(dx,dz), radius=q.Id==0 || q.Structure?1.8f:.76f;
+            float dx=q.X-x, dz=q.Z-z, dist=Length(dx,dz), radius=q.Id==0 || q.Structure?1.8f:q.Champion=="joint"?1.55f:.76f;
             return dist<=range+radius && dx*Dx(yaw)+dz*Dz(yaw)>=cosine*dist-radius;
         }
 
@@ -1432,7 +1432,7 @@ namespace ChudSelect.Frontend
                     q.Cheese[p.Id]=Min(3,Stacks(p,q)+1);
                     q.Expires[p.Id]=time+4;
                 }
-                if(q.Id!=0 && !q.Structure)
+                if(q.Id!=0 && !q.Structure && q.Champion!="joint")
                 {
                     if(pull) { q.X+=(p.X-q.X)*.65f; q.Z+=(p.Z-q.Z)*.65f; }
                     if(p.Champion=="kaiser" && stun>0 && q.Build!=null)

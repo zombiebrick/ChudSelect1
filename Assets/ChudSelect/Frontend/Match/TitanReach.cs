@@ -71,16 +71,28 @@ namespace ChudSelect.Frontend
             arm.SetActive(false);
         }
 
-        public void Pose(Transform claw,Transform shell,int side,bool leg=false,float load=0)
+        public void Pose(Transform claw,Transform shell,int side,bool leg=false,float load=0,float severAge=-1)
         {
             if(!arm)return;
-            bool visible=claw.gameObject.activeInHierarchy;
+            bool visible=claw.gameObject.activeInHierarchy && severAge<125;
             if(visible!=arm.activeSelf)arm.SetActive(visible);
             if(!visible)return;
             var space=arm.transform;
             Vector3 axis=space.InverseTransformDirection(leg?claw.up:-claw.right);
             Vector3 wrist=space.InverseTransformPoint(claw.TransformPoint(leg?Vector3.up*8.4f:Vector3.right*1.8f));
             Vector3 shoulder=space.InverseTransformPoint(shell.TransformPoint(new Vector3(side*30,-14,10)));
+            if(severAge>=0)
+            {
+                // The first pull snaps the socket away. The elbow then rolls
+                // inwards and takes the open end behind the cloud cover.
+                float snap=1-Mathf.Pow(1-Mathf.Clamp01(severAge/24),3);
+                float curl=Mathf.SmoothStep(0,1,Mathf.InverseLerp(9,77,severAge));
+                float retreat=Mathf.SmoothStep(0,1,Mathf.InverseLerp(14,125,severAge));
+                wrist+=new Vector3(side*4.5f,19,4)*snap;
+                wrist=Vector3.Lerp(wrist,shoulder+new Vector3(side*47,22,-19),retreat);
+                axis=Vector3.Slerp(axis,new Vector3(side*.81f,-.54f,.23f).normalized,curl);
+                load=.68f*(snap-curl);
+            }
             float span=Vector3.Distance(wrist,shoulder);
             // Fan the elbow out to the attacking side so it rises behind the
             // cathedral instead of intersecting a hunter during a mirrored swing.

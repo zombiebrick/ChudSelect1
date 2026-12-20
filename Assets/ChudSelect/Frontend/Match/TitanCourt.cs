@@ -373,6 +373,49 @@ namespace ChudSelect.Frontend
         readonly SkinnedMeshRenderer secondJaw;
         readonly TitanReach secondArm;
         readonly LineRenderer hookWarning;
+        // A per-renderer override keeps a cut leg from pulsing with its siblings.
+        readonly Renderer[] footSkin=new Renderer[4];
+        readonly int[] woundShown={-1,-1,-1,-1};
+        readonly MaterialPropertyBlock woundPaint=new MaterialPropertyBlock();
+        void ShowWound(int i,Transform foot,int wound)
+        {
+            if(woundShown[i]==wound)return;
+            woundShown[i]=wound;
+            if(!footSkin[i])footSkin[i]=foot.GetComponentInChildren<Renderer>();
+            var surface=footSkin[i];
+            if(!surface)return;
+            woundPaint.Clear();
+            if(wound>=3)woundPaint.SetFloat("_Glow",0);
+            else
+            {
+                woundPaint.SetColor("_Tint",wound==1?new Color(.38f,.88f,.15f):new Color(.76f,1,.17f));
+                woundPaint.SetFloat("_Glow",wound==1?1.35f:2.15f);
+            }
+            if(finishes.TryGetValue("TalonVotive",out var tissue))
+            {
+                var slots=surface.sharedMaterials;
+                for(int j=0;j<slots.Length;j++)
+                    if(slots[j]==tissue)surface.SetPropertyBlock(wound==0?null:woundPaint,j);
+            }
+        }
+        void FallenTalon(Transform foot,int side,float age)
+        {
+            // Rebuild the fall at the current simulation tick, including a
+            // late guest snapshot or a lethal cut followed by the victory pose.
+            float t=Clamp01(age/55);
+            float bounce=Sin(PI*InverseLerp(55,76,age));
+            float roll=Ease(0,55,age);
+            float slide=1-(1-t)*(1-t);
+            float pitch=side*(94+7*bounce);
+            var p=foot.position;
+            p.x+=side*(2.8f*slide+.62f*Ease(55,80,age));
+            p.z+=1.15f*slide;
+            float floor=b.WalkingFloor(p.x+side*4.3f,p.z);
+            // Do not lift a detached leg onto a gallery above the cut.
+            p.y=Lerp(p.y,Min(p.y+.65f,floor)+1.48f,t*t)+11*t*(1-t)+.48f*bounce;
+            var fall=Quaternion.Slerp(foot.rotation,Quaternion.Euler(0,180+side*4,pitch),roll);
+            foot.SetPositionAndRotation(p,fall*Quaternion.AngleAxis(side*(202*roll+8*bounce),Vector3.up));
+        }
         void Limbs()
         {
             for(int i=0;i<4;i++)
@@ -381,8 +424,10 @@ namespace ChudSelect.Frontend
                 var foot=talons[i];
                 bool visible=q!=null && b.HuntTick>83;
                 foot.gameObject.SetActive(visible);
+                bool cut=visible && b.Severed(i);
+                int wound=visible?b.Wound(i):0;
                 bool stomp=b.StompIn(i)>0 && b.StompIn(i)<=40;
-                stepZone[i].enabled=visible && (stomp || b.LoadedLeg(i));
+                stepZone[i].enabled=visible && !cut && (stomp || b.LoadedLeg(i));
                 if(stepZone[i].enabled)
                 {
                     stepZone[i].sharedMaterial.SetColor("_BaseColor",stomp?new Color(3,.18f,.04f):new Color(2,1.28f,.24f));
@@ -392,10 +437,21 @@ namespace ChudSelect.Frontend
                 if(visible)
                 {
                     float rise=1-SmoothStep(0,1,InverseLerp(83,132,b.HuntTick));
-                    float y=q.Deck+q.Y+rise*rise*48-14*death;
-                    float lean=side*(17+4*Sin(.039f*b.HuntTick+i)+q.Y);
+                    ShowWound(i,foot,wound);
+                    float poseTick=cut?b.CutTick(i):b.HuntTick;
+                    float y=q.Deck+q.Y+rise*rise*48-(cut?0:14*death);
+                    float lean=side*(17+4*Sin(.039f*poseTick+i)+q.Y+Min(2,wound)*2.8f);
                     var rotation=Quaternion.Euler(3,180+side*17,lean);
                     foot.SetPositionAndRotation(new Vector3(q.X,y,q.Z+rise*62),rotation);
+                    if(cut)
+                    {
+                        float age=Max(0,b.HuntTick-poseTick)+death*176;
+                        // The upper stump departs from the original socket,
+                        // independently of the tumbling lower segment.
+                        legs[i].Pose(foot,shell,side,true,0,age);
+                        FallenTalon(foot,side,age);
+                        continue;
+                    }
                     ichor.Recoil(b,i,foot);
                 }
                 legs[i].Pose(foot,shell,side,true);
@@ -641,6 +697,7 @@ namespace ChudSelect.Frontend
                 lens.transform.position+=Vector3.up*(2.55f*depth);
                 lens.transform.Rotate(17*depth,0,0);
             }
+            if(FrontPrefs.Shake && b.HuntTick>=112)ichor.Kick(b,lens.transform);
             if(b.Winner<0 && FrontPrefs.Shake && age>=0 && age<32 && !b.Catching)
             {
                 float force=(first?.39f:b.SweepAttack?.65f:1)*Exp(-age*.134f)*(1-age/32);
@@ -701,7 +758,7 @@ namespace ChudSelect.Frontend
         static readonly string[] studyNames={"","Fault Hunter","The Drowned Bell","The Ravenous Choir","Thunder Keep","Red Guillotine","Crown of Winter","The Soul Well","Ash Dancer","The Jade Vein","Black Sun"};
         static readonly string[] intent={"","Lead eruptions to a foot, then get clear","Jump the tide and reach the bell","Cut down the brood to wound Chuddle","Parry to save the tower or escape to bury the claw","Sidestep the rake and cut the moving pincer","Climb into the bell circle and jump the frost wave","Stand in green to heal, then dodge the grab","Dodge late into gold, then hit Chuddle","Strike the foot marked in green","Lead the swarm into the eruption"};
         public string StudyName=>studyNames[b.Trial];
-        public string StudyHint=>b.BridgeDown?"Venom ×"+b.BroodCharge+(b.OnTine?"  •  Strike higher for more damage":"  •  Walk up the buried claw"):
+        public string StudyHint=>b.AllLegsCut && !b.BridgeDown?"Finish Chuddle  •  Strike the pincers":b.BridgeDown?"Venom ×"+b.BroodCharge+(b.OnTine?"  •  Strike higher for more damage":"  •  Walk up the buried claw"):
             b.Trial==8 && b.CounterUntil>b.HuntTick?"Counter primed  •  Hit Chuddle now":
             b.SplitUntil>b.HuntTick?"Broken armor  •  Strike the exposed foot":
             b.Trial==2 && b.Resonance>0?"Reach the bell  •  "+((b.TrialBeat-b.TrialAge)/60f).ToString("0.0")+" s":
@@ -723,7 +780,7 @@ namespace ChudSelect.Frontend
                 beacon=Model(tide?"TrialBell":soul?"TrialSoul":"TrialFault",Vector3.zero);
             }
             int age=b.TrialAge;
-            bool open=b.Winner<0 && b.Resonance>=0 && (tide || id==9 || age<54 || age==54 && id!=7);
+            bool open=b.Winner<0 && (id!=9 || !b.AllLegsCut) && b.Resonance>=0 && (tide || id==9 || age<54 || age==54 && id!=7);
             var at=new Vector3(b.MarkX,b.WalkingFloor(b.MarkX,b.MarkZ),b.MarkZ);
             boundary.enabled=open;
             if(open)Circle(boundary,at,b.BeaconRadius);
@@ -904,6 +961,11 @@ namespace ChudSelect.Frontend
             RatHud.Stamp(0,x-108,h*.48f-6,216,34,HuntWine);
             Caption(x,h*.48f,148,left?"<  "+label:label+"  >",Gold,14);
         }
+        // A hover hint must never mask the champion during an incoming attack.
+        bool UrgentCombatCue=>battle.Titan && (battle.Catching || battle.Backlash ||
+            battle.Strike>0 && battle.Age>=-32 && battle.Age<=8 ||
+            battle.HookAt>0 && battle.HookAge>=-28 && battle.HookAge<=8 ||
+            battle.HookVictim==battle.Me.Id);
         Texture2D huntRose;
         void HuntHud(float w,float h)
         {
