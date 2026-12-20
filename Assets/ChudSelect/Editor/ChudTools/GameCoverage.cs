@@ -127,7 +127,7 @@ namespace ChudSelect.Editor
         {
             var p=game.Me;
             var target=game.Players.Find(q=>q.Champion=="dummy");
-            if(target!=null){target.X=p.X+2;target.Z=p.Z;}
+            if(target!=null){target.X=p.X+3;target.Z=p.Z-1.04f;}
             game.Step(1f/60,0,0,90,false,false,false,1);
             Require(p.Skill==1 && !p.ChompWindup && p.Cd[1]>0,"Chomp must resolve on press");
             if(target!=null)Require(target.Hp<target.MaxHp && p.ChompContact==1,"Chomp ignored crosshair at cast");
@@ -459,6 +459,18 @@ namespace ChudSelect.Editor
             });
             Rule(report,"Hatch, evade, roll past bite",BiteTitan);
             Rule(report,"Independent plates, flesh and mutation",ClawStages);
+            Rule(report,"Stone pier blocks a roll but leaves the underpass open",game=>{
+                if(!game.Titan)return;
+                Step(game,140-game.HuntTick);
+                var p=game.Me;
+                p.X=12;p.Z=-10.53f;p.Deck=game.ScarHeight(p.X,p.Z);
+                for(int i=0;i<40;i++)
+                    game.Step(1f/60,1,0,90,false,true,false,0,guard:i==0);
+                Require(p.X<=12.45f && p.X>=11.99f,"rolled through east pier "+p.X);
+                p.X=12;p.Z=-14;p.Deck=game.ScarHeight(p.X,p.Z);
+                for(int i=0;i<54;i++)game.Step(1f/60,1,0,90,false,true,false,0);
+                Require(p.X>16 && p.Deck<1,"closed arch "+p.X+" deck "+p.Deck);
+            });
             Rule(report,"Wall approach requires a deliberate jump",game=>{
                 if(!game.Titan)return;
                 Step(game,140-game.HuntTick);
@@ -495,6 +507,13 @@ namespace ChudSelect.Editor
             Rule(report,"Ground attacks require contact",CourtPrimary);
             Rule(report,"Uncaught claw shockwave",BacklashTitan);
             Rule(report,"Health and crosshair clearance",HudPlacement);
+            Rule(report,"Forward travel holds camera bearing",game=>{
+                var p=game.Me;
+                if(game.Titan)Step(game,140-game.HuntTick);
+                float x=p.X,z=p.Z;
+                for(int i=0;i<12;i++)game.Step(1f/60,0,1,0,false,false,false,0);
+                Require(p.Z>z && Math.Abs(p.X-x)<.001f,"strafe on forward input");
+            });
             Rule(report,"Move, roll, jump, land",Controls);
             Rule(report,"Roll into run and sprint",RollFlow);
             Rule(report,"Chomp, C, E, Rush",Daniel,"rat");

@@ -463,6 +463,16 @@ namespace ChudSelect.Frontend
             if(across<=5 && Abs(along)<=4)return 6;
             return across<=2.5f && along>=-14 && along< -4?(along+14)*.6f:0;
         }
+        // LadyChapel belongs to the static Ward, independent of Abbey collapse.
+        static float ChapelCap(float a,float z,float margin)
+        {
+            if(Abs(z-29.5f)>.92f+margin)return 0;
+            if(Abs(a-5.68f)<=.97f+margin)return 11.97f;
+            if(Abs(a-9.18f)<=.97f+margin)return 9.27f;
+            if(Abs(a-12.68f)<=.97f+margin)return 7.67f;
+            return 0;
+        }
+
         // Abbey/abbey.py shrine and Ward/district.py LadyChapel caps.
         // The gilded door is open below the crown, above the six metre choir.
         float Ledge(float x,float z)
@@ -470,12 +480,8 @@ namespace ChudSelect.Frontend
             float a=Abs(x);
             if(RuinTick[12]==0 && a<=5.5f && Abs(z-27)<=1.1f)
                 return 21+(x>2.75f?.32f:1)*Max(0,3.35f-a*.618f);
-            if(RuinTick[12]==0 && Abs(z-29.5f)<=.92f)
-            {
-                if(Abs(a-5.68f)<=.97f)return 11.97f;
-                if(Abs(a-9.18f)<=.97f)return 9.27f;
-                if(Abs(a-12.68f)<=.97f)return 7.67f;
-            }
+            float cap=ChapelCap(a,z,0);
+            if(cap>0)return cap;
             return WalkingFloor(x,z);
         }
 
@@ -519,6 +525,103 @@ namespace ChudSelect.Frontend
             if(t>=1){p.Deck=p.Mantle;p.Mantle=0;}
             return true;
         }
+        // Analytic collision for Blender Keep/build.py, Ward/district.py and Abbey/abbey.py.
+        // The host tests a champion capsule. Camera probes may use a smaller margin.
+        public bool CourtSolid(float x,float z,float feet,float height,float margin)
+        {
+            float a=Abs(x), head=feet+height;
+            int side=x<0?3:7;
+            for(int i=0;i<3;i++)
+            {
+                if(RuinTick[i]!=0)continue;
+                float dx=Abs(x-SiteX(i)),dz=Abs(z-SiteZ(i));
+                if(dx>6+margin || dz>15+margin)continue;
+                float pier=feet>=5.4f?.51f:.91f;
+                if(Abs(dx-4.44f)<pier+margin && Abs(dz-3.47f)<pier+margin && feet<6.68f)return true;
+                if(dx<=5 && dz<=4 && feet<5.64f && head>5.33f)return true;
+                float along=14+(z-SiteZ(i))*(i==2?1:-1);
+                if(along< -margin || along>10+margin)continue;
+                // Side entry into the stair slab. Preserve clearance beneath its high end.
+                float top=along*.6f;
+                if(along>.55f && dx<2.5f+margin && head>top-1.1f && feet<top-.36f)return true;
+                if(Abs(dx-2.68f)>.44f+margin)continue;
+                for(int j=0;j<3;j++)
+                {
+                    float post=.5f+4.25f*j;
+                    if(Abs(along-post)<.54f+margin && feet<post*.6f+(j==1?.45f:2.1f))return true;
+                }
+            }
+            if(a>=12 && a<48)
+            {
+                if(RuinTick[side]==0 && feet<7 &&
+                    (Abs(a-23.3f)<.91f+margin || Abs(a-33.7f)<.91f+margin) &&
+                    Abs(Abs(z+14)-2.64f)<.91f+margin)return true;
+                for(int k=1;k<=3;k+=2)
+                {
+                    if(RuinTick[side+k]!=0)continue;
+                    float h=k==1?6:10,dz=Abs(z-SiteZ(side+k));
+                    if(feet<h+1.1f && Abs(Abs(a-40)-5)<1.04f+margin && Abs(dz-5)<1.04f+margin)return true;
+                    if(feet>=h-.36f && feet<h+3 && Abs(a-45.43f)<.43f+margin && dz<5+margin)return true;
+                }
+                // Outer stairs have 0.92 m slabs and support posts on a 6 m pitch.
+                for(int k=1;k<=3;k++)
+                {
+                    if(RuinTick[side+k]!=0)continue;
+                    float run=k==1?z+34:k==2?z+6:a-14;
+                    float width=k==3?Abs(z-24):Abs(a-40);
+                    if(run<0 || run>(k==1?12:k==2?24:20) || width>3+margin)continue;
+                    float level=k==2?6+run/6:run*.5f;
+                    if(head>level-.92f && feet<level-.36f)return true;
+                    if(Abs(width-2.95f)<.57f+margin && Abs((run%6)-.75f)<.57f+margin && feet<level+.45f)return true;
+                }
+            }
+            if(z>24 && z<33)
+            {
+                float cap=ChapelCap(a,z,margin);
+                if(cap>0 && feet<cap)return true;
+                if(Abs(z-27)<1.12f+margin && a>2.39f-margin && a<6.13f+margin && feet<5.9f)return true;
+                if(RuinTick[12]==0)
+                {
+                    if(Abs(z-27)<1.1f+margin && a>.74f-margin && a<5.5f+margin && feet<21)return true;
+                    if(Abs(a-11.4f)<.78f+margin && Abs(z-28.75f)<1+margin && feet<14.84f)return true;
+                    if(Abs(a-16.94f)<.78f+margin && Abs(z-30.48f)<1+margin && feet<10.84f)return true;
+                }
+            }
+            return false;
+        }
+
+        // Sweep rolls and kit movement as well as ordinary strides. Slide along
+        // a clear axis instead of cancelling movement against a wall.
+        bool BlockedStride(float x,float z,float feet,float air,float height,float radius)
+        {
+            // The hill rises underneath the choir. Account for ground contact
+            // this tick, including the current jump arc, before stepping uphill.
+            if(RuinTick[2]==0 && Abs(x)<=5 && Abs(z-24)<=4 && feet<5.64f &&
+                ScarHeight(x,z)+air+height>5.33f)return true;
+            return CourtSolid(x,z,feet,height,radius);
+        }
+
+        void ConstrainCourt(BattlePlayer p,float x,float z)
+        {
+            const float height=1.65f,radius=.32f;
+            if(RuinTick[2]==0 && Abs(x)<=5 && Abs(z-24)<=4 && p.Deck<3.68f)
+                p.Y=Min(p.Y,3.68f-p.Deck);
+            float dx=p.X-x,dz=p.Z-z,feet=p.Deck+p.Y;
+            int pieces=(int)Ceiling(Max(Abs(dx),Abs(dz))/.16f);
+            if(pieces==0)return;
+            if(CourtSolid(x,z,feet,height,radius))return; // Allow recovery after displacement.
+            bool hitX=false,hitZ=false;
+            dx/=pieces;dz/=pieces;
+            for(int j=0;j<pieces;j++)
+            {
+                if(!BlockedStride(x+dx,z,feet,p.Y,height,radius))x+=dx;else hitX=true;
+                if(!BlockedStride(x,z+dz,feet,p.Y,height,radius))z+=dz;else hitZ=true;
+            }
+            // Keep the exact simulated stride when unobstructed.
+            if(hitX)p.X=x;
+            if(hitZ)p.Z=z;
+        }
+
         void UpdateDeck(BattlePlayer p,float x,float z)
         {
             if((Trial==3 || Trial==0) && WalkTine(p))return;
@@ -551,6 +654,7 @@ namespace ChudSelect.Frontend
                 }
             }
             if(MantleStep(p,x,z))return;
+            ConstrainCourt(p,x,z);
             // Keep/build.py: 20 half-metre treads with 30 cm risers. The
             // six-metre platform behind them has an open passage below it.
             // Test the slope before falling back to the lower floor, even if
@@ -559,7 +663,11 @@ namespace ChudSelect.Frontend
             float sx=SiteX(keep),dir=keep==2?1:-1;
             float toe=SiteZ(keep)-dir*14;
             float along=(p.Z-toe)*dir;
-            if(RuinTick[keep]==0 && Abs(p.X-sx)<=2.5f && along>=0 && along<10)
+            float across=Abs(p.X-sx);
+            // A foot still resting on the outer tread must not sink into its
+            // closed side when the capsule centre crosses the visual edge.
+            bool onEdge=across<=2.82f && p.Deck>=along*.6f-.35f;
+            if(RuinTick[keep]==0 && (across<=2.5f || onEdge) && along>=0 && along<10)
             {
                 float top=along*.6f;
                 if(p.Deck+.35f<top)
@@ -598,6 +706,20 @@ namespace ChudSelect.Frontend
                 }
             }
             float h=Ledge(p.X,p.Z);
+            if(h<.01f && p.Deck>0)
+            {
+                float a=Abs(p.X);
+                if(a>=36.68f && a<=43.32f && p.Z>=-34 && p.Z<=18)
+                {
+                    float ramp=Floor(Min(43,Max(a,37))*Sign(p.X),p.Z,RuinTick);
+                    if(ramp>0 && p.Deck>=ramp-.35f)h=ramp;
+                }
+                if(a>=14 && a<34 && Abs(p.Z-24)<=3.32f)
+                {
+                    float ramp=Floor(p.X,24,RuinTick);
+                    if(ramp>0 && p.Deck>=ramp-.35f)h=ramp;
+                }
+            }
             if(h>p.Deck+.35f)
             {
                 float a=Abs(p.X);
@@ -1203,11 +1325,14 @@ namespace ChudSelect.Frontend
             if(skill!=0) p.Cd[0]=Max(p.Build!=null && p.Champion=="kaiser"?p.Pose:.28f,p.Cd[0]);
         }
 
-        static void Dash(BattlePlayer p,float length)
+        void Dash(BattlePlayer p,float length)
         {
             if(p.RootTicks>0)return;
+            float x=p.X,z=p.Z;
             p.X=Clamp(p.X+Dx(p.Yaw)*length,p.Width);
             p.Z=Clamp(p.Z+Dz(p.Yaw)*length,p.Depth);
+            // Sweep damage is resolved from the dash endpoint in this same tick.
+            if(Titan)ConstrainCourt(p,x,z);
         }
 
         static void Shield(BattlePlayer p,float amount)

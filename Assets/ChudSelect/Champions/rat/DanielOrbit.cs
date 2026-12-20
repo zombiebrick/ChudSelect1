@@ -58,7 +58,7 @@ namespace ChudSelect
         public sealed class Tracker
         {
             Vector3 pivot;
-            float tilt,heading,distance,extension,plunge;
+            float tilt,distance,extension,plunge;
             bool initialized;
             public void Tick(Camera lens,Vector3 focus,float pitch,float yaw,float zoom,float kick,bool sprint,float dt,float diveZoom=0,bool filtered=false)
             {
@@ -66,7 +66,7 @@ namespace ChudSelect
                 zoom=Clamp(zoom,3,12);
                 if(!initialized || (pivot-focus).sqrMagnitude>25)
                 {
-                    pivot=focus; tilt=pitch; heading=yaw; distance=zoom; extension=plunge=0;
+                    pivot=focus; tilt=pitch; distance=zoom; extension=plunge=0;
                     initialized=true;
                 }
                 float height=filtered?focus.y:Lerp(pivot.y,focus.y,1-Exp(-13*dt));
@@ -74,10 +74,9 @@ namespace ChudSelect
                 pivot.y=height;
                 float look=1-Exp(-47*dt);
                 tilt=Lerp(tilt,pitch,look);
-                heading=LerpAngle(heading,yaw,look);
                 distance=Lerp(distance,zoom,1-Exp(-15*dt));
                 extension=Lerp(extension,sprint?.55f:0,1-Exp(-6*dt));
-                ShoulderView(lens,pivot,tilt,heading,distance+extension,0,kick,3.6f);
+                ShoulderView(lens,pivot,tilt,yaw,distance+extension,0,kick);
                 // Dolly along the E reticle ray so the target stays under the cursor.
                 plunge=Lerp(plunge,Clamp01(diveZoom),1-Exp(-(diveZoom>plunge?24:12)*dt));
                 if(plunge>.001f)
@@ -94,20 +93,19 @@ namespace ChudSelect
         public static float InhaleShot(float current,float channel,float dt)
             => Lerp(current,channel>0?SmoothStep(0,1,Min(1,channel*2)):0,1-Exp(-dt*8));
 
-        public static void ShoulderView(Camera lens,Vector3 pivot,float pitch,float yaw,float zoom,float shot,float kick,float reach=RatCombat.BiteRange)
+        public static void ShoulderView(Camera lens,Vector3 pivot,float pitch,float yaw,float zoom,float shot,float kick)
         {
             pivot.y+=Lerp(.22f,4.42f,shot);
             var right=Quaternion.Euler(0,yaw,0)*Vector3.right;
             pivot+=right*(.045f*kick*Sin(Time.time*70));
-            var pos=pivot-Quaternion.Euler(Lerp(pitch,-9,shot),yaw-21*shot,0)*Vector3.forward*Lerp(zoom,14,shot);
-            // Keep the player left of centre without moving the melee aim point.
-            float offset=Min(5.2f,zoom*.46f)*Min(1,lens.aspect/1.6f)*(1-SmoothStep(0,1,InverseLerp(42,76,pitch)));
-            var shoulder=right*(offset*(1-shot));
-            pos+=shoulder;
-            // The shoulder ray crosses Daniel’s forward axis at the end of Chomp.
-            pivot+=shoulder*(reach/(zoom*Cos(pitch*Deg2Rad)+reach));
+            // Translate the rig sideways as a unit. Turning the lens toward
+            // the bite endpoint made W travel diagonally across the reticle.
+            var rotation=Quaternion.Euler(Lerp(pitch,-9,shot),yaw,0);
+            float offset=Min(1.04f,zoom*.132f)*Min(1,lens.aspect/1.6f)
+                *(1-SmoothStep(0,1,InverseLerp(42,76,pitch)))*(1-shot);
+            var pos=pivot+right*offset-rotation*Vector3.forward*Lerp(zoom,14,shot);
             pos.y=Max(.35f,pos.y);
-            lens.transform.SetPositionAndRotation(pos,Quaternion.LookRotation(pivot-pos));
+            lens.transform.SetPositionAndRotation(pos,rotation);
         }
 
         public static void Follow(Camera lens,Vector3 focus,float pitch,float yaw,float zoom,float kick,bool melee=false)

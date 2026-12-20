@@ -7,14 +7,29 @@ class HuntClimb
     {
         foreach(string id in PartySession.Heroes)
         {
-            Route(id,"gallery",32,-10.5f,1,0,0,6);
+            // z=-10.5 cuts through the newly solid link shaft. Traverse the
+            // clear gallery rim for mantles and the actual arch for crossing.
+            foreach(bool roll in new[]{false,true})
+            {
+                Traverse(id,"lamp",0,10.5f,1,0,.3f,roll,2);
+                Traverse(id,"keep pier",0,20.53f,1,0,0,roll,3.3f);
+                Traverse(id,"choir vault",0,22,1,0,0,roll,4.2f);
+                Traverse(id,"link shaft",19,-11.36f,1,0,0,roll,3.2f);
+                Traverse(id,"ramp side",36,-31,1,0,0,roll,.72f);
+                Traverse(id,"north turret",40,19,-1,0,10,roll,3.75f);
+                Traverse(id,"shrine",3.5f,23,0,1,6,roll,2.7f);
+                Traverse(id,"choir edge",0,9,.27f,1,0,roll);
+                Traverse(id,"ward edge",40,-35,.27f,1,0,roll);
+                Traverse(id,"bridge edge",13,24,1,.27f,0,roll);
+            }
+            Route(id,"gallery",32,-7,1,0,0,6);
             Route(id,"shaft",32,-9,1,0,0,6);
             Route(id,"north",-48,24,1,0,0,10);
             Route(id,"keep",-11,-14,-1,0,0,6);
             Route(id,"choir",7,23,-1,0,0,6);
             Route(id,"gable",3.5f,23,0,1,6,21);
             Route(id,"ruin",9.18f,27,0,1,0,9.27f);
-            Route(id,"arch",32,-10.5f,1,0,0,0);
+            Route(id,"arch",32,-14,1,0,0,0);
             Route(id,"stairs",0,9,0,1,0,6,false);
             Bank(id,-1);
             Bank(id,1);
@@ -23,8 +38,31 @@ class HuntClimb
             Stair(id,0,24,1,2);
             Stair(id,18,-14,-1,1);
             Stair(id,-18,-14,-1,0);
-            Route(id,"collapse",32,-10.5f,1,0,0,6,true,8);
+            Route(id,"collapse",32,-7,1,0,0,6,true,8);
             Console.WriteLine(id+" traversal passed");
+        }
+    }
+
+    static void Traverse(string id,string label,float x,float z,float dx,float dz,float deck,bool roll,float wall=0)
+    {
+        using(var party=new PartySession(true))
+        {
+            party.HostSolo("Court");party.SetMode("titan");party.Pick(id);party.Ready(true);
+            for(int i=0;i<240;i++)party.Tick(1f/60);
+            using(var b=new SharedBattle(party))
+            {
+                var p=b.Me;
+                b.Step(1f/60,0,0,0,false,false,false,0);
+                p.X=x;p.Z=z;p.Deck=deck;
+                for(int i=0;i<(wall==0?116:48);i++)
+                {
+                    b.Step(1f/60,dx,dz,(float)(Math.Atan2(dx,dz)*180/Math.PI),false,true,false,0,guard:roll && i==2);
+                    float distance=(p.X-x)*dx+(p.Z-z)*dz;
+                    if(wall>0 && distance>wall || b.CourtSolid(p.X,p.Z,p.Deck+p.Y,1.65f,.32f))
+                        throw new Exception($"{id} {label} penetration roll={roll} tick={i} at {p.X},{p.Z}@{p.Deck+p.Y}");
+                    if(i==40 && distance<.2f)throw new Exception($"{id} {label} no movement");
+                }
+            }
         }
     }
 
@@ -47,8 +85,9 @@ class HuntClimb
                     b.Step(1f/60,steer,1,0,false,true,false,0);
                 }
                 if(p.Deck<5.75f || p.Z<20)throw new Exception($"{id} uphill route {side} at {p.X},{p.Z} deck {p.Deck}");
-                for(int i=0;i<12;i++)b.Step(1f/60,-side,0,0,false,true,false,0);
-                if(p.Deck<5.9f || Math.Abs(p.X)>5)throw new Exception(id+" failed to reach choir from hill");
+                // Hop the crenellated crown at the bank's upper corner.
+                for(int i=0;i<32;i++)b.Step(1f/60,-side,0,0,false,true,i==0,0);
+                if(p.Deck<5.9f || Math.Abs(p.X)>5)throw new Exception($"{id} failed to reach choir from hill {p.X} {p.Z} {p.Deck}");
             }
         }
     }

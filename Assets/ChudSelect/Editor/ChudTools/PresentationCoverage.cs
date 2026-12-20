@@ -94,6 +94,28 @@ namespace ChudSelect.Editor
                 report.AppendLine("REVIEW Saved Build Settings do not start RatTraining. Use Build Windows frontend.");
             foreach(string scene in AssetDatabase.FindAssets("t:Scene",new[]{"Assets/ChudSelect"}).Select(AssetDatabase.GUIDToAssetPath))
                 if(scene!=Entry)report.AppendLine("REVIEW Unregistered scene "+scene);
+            Check(report,"Shoulder and sprint cameras track forward input",()=>{
+                var go=new GameObject("Bearing check"){hideFlags=HideFlags.HideAndDontSave};
+                try
+                {
+                    var lens=go.AddComponent<Camera>();
+                    lens.enabled=false;
+                    var tracker=new ChampionOrbit.Tracker();
+                    foreach(float yaw in new[]{0f,90f,180f,-47f,359f})
+                    foreach(float zoom in new[]{3f,7.6f,12f})
+                    foreach(float pitch in new[]{-10f,14f,48f})
+                    foreach(float shot in new[]{0f,.5f,1f})
+                    {
+                        ChampionOrbit.ShoulderView(lens,Vector3.up,pitch,yaw,zoom,shot,0);
+                        if(Mathf.Abs(Mathf.DeltaAngle(yaw,lens.transform.eulerAngles.y))>.002f)
+                            throw new Exception("camera steers away from W");
+                        tracker.Tick(lens,Vector3.up,pitch,yaw,zoom,0,true,1f/60);
+                        if(Mathf.Abs(Mathf.DeltaAngle(yaw,lens.transform.eulerAngles.y))>.002f)
+                            throw new Exception("sprint turns away from W");
+                    }
+                }
+                finally{UnityEngine.Object.DestroyImmediate(go);}
+            });
             Check(report,"Shared elevation follow, landing and relocation",()=>{
                 foreach(int hz in new[]{30,60,120})
                 {

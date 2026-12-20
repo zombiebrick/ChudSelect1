@@ -26,6 +26,8 @@ try {
 
 Start syncs the project into Library/AramReview and launches one hidden, muted Unity editor with graphics. The first import needs disk space for a project copy. Pass -Timeout 900 for a cold launch. Start waits for paused solo training. The local mailbox is restricted to this opt-in worker. No network service or arbitrary script commands. Do not use it on a real party.
 
+For an offline ARAM bearing check use `./Authoring/ChudTools/Chud.ps1 start -Hero aram-rat` then `./Authoring/ChudTools/Chud.ps1 run forward -Yaw 0 -Pitch 14 -Ticks 48`. The isolated solo host has one bot and chooses the first augment automatically. Compare x, z and cameraYaw. Repeat with 45 and 180 degrees for 32 ticks each. The forward action uses the live camera-to-world input conversion. The look action still accepts world X and Z. Use frame hud, stop and shutdown as usual. In an active standard solo Titan hunt, run masonry with -Yaw 0 through 5 to stage the six collision positions. See [camera and stair evidence](../Review/Titan/Masonry/index.html).
+
 Review.ps1 expects fresh Sloan at tick zero. It runs Daniel's rules and five roster contact checks, exercises the studios, scans the visual checklist, positions a dummy, holds the blade, releases and casts empowered Q. It checks the charge, embedded state, consecutive hits, damage, cooldown, capture contrast and exported files. The JSON links to game PNGs, a studio replay pose, visual findings and motion and performance CSVs. Review counts are prompts for human inspection. A nonblank frame can still have the wrong pose or shading. A flagged foot can be an intentional pivot. Sound checks use generated impulses. Audition the mix separately.
 
 ## Interactive commands

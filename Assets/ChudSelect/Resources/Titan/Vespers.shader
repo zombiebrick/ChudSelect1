@@ -111,12 +111,17 @@ Shader "ChudSelect/Vespers"
  void ClearShoulders(V i,float dist){
     // Feather the narrow cone from the lens to the local player's shoulders.
     // Keep floor, targets behind the player, and the full guard shot intact.
-    if(_TitanSight.w>.5 && (_TitanSight.w<1.5 || _Tine<.5) && dist<17 && _Kind!=2 && _Kind!=6 && _Kind!=7){
+    if(_TitanSight.w>.5 && (_TitanSight.w<1.5 || _Tine<.5) && dist<21 && _Kind!=2 && _Kind!=6 && _Kind!=7){
         float3 sight=_TitanSight.xyz-_WorldSpaceCameraPos;
         float t=dot(i.ws-_WorldSpaceCameraPos,sight)/max(.001,dot(sight,sight));
-        if(t>0 && t<.98 && i.ws.y>_TitanSight.y-1.02){
+        // Cover the entire near plane during a swing through masonry.
+        // Keep the ground under the feet and scenery behind the hunter.
+        bool stone=_Kind==3 || _Kind==0;
+        if(stone && t<.8 && dist<1.5)clip(dist-1.48);
+        if(t>0 && t<.995 && i.ws.y>_TitanSight.y-(stone?1.24:1.02)){
             float r=length(i.ws-(_WorldSpaceCameraPos+sight*t));
-            float hole=1-smoothstep(1.28,1.76,r/max(.35,t));
+            float hole=stone ? 1-smoothstep(1.32,1.96,r/max(.78,t))
+                             : 1-smoothstep(1.28,1.76,r/max(.35,t));
             float grain=frac(52.982*frac(dot(i.pos.xy,float2(.06711,.00584))));
             clip(1-hole-grain);
         }

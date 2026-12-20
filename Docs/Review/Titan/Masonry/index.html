@@ -1,0 +1,20 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chuddle • Masonry and camera</title>
+<style>
+body{background:#111718;color:#fff3de;font:16px/1.5 system-ui;margin:2vh auto;width:min(1200px,94vw)}
+h1{font:32px Georgia;margin:0 0 12px}nav{display:flex;gap:8px;flex-wrap:wrap}
+button{cursor:pointer;padding:9px 14px;border:1px solid #59645e;border-radius:5px;background:#1e2726;color:#ffedd4;font:inherit}
+button[aria-pressed=true]{background:#ffc673;color:#161610}img{display:block;width:100%;margin:14px 0;aspect-ratio:16/9}
+input{width:100%;accent-color:#ffc673}p{color:#c0cfc8;margin:8px 0}b{color:#ffc673}
+</style>
+<h1>Titan Hunt • Masonry and camera</h1><nav></nav>
+<a id="full"><img alt="Unity gameplay capture"></a>
+<input type="range" min="0" value="0" aria-label="Review frame"><b></b><p></p>
+<script>
+const groups=[["ARAM","Axis-Lane16 Axis-Lane32 Axis-Lane48 Axis-Lane64 Axis-Lane80 Axis-Lane96 Axis-Lane112","Offline Rat with the first augment selected automatically. Holding forward at 0°, then 45°, then 180°. X stays at 3 for the first 8.56 metres."],["Chomp","Axis-Ready Axis-Contact","Training target placed 3 m forward on the shoulder sightline. Q pressed after the camera settles."],["Stairs","Axis-Up755 Axis-Up765 Axis-Up775 Axis-Up785 Axis-Up795 Axis-Up805 Axis-Down815 Axis-Down825 Axis-Down835 Axis-Down845 Axis-Down855 Axis-Down865 Axis-Down875","Sloan climbs the full six metres and backs down in one uninterrupted run. Frames are ten simulation ticks apart."],["Choir bank","StoneFinal-Walk2 Hill-Walk2 Ravine-Walk2 Ravine-Orbit2","The first replay lost the hunter behind the bank. The second steepened the view to 54°. The final camera limits the lift and fades the foreground. The last frame turns back to the stairs."],["Masonry","StoneOld-Walk0 StoneFinal-Walk0 StoneOld-Orbit0 StoneFinal-Orbit0 StoneFinal-Settle0 StoneFinal-Walk1 StoneFinal-Orbit1 StoneFinal-Walk3 StoneFinal-Orbit3 StoneFinal-Settle4 StoneFinal-Walk5 StoneFinal-Orbit5","First four images alternate earlier and revised pier tests from matching starts. Later shots show clearance beside stairs, inside the arch and under the platform. Close obstacles dissolve to keep the hunter visible."],["Opening","StoneFinal-Intro480 StoneFinal-Intro528 StoneFinal-Intro567 StoneFinal-Intro590 StoneFinal-Intro615 StoneFinal-Intro638 StoneFinal-Intro651 StoneFinal-Intro657","Solo center lane. The camera rises above the trees and eases back to 0° yaw and 11° pitch."]];
+let files;
+const get=s=>document.querySelector(s),bar=get('input');
+function display(){let name=files[+bar.value];get('img').src=get('#full').href=name+'.jpg';get('b').textContent=(1+Number(bar.value))+' / '+files.length+'   •   '+name+'   ·   Drag or use arrow keys to compare frames'}
+groups.forEach(([title,names,note],i)=>{let button=document.createElement('button');button.textContent=title;get('nav').append(button);button.onclick=()=>{for(let b of get('nav').children)b.setAttribute('aria-pressed',b===button);files=names.split(' ');bar.value=0;bar.max=files.length-1;get('p').textContent=note;display()};if(!i)button.click()});
+bar.oninput=display;document.onkeydown=e=>{if(e.target!==bar && ['ArrowLeft','ArrowRight'].includes(e.key)){bar.value=Number(bar.value)+(e.key==='ArrowRight'?1:-1);display()}};
+</script></html>

@@ -60,13 +60,7 @@ namespace ChudSelect
             cam.position-=Vector3.up*(.132f*distance*frame);
             cam.rotation*=Quaternion.Euler(-11.1f*frame,0,0);
             var basis=Quaternion.Euler(0,yaw,0);
-            // Keep the world-space centre of the melee lane fixed as the lens trails.
-            // Converge horizontally at full reach. Pitch is always under player control.
             Vector3 focus=cam.position+cam.forward*(distance+RatCombat.AutoRange);
-            var lane=pivot+basis*Vector3.forward*RatCombat.AutoRange;
-            float aim=weight*(1-SmoothStep(0,1,InverseLerp(27,48,Abs(pitch))));
-            focus.x=Lerp(focus.x,lane.x,aim);
-            focus.z=Lerp(focus.z,lane.z,aim);
             focus.y+=.96f*frame;
             var travel=Quaternion.Inverse(basis)*Vector3.ClampMagnitude(delta/Max(.001f,dt),21);
             yawSpeed=Lerp(yawSpeed,Clamp(rate/260,-1,1),1-Exp(-14*dt));
@@ -94,8 +88,7 @@ namespace ChudSelect
             impact=(impact+dt*q)*decay;
             impactRate=(impactRate-18*dt*q)*decay;
             boom=SmoothDamp(boom,distance,ref zoomSpeed,.092f,20,dt);
-            float slide=weight*Lerp(.3f,1.14f,InverseLerp(3,9,distance));
-            Vector3 lens=cam.position+cam.right*slide+chase*(basis*localLag+
+            Vector3 lens=cam.position+chase*(basis*localLag+
                 cam.forward*(Clamp(distance-boom,-.65f,.65f)+impact)+Vector3.up*(impact*.31f));
             lens.y=Max(lens.y,.36f);
             // A short arm retracts immediately behind cover, then eases back out.
@@ -117,7 +110,10 @@ namespace ChudSelect
             }
             obstruction=Max(needed,Lerp(obstruction,0,1-Exp(-9*dt)));
             lens-=arm/length*Min(obstruction,Max(0,length-.58f));
-            cam.SetPositionAndRotation(lens,Quaternion.LookRotation(focus-lens,Vector3.up)*
+            // Obstruction and lateral lag can adjust pitch but never steer the view.
+            var sight=focus-lens;
+            float tilt=-Atan2(sight.y,Max(.1f,Vector3.Dot(sight,basis*Vector3.forward)))*Rad2Deg;
+            cam.SetPositionAndRotation(lens,Quaternion.Euler(tilt,yaw,0)*
                 Quaternion.AngleAxis(lean*chase,Vector3.forward));
         }
     }

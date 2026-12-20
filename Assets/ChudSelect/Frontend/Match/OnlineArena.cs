@@ -176,8 +176,7 @@ namespace ChudSelect.Frontend
                 }
                 if(!battle.EnteringCourt && !battle.Mutating && !scoreVisible && battle.Me.ClashTicks==0)ChampionOrbit.Read(ref yaw,ref pitch,ref zoom,FrontPrefs.Sensitivity*(sword && battle.Me.Charges==1?.8f:1f),sword || battle.Me.Champion=="kaiser",battle.Titan?18f:12f);
             }
-            var move=block?Vector3.zero:Quaternion.Euler(0,yaw,0)*Vector3.ClampMagnitude(
-                new Vector3(Input.GetAxisRaw("Horizontal"),0,Input.GetAxisRaw("Vertical")),1);
+            var move=block?Vector3.zero:CameraMove(yaw,Input.GetAxisRaw("Horizontal"),Input.GetAxisRaw("Vertical"));
             var skill=block?0:Input.GetKeyDown(KeyCode.Q)?1:(sword?throwNow:Input.GetKeyDown(KeyCode.E))?2:
                 (sword && battle.Me.Life>0 ? own!=null && vine.ReadHurl(lens,own.Position,true) : Input.GetKeyDown(KeyCode.C))?3:battle.Me.Champion!="kaiser" && Input.GetKeyDown(KeyCode.R)?4:0;
             bool spin=!block && !scoreVisible && sword && battle.Me.Life==0 && skill==0 && Input.GetMouseButtonDown(1);
@@ -203,7 +202,7 @@ namespace ChudSelect.Frontend
             float range=sword && (skill==2 || skill==3 && battle.Me.Life>0) && own!=null?vine.Resolve(own.Position,ref bodyYaw):0;
 #if UNITY_EDITOR
             int reel=SloanRecording;
-            if(WorkshopInput!=null && battle.Practice && battle.Ready && reel<0)
+            if(WorkshopInput!=null && (battle.Practice || battle.Lane && battle.Players.Count==2 && battle.Players[1].Bot) && battle.Ready && reel<0)
                 WorkshopInput(battle);
             else
             if(reel>=0 && battle.Me.Champion=="pickle" && battle.Practice)
@@ -232,6 +231,9 @@ namespace ChudSelect.Frontend
                 for(int i=0;i<battle.Units.Count;i++)
                     sparks.Sample(battle.Units[i],pieces[i].position,battle.Units[i].Structure?4:1.65f,particles);
         }
+
+        public static Vector3 CameraMove(float yaw,float horizontal,float vertical) =>
+            Quaternion.Euler(0,yaw,0)*Vector3.ClampMagnitude(new Vector3(horizontal,0,vertical),1);
 
         float channelShot;
         void LateUpdate()
@@ -266,12 +268,12 @@ namespace ChudSelect.Frontend
                 channelShot=battle.Titan?0:ChampionOrbit.InhaleShot(channelShot,battle.Me.Hp>0?k.N.Channel:0,PresentationDelta);
                 focus.y-=k.Plunge>0?(own.Position.y-battle.Me.Deck)*.92f:0;
                 focus.y=elevation.Follow(focus.y,PresentationDelta);
-                ChampionOrbit.ShoulderView(lens,focus,pitch,yaw,zoom,channelShot,kick,SharedBattle.ChompRange);
+                ChampionOrbit.ShoulderView(lens,focus,pitch,yaw,zoom,channelShot,kick);
             }
             else
             {
                 focus.y=elevation.Follow(focus.y,PresentationDelta);
-                ChampionOrbit.ShoulderView(lens,focus,pitch,yaw,zoom,0,kick,SharedBattle.ChompRange);
+                ChampionOrbit.ShoulderView(lens,focus,pitch,yaw,zoom,0,kick);
             }
 
 
@@ -296,6 +298,22 @@ namespace ChudSelect.Frontend
         bool followingGround;
         ChampionOrbit.Elevation elevation;
         float viewDistance,viewRise,riseVelocity,boomVelocity;
+        // Sweep the near plane from the hunter toward the requested camera.
+        // CourtSolid follows destroyed structures. A deck has an underside,
+        // so an arched crossing must not be treated as a solid tower.
+        float ClearBoom(Vector3 anchor,Vector3 axis,float limit)
+        {
+            const float pad=.31f;
+            for(float d=.25f;d<limit+.25f;d+=.25f)
+            {
+                Vector3 p=anchor+axis*Min(d,limit);
+                float deck=SharedBattle.Floor(p.x,p.z,battle.RuinTick);
+                bool slab=deck>.1f && p.y>deck-1.12f-pad && p.y<deck+pad;
+                if(slab || battle.CourtSolid(p.x,p.z,p.y-pad,2*pad,pad))
+                    return Min(limit,Max(5.4f,d-.5f));
+            }
+            return limit;
+        }
         void HuntView(Vector3 focus)
         {
             float dt=Min(.08f,PresentationDelta);
@@ -303,28 +321,34 @@ namespace ChudSelect.Frontend
             bool reset=!followingGround;
             followingGround=!battle.EnteringCourt && !battle.Mutating;
             focus.y=elevation.Follow(height,dt,reset);
-            Quaternion rotation=Quaternion.Euler(pitch,yaw,0);
-            Vector3 side=rotation*Vector3.right;
-            Vector3 back=rotation*Vector3.back;
+            var side=Quaternion.Euler(0,yaw,0)*Vector3.right;
             focus+=side*(.43f*(1-InverseLerp(42,74,pitch)));
-            float clear=zoom,rise=0;
-            // Leave headroom along the entire boom, including near-plane corners.
-            for(float d=.6f;d<zoom+.4f;d+=.4f)
+            // Sight from the shoulders, below the reticle. Lifting just the
+            // eye leaves a steep bank between the hunter and the lens.
+            float bank=0;
+            var away=Quaternion.Euler(0,yaw,0)*Vector3.back;
+            var edge=side*.38f;
+            for(float d=.6f;d<zoom*Cos(pitch*Deg2Rad)+.4f;d+=.4f)
             {
-                var point=focus+back*Min(d,zoom);
-                var edge=side*.42f;
+                var point=focus+away*d;
                 float floor=Max(battle.ScarHeight(point.x,point.z),
                     Max(battle.ScarHeight(point.x+edge.x,point.z+edge.z),battle.ScarHeight(point.x-edge.x,point.z-edge.z)));
-                float lift=floor+.64f-point.y;
-                if(lift>1.35f && d>3.6f){clear=d-.4f;break;}
-                rise=Max(rise,lift);
+                float slope=Atan2(floor+.45f-(height-1.06f),d)*Rad2Deg;
+                bank=Max(bank,Min(12,slope-pitch));
             }
             if(reset)riseVelocity=boomVelocity=0;
-            viewDistance=reset?clear:SmoothDamp(viewDistance,clear,ref boomVelocity,clear<viewDistance?.13f:.32f,18,dt);
-            // Absorb shallow banks with a small vertical offset instead of
-            // pulling the camera into the character at every crest.
-            viewRise=reset?rise:SmoothDamp(viewRise,rise,ref riseVelocity,rise>viewRise?.105f:.3f,12,dt);
-            var eye=focus+back*viewDistance+Vector3.up*viewRise;
+            // Ease over the crest while keeping the player's horizontal input
+            // and requested pitch intact. Restore the orbit as the bank clears.
+            viewRise=reset?bank:SmoothDamp(viewRise,bank,ref riseVelocity,bank>viewRise?.14f:.32f,54,dt);
+            var rotation=Quaternion.Euler(Min(78,pitch+viewRise),yaw,0);
+            var back=rotation*Vector3.back;
+            float clear=ClearBoom(focus,back,zoom);
+            viewDistance=reset?clear:SmoothDamp(viewDistance,clear,ref boomVelocity,clear<viewDistance?.095f:.34f,22,dt);
+            // Limit the inward step while the obstruction dissolves in the
+            // sight corridor. A sudden orbit must never cause a full zoom cut.
+            // Keep the hunter above the HUD when masonry shortens the arm.
+            float shoulder=1-SmoothStep(0,1,InverseLerp(4.5f,9f,viewDistance));
+            var eye=focus+back*viewDistance-Vector3.up*(.86f*shoulder);
             eye.y=Max(eye.y,battle.ScarHeight(eye.x,eye.z)+.62f);
             lens.transform.SetPositionAndRotation(eye,rotation);
         }

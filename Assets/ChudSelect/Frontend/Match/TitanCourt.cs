@@ -704,11 +704,12 @@ namespace ChudSelect.Frontend
             // The skyline stays planted while the brow rises. The eye movement
             // leads each small head turn, with a pause to fix on the courtyard.
             float clock=b.HuntTick;
-            // The ridge lifts over four seconds. The chin follows the shell,
-            // then the gaze shifts before the first leg makes contact.
-            float rise=Ease(-169,72,clock);
-            float chin=Ease(-132,78,clock);
-            float stare=Ease(-42,39,clock);
+            // Finish the wake before the crane returns. The earlier timeline
+            // only opened the lids as the camera was already leaving the sky.
+            float wake=clock+(b.Trial==0?67:0);
+            float rise=Ease(-169,72,wake);
+            float chin=Ease(-132,78,wake);
+            float stare=Ease(-42,39,wake);
             float sweep=(b.Trial>0 && b.Trial%2==0?-1:1)*(Ease(-8,84,clock)-Ease(103,216,clock));
             float search=Ease(-21,39,clock)-Ease(79,153,clock);
             float gaze=Lerp(-.65f,.97f,search)+Ease(69,118,clock)*(.65f+.52f*Sin(time*.48f));
@@ -748,7 +749,9 @@ namespace ChudSelect.Frontend
             Morph(otherIris,"Flinch",lids);
             Morph(iris,"Focus",48+42*gaze);
             Morph(otherIris,"Focus",48-42*gaze);
-            iris.sharedMaterial.SetFloat("_Glow",rise+fury);
+            // Let the wet eyes catch the sunset just as the lids part.
+            float glint=b.Trial==0?Ease(-71,-16,clock)*(1-Ease(19,71,clock)):0;
+            iris.sharedMaterial.SetFloat("_Glow",rise+fury+.58f*glint);
             iris.sharedMaterial.SetMatrix("_FaceSpace",shell.worldToLocalMatrix);
             iris.sharedMaterial.SetFloat("_Altitude",shell.position.y);
             int residualTicks=RoundToInt(death*176);
@@ -971,15 +974,17 @@ namespace ChudSelect.Frontend
             lens.nearClipPlane=Lerp(.58f,arrivalNear,InverseLerp(-340,-260,t));
             var cam=lens.transform;
             float open=SmoothStep(0,1,InverseLerp(-242,-145,t));
-            float skyward=SmoothStep(0,1,InverseLerp(-178,-40,t));
-            float returnToCourt=SmoothStep(0,1,InverseLerp(40,112,t));
-            lens.fieldOfView=Lerp(arrivalField,42f,skyward*(1-returnToCourt));
-            float summitLift=Ease(-83,52,t);
+            float skyward=Ease(-191,-66,t);
+            float returnToCourt=Ease(7,112,t);
+            lens.fieldOfView=Lerp(arrivalField,37f,skyward*(1-returnToCourt));
+            float summitLift=Ease(-121,-4,t);
             // Each party member sees the approach from their lane. The host's
             // clock anchors the crane, the rising brow and footfall.
             var dolly=feet+new Vector3(-feet.x*.23f,2.2f+open*.32f,-6.2f+open*2);
-            dolly+=skyward*new Vector3(1.8f,1.02f,1.3f);
-            var summit=new Vector3(93,116+44*summitLift,339);
+            // Crane above the right-hand tree line instead of looking through
+            // its crown. Keep the same sightline across all five start lanes.
+            dolly+=skyward*new Vector3(-2.3f-feet.x*.77f,5.8f,1.3f);
+            var summit=new Vector3(110,128+38*summitLift,339);
             var gaze=Vector3.Slerp(new Vector3(.02f,-.092f+open*.14f,1).normalized,(summit-dolly).normalized,skyward);
             cam.position=Vector3.Lerp(dolly,cam.position,returnToCourt);
             cam.rotation=Quaternion.Slerp(Quaternion.LookRotation(gaze),cam.rotation,returnToCourt);

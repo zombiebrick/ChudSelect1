@@ -18,6 +18,7 @@ Shader "ChudSelect/Daniel/Sedge"
             float4 _Walker;
             TEXTURE2D(_TitanCut); SAMPLER(sampler_TitanCut);
             float _TitanExcavation;
+            float4 _TitanSight;
             struct Varying { float4 pos:SV_POSITION; half3 paint:COLOR;float3 world:TEXCOORD0; };
             Varying Vert(float3 root:POSITION, float2 uv:TEXCOORD0, float2 eventData:TEXCOORD1, half4 paint:COLOR)
             {
@@ -46,6 +47,16 @@ Shader "ChudSelect/Daniel/Sedge"
                 half forward=pow(saturate(dot(sun.direction,normalize(i.world-_WorldSpaceCameraPos))),3);
                 half3 shade=half3(.25,.35,.49)+sun.shadowAttenuation*sun.color*(.48+.31*forward);
                 if(_TitanExcavation>.5){
+                    // Only fade a foreground bank above the player's footing in Titan Hunt.
+                    if(_TitanSight.w>.5 && i.world.y>_TitanSight.y-.94){
+                        float3 ray=_TitanSight.xyz-_WorldSpaceCameraPos;
+                        float along=dot(i.world-_WorldSpaceCameraPos,ray)/max(.001,dot(ray,ray));
+                        if(along>0 && along<.985){
+                            float r=length(i.world-(_WorldSpaceCameraPos+ray*along));
+                            float fade=smoothstep(1.07,1.72,r/max(.68,along));
+                            clip(fade-.001-frac(52.982*frac(dot(i.pos.xy,float2(.06711,.00584)))));
+                        }
+                    }
                     clip(.21-SAMPLE_TEXTURE2D(_TitanCut,sampler_TitanCut,i.world.xz/144.375+.5).r);
                     shade*=GetScreenSpaceAmbientOcclusion(GetNormalizedScreenSpaceUV(i.pos)).indirectAmbientOcclusion;
                 }

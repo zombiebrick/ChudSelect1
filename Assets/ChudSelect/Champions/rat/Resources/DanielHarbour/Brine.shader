@@ -30,6 +30,7 @@ Shader "ChudSelect/Daniel/Brine"
             TEXTURE2D(_Pavers);
             TEXTURE2D(_TitanCut); SAMPLER(sampler_TitanCut);
             float _TitanExcavation;
+            float4 _TitanSight;
             TEXTURE2D(_Moor);
             TEXTURE2D(_Relief);
             TEXTURE2D(_Patina);
@@ -119,6 +120,16 @@ Shader "ChudSelect/Daniel/Brine"
                         grain.r*=.15+.85*exposed*joint;
                         if(_TitanExcavation>.5)
                         {
+                            // Only fade a foreground bank above the player's footing in Titan Hunt.
+                            if(_TitanSight.w>.5 && p.y>_TitanSight.y-.94){
+                                float3 ray=_TitanSight.xyz-_WorldSpaceCameraPos;
+                                float along=dot(p-_WorldSpaceCameraPos,ray)/max(.001,dot(ray,ray));
+                                if(along>0 && along<.985){
+                                    float r=length(p-(_WorldSpaceCameraPos+ray*along));
+                                    float fade=smoothstep(1.07,1.72,r/max(.68,along));
+                                    clip(fade-.001-frac(52.982*frac(dot(i.clipPos.xy,float2(.06711,.00584)))));
+                                }
+                            }
                             float3 cut=SAMPLE_TEXTURE2D(_TitanCut,sampler_TitanCut,p.xz/144.375+.5).rgb;
                             float damage=smoothstep(.18,.39,cut.r+.15*(pits.g-.5));
                             float2 radial=cut.gb*2-1+float2(.0001,0);
