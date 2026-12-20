@@ -29,3 +29,17 @@ The [Editor profile](EditorProfile.csv) covers 359 worker samples around tower d
 [Second kit, Sloan](SloanHunt-884.png) · [Sloan catch](SloanHunt-1120.png) · [Edit coverage](Edit.txt)
 
 The saved scene order does not start RatTraining. Use the dedicated Build Windows frontend menu command. The worker's one cold frame at tick 1 showed a brief bright material transition. The film begins at tick 2 and samples alternate ticks. Recheck loading and shadows on a standalone player.
+
+## Independent review
+
+Gameplay revision `383ca7e`. The earlier gate rejected Test08 for the suspended skyline, hollow pier cutaway and player occlusion. The count restarted. The corrected revision uses separate Unity runs for the opening, early joint and eastern gallery. The five reviewers independently examined the captures, reference, contracts and code in sequence. Each accepted all twelve criteria for this iteration.
+
+| Review | Result | Evidence emphasized |
+| --- | --- | --- |
+| 1 | Pass | Passage, upward pan, connected claw, collapse and post-impact terrain |
+| 2 | Pass | World-side fracture binding, movement routes and shared party state |
+| 3 | Pass | Pre-tower joint combo, ordinary jumps and hatchling pressure |
+| 4 | Pass | Height change, counter timing, adaptation and editor profile |
+| 5 | Pass | Both champions, gallery fall, synchronized approach and five-kit coverage |
+
+The criteria were castle entry, cloud reveal and identity, claw shape and scale, environment continuity, visible destruction, traversal, ordinary jumping and preserved catches, early attacks without siege gear, adaptive pressure and hatchlings, co-op state, HUD and evidence quality. The reviewers flagged brighter lighting and more angular vegetation and terrain than the reference. These were reviews of code and captured evidence. No human playtest or live network session was conducted.
