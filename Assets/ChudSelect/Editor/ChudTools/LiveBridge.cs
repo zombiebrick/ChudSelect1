@@ -58,6 +58,7 @@ namespace ChudSelect.Editor
             public bool ok;
             public string result,hero,phase;
             public int frame,hits,charge,bladeState,life,ritual,returnTicks,winner,huntTick;
+            public float cameraPitch,cameraYaw,cameraRoll,cameraFov;
             public float hp,damage,x,y,z,deck,aimX,aimZ;
             public int side,age,venom,legWounds,severAt;
             public bool onTine;
@@ -230,7 +231,9 @@ namespace ChudSelect.Editor
         static void Respond(bool ok,string message)
         {
             var p=arena?arena.WorkshopBattle?.Me:null;
-            var response=new Reply{mog=p?.MogTicks??0,flex=p?.FlexTicks??0,divine=p?.Divine??false,maceFrame=p?.MaceFrame??-1,maceSwing=p?.MaceSwing??0,facing=p?.Yaw??0,ok=ok,result=message,phase=Phase,frame=frame,
+            var lens=arena?arena.WorkshopCamera:null;
+            var rotation=lens?lens.transform.eulerAngles:Vector3.zero;
+            var response=new Reply{cameraPitch=rotation.x,cameraYaw=rotation.y,cameraRoll=rotation.z,cameraFov=lens?lens.fieldOfView:0,mog=p?.MogTicks??0,flex=p?.FlexTicks??0,divine=p?.Divine??false,maceFrame=p?.MaceFrame??-1,maceSwing=p?.MaceSwing??0,facing=p?.Yaw??0,ok=ok,result=message,phase=Phase,frame=frame,
                 winner=arena?arena.WorkshopBattle?.Winner??-1:-1,huntTick=arena?arena.WorkshopBattle?.HuntTick??0:0,
                 attempts=arena?arena.WorkshopBattle?.Attempts??0:0,defences=arena?arena.WorkshopBattle?.Defences??0:0,
                 stamina=p?.GuardStamina??0,lockout=p?.GuardCooldown??0,blocks=arena?arena.BlockCues:0,clash=p?.ClashTicks??0,guard=p?.GuardTicks??0,hero=p?.Champion,hits=p?.Hits??0,hp=p?.Hp??0,maxHp=p?.MaxHp??0,damage=p?.Damage??0,

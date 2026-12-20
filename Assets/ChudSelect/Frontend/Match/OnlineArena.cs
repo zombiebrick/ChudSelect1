@@ -170,7 +170,7 @@ namespace ChudSelect.Frontend
                     Cursor.lockState=CursorLockMode.Locked;
                     Cursor.visible=false;
                 }
-                if(!battle.EnteringCourt && !scoreVisible && battle.Me.ClashTicks==0)ChampionOrbit.Read(ref yaw,ref pitch,ref zoom,FrontPrefs.Sensitivity*(sword && battle.Me.Charges==1?.8f:1f),sword || battle.Me.Champion=="kaiser");
+                if(!battle.EnteringCourt && !scoreVisible && battle.Me.ClashTicks==0)ChampionOrbit.Read(ref yaw,ref pitch,ref zoom,FrontPrefs.Sensitivity*(sword && battle.Me.Charges==1?.8f:1f),sword || battle.Me.Champion=="kaiser",battle.Titan?18f:12f);
             }
             var move=block?Vector3.zero:Quaternion.Euler(0,yaw,0)*Vector3.ClampMagnitude(
                 new Vector3(Input.GetAxisRaw("Horizontal"),0,Input.GetAxisRaw("Vertical")),1);
@@ -238,7 +238,16 @@ namespace ChudSelect.Frontend
             if(district)district.Focus(own.Position);
             var focus=own.Position+Vector3.up*(own.SwordState!=null?1.45f:1.47f);
             kick=FrontPrefs.Shake?Max(own.MaceKick,Max(own.SlamKick,own.HitTime-.46f)):0;
-            if(own.SwordState!=null || own.kingView)
+            if(battle.Titan)
+            {
+                // Only player input changes the combat orbit. Clear the ground by
+                // lifting the whole boom, never by rotating toward the character.
+                var rotation=Quaternion.Euler(pitch,yaw,0);
+                var eye=focus+Quaternion.Euler(0,yaw,0)*Vector3.right*.86f-rotation*Vector3.forward*zoom;
+                eye.y=Max(1.12f,eye.y);
+                lens.transform.SetPositionAndRotation(eye,rotation);
+            }
+            else if(own.SwordState!=null || own.kingView)
             {
                 focus.y-=.36f*(own.Position.y-battle.Me.Deck);
                 float boom=zoom;
@@ -263,10 +272,10 @@ namespace ChudSelect.Frontend
             else ChampionOrbit.Follow(lens,focus,pitch,yaw,zoom,kick);
 
             if(battle.Titan && hunt==null)hunt=new TitanCourt(transform,lens,battle);
-            hunt?.Present(pitch);
+            hunt?.Present();
             if(district)ClearView(focus);
             sparks.Draw(transform,lens.transform,stroke);
-            if(swordGrade)swordGrade.SwordFeedback(own.SwordState,battle.Me);
+            if(swordGrade && !battle.Titan)swordGrade.SwordFeedback(own.SwordState,battle.Me);
             foreach(var actor in actors)
             {
                 actor.FinishGuard();

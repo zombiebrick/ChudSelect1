@@ -63,7 +63,8 @@ namespace ChudSelect.Frontend
                 sunrise=sun.transform.rotation;daylight=sun.intensity;
                 sun.transform.rotation=Quaternion.Euler(21,159,0);
             }
-            TitanWeather.Apply(b.Trial,sun);
+            // The regular encounter shares the Choir sky, never its solo rules.
+            TitanWeather.Apply(b.Trial==0?3:b.Trial,sun);
             var deck=GameObject.Find("Breakwater • practice deck");
             if(deck){
                 var meadow=deck.GetComponentsInChildren<MeshRenderer>();
@@ -550,7 +551,7 @@ namespace ChudSelect.Frontend
             claw.SetPositionAndRotation(tip-turn*new Vector3(29.98f,.14f,0),turn);
             return Clamp(99-gape+12*tear-40*heave+Min(10,b.Claw.Flash*60),0,100);
         }
-        public void Present(float pitch)
+        public void Present()
         {
             float time=b.HuntTick/60f;
             // The skyline stays planted while the brow rises. The eye movement
@@ -635,7 +636,7 @@ namespace ChudSelect.Frontend
             float release=age-(first?17:b.ExposureTicks);
             float reach=(1-Ease(0,first?48:27,release))*(1-death);
             float side=b.Side;
-            float draw=Ease(-72,-24,age);
+
             claw.gameObject.SetActive(reach>.001f && age>(first?-136:-79));
             claw.localScale=first?new Vector3(1.94f,1.26f,1.59f):Vector3.one;
             float close=Stroke(p,age,first,side,release);
@@ -674,37 +675,6 @@ namespace ChudSelect.Frontend
                 relic.gameObject.SetActive(goal.enabled);
                 relic.position=new Vector3(0,shrine+2+.25f*Sin(3*time),17);
                 relic.rotation=Quaternion.Euler(0,70*time,0);
-            }
-            // Let the sky fill the upper third at the low end of the normal orbit.
-            float establish=1-SmoothStep(0,1,InverseLerp(376,475,b.HuntTick));
-            float level=1-InverseLerp(3,23,pitch);
-            float roof=SmoothStep(0,1,InverseLerp(0,4,b.Me.Deck));
-            float trim=(b.Me.Champion=="pickle"?3.4f:1.3f)+5.1f*roof;
-            lens.transform.Rotate(-(10+3*establish-trim)*level,-6.5f*establish*level,0);
-            if(!first && !b.SweepAttack && b.Winner<0 && !b.Catching)
-            {
-                float look=draw*(1-SmoothStep(0,1,InverseLerp(-8,5,age)));
-                lens.transform.Rotate(-look*level*Lerp(7,2,Clamp01(-b.Me.Deck)),0,0);
-                // Offset the silhouette while the point lands. Keep the aim axis
-                // unchanged so mouse targeting still follows the ordinary orbit.
-                float boom=draw*(1-SmoothStep(0,1,InverseLerp(14,49,age)));
-                lens.transform.position+=lens.transform.right*(side*1.27f*boom)+Vector3.up*(.51f*boom);
-            }
-            if(!b.Catching && !first && b.Me.Deck<0)
-            {
-                // Keep the sightline above the broken paving at normal orbit heights.
-                float depth=Clamp01(-b.Me.Deck)*(1-InverseLerp(9,35,pitch));
-                lens.transform.position+=Vector3.up*(2.55f*depth);
-                lens.transform.Rotate(17*depth,0,0);
-            }
-            if(FrontPrefs.Shake && b.HuntTick>=112)ichor.Kick(b,lens.transform);
-            if(b.Winner<0 && FrontPrefs.Shake && age>=0 && age<32 && !b.Catching)
-            {
-                float force=(first?.39f:b.SweepAttack?.65f:1)*Exp(-age*.134f)*(1-age/32);
-                var view=lens.transform;
-                view.position+=force*(view.right*(side*.39f*Cos(.61f*age))
-                    -view.up*(.57f*Cos(.97f*age)) -view.forward*(.42f*Sin(age*.44f)));
-                view.Rotate(force*3*Cos(.81f*age),0,side*force*2.6f*Cos(.49f*age));
             }
         }
         // The Blender distal cap is 29.98 m along +X, just above the

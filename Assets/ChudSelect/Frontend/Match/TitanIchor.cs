@@ -137,16 +137,6 @@ namespace ChudSelect.Frontend
 
         // Applied after the current frame's authored pose, before resolving
         // shoulder geometry. Never freeze party time or move the hurt volume.
-        public void Kick(SharedBattle b,Transform cam)
-        {
-            int age=b.HuntTick-contact;
-            if(age<0 || age>13 || b.Winner>=0 || b.Catching)return;
-            float local=1-InverseLerp(6,15,Vector3.Distance(contactPoint,new Vector3(b.Me.X,b.Me.Deck,b.Me.Z)));
-            float force=local*Exp(-age*.24f)*(b.Claw.LastHeavy?1.35f:.76f);
-            cam.position+=cam.forward*(force*.24f*Cos(age*.43f));
-            cam.Rotate(-force*.56f*Cos(age*.66f),0,force*.38f*Sin(age*.72f));
-        }
-
         public void Recoil(SharedBattle b,int part,Transform limb)
         {
             var hit=strikes[part];
