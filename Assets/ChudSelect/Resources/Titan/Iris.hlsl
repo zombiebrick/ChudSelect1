@@ -20,7 +20,8 @@ half3 SummitVeil(float3 ray,float3 skull,float altitude,float rise,half3 sky,hal
         visibility*(1-wake)*smoothstep(.16,.29,ray.y+.07*(bank-.5))*.64);
     // Keep a strip of moving mist through the lenses after the eyes open.
     float crossing=exp(-abs(skull.y+4+(bank-.5)*16)*.22);
-    return lerp(under,surface,visibility*wake*air*mist*(1-.42*crossing));
+    float fury=saturate(rise-1);
+      return lerp(under,surface,saturate(visibility*wake*air*(mist+.28*fury)*(1-(.42-.27*fury)*crossing)));
 }
 
 // Project along the exported axes.

@@ -10,6 +10,9 @@ Shader "ChudSelect/Vespers"
     [HideInInspector] _Tine("Walkable blade",Float)=0
     _GroundCover("Ground Cover",Float)=0
     _Kind("Surface",Float)=0
+    _Wrist("Upper plates",Vector)=(0,0,0,0)
+    _Rend("Lower plates",Vector)=(0,0,0,0)
+    _Throb("Pulse",Vector)=(0,0,0,0)
     _Altitude("Eye elevation",Float)=0
  }
  SubShader {
@@ -32,13 +35,37 @@ Shader "ChudSelect/Vespers"
  float _TitanExcavation;
  float4 _TitanSight;
  CBUFFER_START(UnityPerMaterial)
- float4 _Tint;
+ float4 _Tint,_Rend,_Wrist,_Throb;
  float _Glow,_Kind,_GroundCover,_Tine;
  float _Altitude,_PierFade;
  float4x4 _FaceSpace;
  CBUFFER_END
  struct V {float4 pos:SV_POSITION; float3 ws:TEXCOORD0; float3 normal:TEXCOORD1; float2 uv:TEXCOORD2; float2 detail:TEXCOORD3; half4 paint:COLOR;};
+ // Rest distances reconstructed from the Blender pincer atlas, even while bent.
+ float axial(float2 uv){
+    float band=floor(uv.y*3);
+    return 30-((frac(uv.y*3)-.024)/.952*(band>0?19:11)+(band>0?11:0));
+ }
+ float lesion(float2 uv){
+    float at=axial(uv);
+    float ragged=(valueNoise(float2(uv.x*20,at*2))-.5)*.67;
+    int cell=(int)clamp(floor((at+ragged)*.25),0.,7.);
+    float loss=cell<4?_Rend[cell%4]:_Wrist[cell%4];
+    float2 patch=float2(uv.x*10,at*.65);
+    float crack=valueNoise(patch)+.36*valueNoise(patch*4)+.22*abs(frac(uv.x*17+ragged)-.5);
+    return loss*1.59-.15-crack;
+ }
  V vert(float3 p:POSITION,float3 n:NORMAL,float2 uv:TEXCOORD0,float2 detail:TEXCOORD1,half4 paint:COLOR){
+    if(_Kind==1 || _Kind==15){
+        float at=axial(uv);
+        float grow=smoothstep(.0,.27,_Throb.y-.71*(1-saturate(at/30)));
+        float ridges=pow(saturate(cos(uv.x*37.699+at*.6)),6)*pow(saturate(sin(at*1.7)),2);
+        float flare=grow*(.16+1.47*ridges);
+        float pulse=sin(at*4.8+uv.x*69+_Time.y*2)*.04;
+        if(_Kind==15)flare+=-.22+.16*_Throb.x+pulse;
+        else if(_Throb.w>.5)flare+=smoothstep(-.33,.02,lesion(uv))*.11;
+        p+=n*flare*smoothstep(.1,2,at);
+    }
     V o;o.ws=TransformObjectToWorld(p);o.pos=TransformWorldToHClip(o.ws);
     o.normal=TransformObjectToWorldNormal(n);o.uv=uv;o.detail=detail;o.paint=paint;return o;
  }
@@ -68,10 +95,47 @@ Shader "ChudSelect/Vespers"
         aged*=lerp(half3(.29,.27,.22),half3(1.16,1.04,.96),smoothstep(.1,.65,streak+.27*(grit-.5)));
         return lerp(aged,aged*half3(.47,.69,.31),smoothstep(.6,.82,valueNoise(uv*3.3)+.32*(grit-.5)));
     }
+ void ClearShoulders(V i,float dist){
+    // Feather the narrow cone from the lens to the local player's shoulders.
+    // Keep floor, targets behind the player, and the full guard shot intact.
+    if(_TitanSight.w>.5 && (_TitanSight.w<1.5 || _Tine<.5) && dist<17 && _Kind!=2 && _Kind!=6 && _Kind!=7){
+        float3 sight=_TitanSight.xyz-_WorldSpaceCameraPos;
+        float t=dot(i.ws-_WorldSpaceCameraPos,sight)/max(.001,dot(sight,sight));
+        if(t>0 && t<.98 && i.ws.y>_TitanSight.y-1.02){
+            float r=length(i.ws-(_WorldSpaceCameraPos+sight*t));
+            float hole=1-smoothstep(1.28,1.76,r/max(.35,t));
+            float grain=frac(52.982*frac(dot(i.pos.xy,float2(.06711,.00584))));
+            clip(1-hole-grain);
+        }
+    }
+ }
  half4 frag(V i):SV_Target{
     if(_PierFade>0)clip(1-_PierFade-frac(52.982*frac(dot(i.pos.xy,float2(.06711,.00584)))));
     float3 v=normalize(_WorldSpaceCameraPos-i.ws);
     float3 n=normalize(i.normal);
+    float dist=distance(i.ws,_WorldSpaceCameraPos);
+    if(_Kind!=14)ClearShoulders(i,dist);
+    if(_Kind==15){
+        // Wet spiral muscle under a translucent film. Bright sap runs down the fibres.
+        Light sun=HeroMainLight(i.ws);
+        clip(lesion(i.uv)+.35);
+        float2 muscleUV=i.uv*float2(5,12);
+        float seam=valueNoise(muscleUV*float2(7,3));
+        muscleUV+=.057*seam;
+        half3 fibre=SAMPLE_TEXTURE2D(_Paint,sampler_Paint,muscleUV).rgb;
+        float web=1-smoothstep(.04,.097,abs(sin(muscleUV.x*5+sin(muscleUV.y*8)+fibre.g*.46)));
+        float wave=sin(i.ws.y*4+_Time.y*6+fibre.g*5);
+        float liquid=web*smoothstep(.15,.87,wave);
+        half3 raw=fibre*fibre*half3(1.81,.73,.39)+half3(.061,.004,.008);
+        raw*=.31+1.09*smoothstep(.11,.88,seam);
+        raw=lerp(raw,half3(.081,.021,.025)+half3(.4,1,.038)*(.27+liquid),web);
+        float3 film=normalize(n+.24*(fibre.r-.64)*v+.16*(seam-.5)*sun.direction);
+        float wet=pow(saturate(dot(film,normalize(v+sun.direction))),23);
+        half3 blood=raw*(.33+.79*saturate(dot(n,sun.direction))*sun.shadowAttenuation+.54*_Throb.x);
+        blood+=half3(1,.7,.46)*(wet*1.31+pow(1-saturate(dot(v,film)),3)*.28);
+        blood+=half3(.035,.006,.007)*(1+_Throb.x)*(1-web)+_Throb.z*half3(.61,.37,.11);
+        return half4(blood,1);
+    }
     if(_Kind==14){
         // The three ridgelines share a single material. UV.x encodes depth
         // and UV.y is the local valley-to-crest gradient from Blender.
@@ -98,7 +162,7 @@ Shader "ChudSelect/Vespers"
         base=lerp(i.paint.rgb,base,_Glow>.1?1:.08)*(.7+.69*fleck);
         base+=half3(.26,.14,.042)*smoothstep(.74,.94,fleck);
     }
-    float dist=distance(i.ws,_WorldSpaceCameraPos);
+
     if(_GroundCover>.5 && _TitanExcavation>.5)
         clip(.18-SAMPLE_TEXTURE2D(_TitanCut,sampler_TitanCut,i.ws.xz/144.375+.5).r);
     float surface=0;
@@ -159,18 +223,6 @@ Shader "ChudSelect/Vespers"
     if(_Kind==12){
         float lamp=.74+.24*sin(i.ws.y*2.37)+.05*sin(_Time.y*4+i.ws.z);
         return half4(lerp(half3(.66,.108,.026),half3(3.46,1.38,.33),lamp*saturate(dot(n,v))*.92),1);
-    }
-    // Feather the narrow cone from the lens to the local player's shoulders.
-    // Keep floor, targets behind the player, and the full guard shot intact.
-    if(_TitanSight.w>.5 && (_TitanSight.w<1.5 || _Tine<.5) && dist<17 && _Kind!=2 && _Kind!=6 && _Kind!=7){
-        float3 sight=_TitanSight.xyz-_WorldSpaceCameraPos;
-        float t=dot(i.ws-_WorldSpaceCameraPos,sight)/max(.001,dot(sight,sight));
-        if(t>0 && t<.98 && i.ws.y>_TitanSight.y-1.02){
-            float r=length(i.ws-(_WorldSpaceCameraPos+sight*t));
-            float hole=1-smoothstep(1.28,1.76,r/max(.35,t));
-            float grain=frac(52.982*frac(dot(i.pos.xy,float2(.06711,.00584))));
-            clip(1-hole-grain);
-        }
     }
     if(_Kind==3 && i.ws.z < -18.9 && abs(i.ws.x)<7.5){
         float2 alcove=float2(abs(i.ws.x)-5.88,abs(frac((i.ws.z+48.8)/7.2+.5)-.5)*7.2);
@@ -278,6 +330,16 @@ Shader "ChudSelect/Vespers"
         col=lerp(col,half3(.63,.35,.044)*(.28+.29*n.y+.55*grain),cap*.9);
         col*=(.41+1.03*grain)*(1-lip.x*.78);
         col=PlateLight(col,base,i.uv,local,n,v,l.direction,rim,grain,cap,_Glow)*(.97+.26*surface);
+        if(_Throb.y>0){
+            float molten=1-smoothstep(.02,.12,abs(frac(local.x*.38+grain*.53)-.5));
+            col=lerp(col,col*half3(2,.24,.49)+half3(.58,.127,.017)*molten*(.55+_Throb.x),_Throb.y);
+        }
+        if(_Throb.w>.5){
+            float edge=-lesion(i.uv);
+            clip(edge);
+            col*=.24+.76*smoothstep(.02,.085,edge);
+            col+=half3(.51,.30,.047)*(1-smoothstep(0,.029,edge));
+        }
         haze=.16*smoothstep(20,72,dist);
     }else{
         if(_Kind==3) col=lerp(col,weathered(col,i.uv,wear.g),.59);

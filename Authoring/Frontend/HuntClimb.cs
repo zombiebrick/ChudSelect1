@@ -18,6 +18,8 @@ class HuntClimb
             Route(id,"stairs",0,9,0,1,0,6,false);
             Bank(id,-1);
             Bank(id,1);
+            Crossing(id,false);
+            Crossing(id,true);
             Stair(id,0,24,1,2);
             Stair(id,18,-14,-1,1);
             Stair(id,-18,-14,-1,0);
@@ -36,15 +38,35 @@ class HuntClimb
             {
                 var p=b.Me;
                 b.Step(1f/60,0,0,0,false,false,false,0);
-                p.X=side*9;p.Z=-3;p.Deck=b.WalkingFloor(p.X,p.Z);
+                // Old drainage approach is now a lethal ravine. Follow the dry
+                // inside bank then swing wide to join the head of the choir.
+                p.X=side*4;p.Z=-3;p.Deck=b.WalkingFloor(p.X,p.Z);
                 for(int i=0;i<220 && p.Z<20;i++)
                 {
-                    float steer=Math.Max(-1,Math.Min(1,(side*6-p.X)*.24f));
+                    float steer=Math.Max(-1,Math.Min(1,(side*(p.Z<11?4:6)-p.X)*.54f));
                     b.Step(1f/60,steer,1,0,false,true,false,0);
                 }
                 if(p.Deck<5.75f || p.Z<20)throw new Exception($"{id} uphill route {side} at {p.X},{p.Z} deck {p.Deck}");
                 for(int i=0;i<12;i++)b.Step(1f/60,-side,0,0,false,true,false,0);
                 if(p.Deck<5.9f || Math.Abs(p.X)>5)throw new Exception(id+" failed to reach choir from hill");
+            }
+        }
+    }
+
+    static void Crossing(string id,bool jump)
+    {
+        using(var party=new PartySession(true))
+        {
+            party.HostSolo("Ravine");party.SetMode("titan");party.Pick(id);party.Ready(true);
+            for(int i=0;i<240;i++)party.Tick(1f/60);
+            using(var b=new SharedBattle(party))
+            {
+                var p=b.Me;
+                p.X=-4.95f;p.Z=4;p.Deck=b.WalkingFloor(p.X,p.Z);
+                for(int i=0;i<46 && b.Winner<0;i++)
+                    b.Step(1f/60,-1,0,-90,false,true,jump && i==0,0);
+                if(jump ? p.Hp<=0 || p.X> -10 : b.Winner!=1 || p.X!= -4.15f)
+                    throw new Exception($"{id} ravine crossing jump={jump} x={p.X} deck={p.Deck}");
             }
         }
     }

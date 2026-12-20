@@ -267,6 +267,8 @@ namespace ChudSelect.Frontend
             }
             else ChampionOrbit.ShoulderView(lens,focus,pitch,yaw,zoom,0,kick,SharedBattle.ChompRange);
 
+            if(battle.Titan && !battle.EnteringCourt && !battle.Mutating)
+                ClearTerrain(focus);
             if(battle.Titan && hunt==null)hunt=new TitanCourt(transform,lens,battle);
             hunt?.Present();
             if(district)ClearView(focus);
@@ -283,6 +285,27 @@ namespace ChudSelect.Frontend
             if(battle.Titan)(hunterRim??=new HunterRim(lens)).Follow(own.Body,battle);
         }
 
+        // Keep the shoulder ray clear of banks and new crater rims without stealing yaw.
+        float terrainLift;
+        void ClearTerrain(Vector3 focus)
+        {
+            var eye=lens.transform.position;
+            float rise=0;
+            for(int i=3;i<=16;i++)
+            {
+                float fraction=i/16f;
+                var sample=Vector3.Lerp(focus,eye,fraction);
+                var edge=lens.transform.right*(fraction*1.3f);
+                float floor=Max(battle.ScarHeight(sample.x,sample.z),
+                    Max(battle.ScarHeight(sample.x+edge.x,sample.z+edge.z),battle.ScarHeight(sample.x-edge.x,sample.z-edge.z)));
+                rise=Max(rise,(floor+.34f+fraction*1.85f-sample.y)/fraction);
+            }
+            terrainLift=Max(Min(rise,6f),MoveTowards(terrainLift,0,PresentationDelta*8));
+            if(terrainLift<.001f)return;
+            var look=eye+lens.transform.forward*Vector3.Distance(eye,focus);
+            eye.y+=terrainLift;
+            lens.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(look-eye));
+        }
         void DrawRoll(float x,float h,BattlePlayer me)
         {
             if(me.Hp<=0 || battle.Winner>=0)return;
@@ -339,6 +362,11 @@ namespace ChudSelect.Frontend
             if(battle.Winner<0)market.Draw(battle,w,h);
             if(Event.current.type!=EventType.Repaint || market.Open && battle.Winner<0)
             {GUI.matrix=saved;GUI.color=color;return;}
+            if(battle.Titan && battle.Mutating && battle.Winner<0)
+            {
+                Caption(x,38,540,"CHUDDLE   •   THE SECOND CLAW AWAKENS",Gold,18);
+                GUI.matrix=saved;GUI.color=color;return;
+            }
             if(scoreVisible)
             {
                 DrawScoreboard(w,h);
@@ -396,9 +424,10 @@ namespace ChudSelect.Frontend
                 own.DrawCigaretteHud(w,h,me.RollCooldown>0 || battle.Drill!=0);
             DrawLoadout(w,h,me);
             DrawRoll(x,h,me);
-            damageBursts.Hitmarker(me,w,h);
+            if(me.Hp>0 && battle.Winner<0)damageBursts.Hitmarker(me,w,h);
             if(own.SwordState!=null)vine.Draw();
-            if(battle.Winner>=0||me.Respawn>0)
+            if(battle.Titan && battle.Winner<0)RescueHud(w,h);
+            if(battle.Winner>=0||!battle.Titan && me.Respawn>0)
             {
                 Box(x,h*.4f,430,68,Ink);
                 Label(x,h*.4f+12,420,battle.Winner>=0?(battle.Winner==me.Team?"VICTORY":"DEFEAT"):

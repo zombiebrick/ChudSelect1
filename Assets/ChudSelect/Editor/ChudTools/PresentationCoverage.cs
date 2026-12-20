@@ -96,10 +96,13 @@ namespace ChudSelect.Editor
                 if(scene!=Entry)report.AppendLine("REVIEW Unregistered scene "+scene);
             Check(report,"Maple cutout",()=>Asset<Texture2D>("Titan/October"));
             Check(report,"Maple shader",()=>Asset<Shader>("Titan/Maple"));
+            Check(report,"Claw muscle atlas",()=>Asset<Texture2D>("Titan/SystolePaint"));
+            Check(report,"Claw material",()=>Asset<Shader>("Titan/Vespers"));
+            Check(report,"Ravine material",()=>Asset<Shader>("Titan/Schist"));
             Check(report,"Brood face paint",()=>Asset<Texture2D>("Titan/BroodFace"));
             foreach(string key in new[]{"Hall","SkyIsles","Kacper/titan","Titan/Reach"})
                 Check(report,"Stage resource / "+key,()=>Asset<TextAsset>(key));
-            foreach(string key in new[]{"Aram/Parish","Titan/Abbey","Titan/Escarpment","Titan/Caldera","Titan/Bell","Titan/City","Titan/Shell","Titan/Claw","Titan/Relic","Titan/Splinters","Titan/Hatchling","Titan/Oculus","Titan/Precinct","Titan/Fault","Titan/Basin","Titan/Keep","Titan/Ward","Titan/Keystone","Titan/Talon","Titan/Autumn","Titan/CastlePassage"})
+            foreach(string key in new[]{"Aram/Parish","Titan/Abbey","Titan/Escarpment","Titan/Caldera","Titan/Bell","Titan/City","Titan/Shell","Titan/Claw","Titan/Relic","Titan/Splinters","Titan/Hatchling","Titan/Oculus","Titan/Precinct","Titan/Fault","Titan/Basin","Titan/Keep","Titan/Ward","Titan/Keystone","Titan/Talon","Titan/Autumn","Titan/CastlePassage","Titan/Ravine"})
                 Check(report,"Map model / "+key,()=>Asset<GameObject>(key));
             return report.ToString();
         }

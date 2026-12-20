@@ -175,7 +175,7 @@ static partial class OnlineChecks
             Check(sim[4].Players.Count==6 && sim[4].Ready && sim[4].Players[5].Bot,"full ARAM group and balancing AI");
             Check(sim[4].Units[6].Z> -78 && sim[4].Units[6].Champion=="chuddle" && sim[4].Units[7].Champion=="knight","six actor wave snapshot");
         }
-        else if(mode=="titan")Check(sim[4].Ready && sim[4].Titan && sim[4].HuntTick>100 && sim[4].Claw.MaxHp==5020,"five hunters share titan clock and armour");
+        else if(mode=="titan")Check(sim[4].Ready && sim[4].Titan && sim[4].HuntTick>100 && sim[4].Claw.MaxHp==9600,"five hunters share titan clock and armour");
         Check(sim[0].Players.TrueForAll(p=>p.Id==0 || p.Damage==0),"malformed inputs ignored");
         if(mode=="titan")
         {
@@ -196,95 +196,29 @@ static partial class OnlineChecks
         }
         for(int i=0;i<5;i++) { sim[i].Dispose();party[i].Dispose(); }
     }
-    static void Pursuit()
+    static void RescueChecks()
     {
-        // Each wound and the cut timestamp must reach a guest without
-        // consuming a separate event packet.
-        Start("titan","pickle","rat");
-        Pump(160-a.HuntTick);
-        a.Players[1].X=a.Limbs[0].X;
-        a.Players[1].Z=a.Limbs[0].Z-1.5f;
-        Pump(115,attack:true,guestYaw:0);
-        Pump(12);
-        Check(a.Severed(0) && b.Severed(0) && a.CutTick(0)==b.CutTick(0) && b.Limbs[0].Hp==0 &&
-              b.Wound(0)==3 && b.LoadedLeg(1),"sever persists on host and guest");
-        End();
-        // Isolate a side joint from the main impact. Only the guest issues attacks.
         Start("titan","rat","pickle");
-        Pump(160-a.HuntTick);
-        var guestHunter=a.Players[1];
-        guestHunter.X=a.Limbs[0].X;
-        guestHunter.Z=a.Limbs[0].Z-1.5f;
-        Pump(55,attack:true,guestYaw:0);
-        Pump(100,guestYaw:0);
-        Check(a.HuntTick<360 && a.Claw.Hp<a.Claw.MaxHp && b.Claw.Hp==Math.Ceiling(a.Claw.Hp) &&
-              a.JointLift(0)>0 && b.JointLift(0)>0 && b.Me.Damage>0,"guest wounds and lifts a joint before first claw");
-        // The low-HP fixture checks the win path, not full-fight balance.
-        a.Claw.Hp=1;
-        guestHunter.X=a.Limbs[1].X;
-        guestHunter.Z=a.Limbs[1].Z-1.5f;
-        Pump(60,guestYaw:0);
-        Pump(80,skill:1,guestYaw:0);
-        Check(a.Winner==0 && b.Winner==0 && b.Claw.Hp==0,"guest joint finisher wins on both peers");
+        var ally=a.Players[1];
+        ally.X=-8;ally.Z=4;
+        Pump(32);
+        Check(ally.Hp==0 && b.Me.Hp==0 && b.Winner<0 && Math.Abs(b.Me.X+4.15f)<.02f,"guest falls and waits on a safe bank");
+        Pump(300);
+        Check(ally.Hp==0 && b.Me.Hp==0 && a.Winner<0,"no timed respawn in co-op");
+        a.Me.X=ally.X;a.Me.Z=ally.Z-1;
+        Pump(48);
+        Check(ally.Respawn>.6f && b.Me.Respawn>.55f && ally.Hp==0,"nearby ally builds replicated rescue progress");
+        a.Me.X=0;Pump(36);
+        Check(ally.Respawn==0 && b.Me.Respawn==0,"leaving rescue decays progress");
+        a.Me.X=ally.X;Pump(128);
+        Check(ally.Hp>0 && ally.Hp<ally.MaxHp && b.Me.Hp>0 && ally.Deaths==1 && ally.Respawn==0,"friend rescued in place");
         End();
-        foreach(bool evade in new[]{true,false})
-        {
-            Start("titan","rat","pickle");
-            // Keep both hunters still on opposite flanks. The first attacker
-            // targets the host, leaving the second pincer to seize the guest.
-            guestHunter=a.Players[1];
-            guestHunter.X=28;guestHunter.Z=-4;
-            Pump(590-a.HuntTick);
-            Check(a.TargetId==a.Me.Id && a.HookMode==2 && a.HookAt>a.HuntTick &&
-                  b.HookAt==a.HookAt && b.HookSide==-a.Side,"opposite claw hunts stationary guest");
-            Pump(-a.HookAge-14);
-            Check(Math.Abs(b.HookX-guestHunter.X)<.1f && Math.Abs(b.HookZ-guestHunter.Z)<.1f,"guest sees locked grab point");
-            float hp=guestHunter.Hp;
-            Pump(26,guard:evade);
-            if(evade)
-                Check(guestHunter.Hp==hp && a.HookVictim==0 && b.HookVictim==0 && a.Claw.MaxHp==a.Claw.Hp &&
-                      b.Claw.Hp==a.Claw.Hp,"guest evades second pincer without free counter damage");
-            else
-            {
-                Check(guestHunter.Hp<hp && a.HookVictim==guestHunter.Id && b.HookVictim==b.Me.Id &&
-                      Math.Abs(guestHunter.X-28)>1,"guest caught and dragged");
-                Pump(12,hop:true);
-                Check(a.HookAge<36 && a.HookVictim==0 && b.HookVictim==0 && Math.Abs(guestHunter.X-28)<7,
-                      "guest jumps free before full drag");
-            }
-            // Keep the same prey eligible. Run after evading to bait a rake.
-            a.Me.Hp=0;a.Me.Respawn=30;
-            Pump(820-a.HuntTick);
-            Pump(875-a.HuntTick,z:evade?1:0);
-            Check(a.HookAt>a.HuntTick && a.HookMode==(evade?1:2) && b.HookMode==a.HookMode,
-                  evade?"rake after guest evades grab":"repeat successful grab");
-            if(evade)
-            {
-                int count=a.Scars.Count;
-                Pump(48-a.HookAge);
-                Check(a.Scars.Count>=count+7 && b.Scars.Count==a.Scars.Count,"rake cuts a replicated trench");
-            }
-            End();
-        }
-        foreach(bool evade in new[]{true,false})
-        {
-            Start("titan","rat","pickle");
-            Pump(565-a.HuntTick);
-            guestHunter=a.Players[1];
-            guestHunter.X=40;guestHunter.Z=24;guestHunter.Deck=10;
-            Pump(30);
-            Check(a.HookMode==3 && a.HookAt>a.HuntTick && a.RuinTick[10]==0,"crusher over intact rampart");
-            Pump(-a.HookAge-14);
-            Pump(26,guard:evade);
-            Check(a.RuinTick[10]>0 && b.RuinTick[10]==a.RuinTick[10],"crusher destroys rampart even through roll");
-            Check(a.Scars.Count==b.Scars.Count && b.ScarHeight(40,24)<-.9f,"crusher crater persists through roll");
-            {
-                Pump(12);
-                Check(a.Limbs[4].Deck<-.9f && Math.Abs(a.Limbs[4].Deck-b.Limbs[4].Deck)<.02f,
-                      "crusher hitbox follows shattered rampart on both peers");
-            }
-            End();
-        }
+        Start("titan","rat","pickle");
+        a.Me.X=8;a.Me.Z=-6;Pump(28);
+        Check(a.Me.Hp==0 && b.Players[0].Hp==0 && a.Winner<0,"host can fall too");
+        a.Players[1].X=a.Me.X;a.Players[1].Z=a.Me.Z+1;Pump(132);
+        Check(a.Me.Hp>0 && b.Players[0].Hp>0,"guest can rescue host");
+        End();
     }
     static void Main()
     {
@@ -1018,46 +952,52 @@ static partial class OnlineChecks
         Pump(338);
         Check(a.EnteringCourt && b.EnteringCourt && a.Me.Z==-14 && b.Me.Z==-14 && a.Me.Hp==a.Me.MaxHp,"party assembled for sky reveal");
         Pump(205);
-        Check(!a.EnteringCourt && !b.EnteringCourt && a.Limbs[0].Hp>0 && b.Limbs[0].Hp>0,"control returned before tower falls");
+        Check(!a.EnteringCourt && !b.EnteringCourt && a.Limbs[0].Hp==0 && b.Limbs[0].Hp==0,"control returned before tower falls");
         End();
-        Pursuit();
+        RescueChecks();
         Start("titan","rat","pickle");
         a.Players[1].X=0;a.Players[1].Z=24;a.Players[1].Deck=6;
         Pump(478+SharedBattle.Prelude);
         Check(a.TargetId==b.Me.Id && b.TargetId==a.TargetId && b.AimY==6 && b.Me.Deck==6,"exposed guest targeted on cathedral roof");
         Pump(92);
-        Check(a.Scars.Count==2 && b.Scars.Count==2 && b.Scars[0].Tick==360 &&
-              b.ScarHeight(-23,13)<-1 && b.ScarHeight(-23+4.8f,13)>.39f,"bell crater and raised rim persist on guest");
+        Check(a.Scars.Count>=2 && b.Scars.Count==a.Scars.Count && b.Scars[0].Tick==360 &&
+              b.ScarHeight(-23,13)-SharedBattle.Relief(-23,13)<-1 && b.ScarHeight(-23+4.8f,13)-SharedBattle.Relief(-23+4.8f,13)>.39f,"bell crater and raised rim persist on guest");
         Pump(30);
         Check(a.RuinTick[2]==a.Impact && b.RuinTick[2]==a.Impact && b.Me.Deck<-.9f &&
               Math.Abs(b.Me.Deck-b.ScarHeight(0,24))<.01f,"church destruction and descent replicated");
         a.Me.X=a.AimX;a.Me.Z=a.AimZ-1;
-        float beforeCut=a.Claw.Hp;
+        float beforeCut=a.ShellHealth;
         Pump(20,hostAttack:true);
-        Check(a.Claw.Hp<beforeCut && b.Claw.Hp==a.Claw.Hp,"direct counterattack and guest health");
-        Pump(43);
-        for(int i=0;i<20;i++){a.Me.Z+=.1f;Pump(1);}
-        Pump(14);
-        Check(a.TargetId==a.Me.Id && b.TargetId==a.Me.Id,"counterattack draws Chuddle away from guest");
-        Check(a.Heading!=0 && a.Heading==b.Heading && a.SweepWidth==b.SweepWidth && a.SlamRadius==b.SlamRadius,"adapted attack geometry replicated");
+        Check(a.ShellHealth<beforeCut && Math.Abs(b.ShellHealth-a.ShellHealth)<.005f,"direct counterattack and guest health");
+        Check(a.Exposed && b.Exposed && a.HookAt==0 && b.HookAt==0,"embedded claw remains accessible without detached attacks");
         End();
         Start("titan","rat","pickle");
         Check(a.Titan && b.Titan && a.Me.Team==b.Me.Team && RejectsShop(a),"hunters share a team and base kits");
-        Pump(550+SharedBattle.Prelude);
-        Check(b.Brood[0].Born==400 && b.Brood[0].Hp>0 && Math.Abs(a.Brood[0].Z-b.Brood[0].Z)<1,"guest receives hatchlings");
-        Check(a.Exposed && b.Exposed && a.Me.Hp<a.Me.MaxHp && a.AimZ==b.AimZ,"first targeted sweep replicated");
-        a.Claw.Hp=a.Claw.MaxHp*.60f;
-        Pump(36,hostAttack:true);
-        Check(a.RelicTick>0 && b.RelicTick==a.RelicTick && b.Winner<0,"broken armour reveals optional blessing");
-        a.Players[1].X=0;a.Players[1].Z=17;
-        Pump(10);
-        Check(b.BlessingTick>0 && a.Winner<0 && b.Winner<0,"guest pickup empowers team without ending hunt");
-        a.Claw.Hp=a.Claw.MaxHp*.25f;
-        Pump(38,hostAttack:true);
-        Check(b.FrenzyTick>0 && b.Winner<0,"final frenzy starts at quarter health");
-        a.Claw.Hp=1;
-        Pump(65,hostAttack:true);
-        Check(a.Winner==0 && b.Winner==0 && b.Claw.Hp==0,"only a killing blow defeats Chuddle");
+        Pump(590-a.HuntTick);
+        Check(a.Exposed && b.Exposed && a.Me.Hp<a.Me.MaxHp && a.AimZ==b.AimZ,"first plunge replicated");
+        Check(Array.Exists(b.Brood,q=>q.Hp>0 && q.Born>a.Impact),"guest receives embedded-claw swarm");
+        for(int phase=0;phase<2;phase++)
+        {
+            a.Me.X=a.AimX;a.Me.Z=a.AimZ-1.5f;
+            for(int tick=0;tick<160 && !a.ShellOpen;tick++)Pump(1,hostAttack:true);
+            Pump(7);
+            Check(a.ShellOpen && b.ShellOpen && a.FleshHealth==1 && b.FleshHealth==1 &&
+                  a.PlateHealth(0)==0 && b.PlateHealth(0)==0 && b.PlateHealth(7)==1,
+                  "independent crack and intact upper arm on both peers");
+            Pump(20);
+            a.Me.X=a.AimX;a.Me.Z=a.AimZ-1.5f;
+            a.Claw.Hp=(phase==0?a.Claw.MaxHp*.5f:0)+1;
+            Pump(10,hostAttack:true);
+            if(phase==0)
+            {
+                Check(a.Mutating && b.Mutating && !b.Exposed && a.Winner<0 && b.Side==-1,"first claw destroyed triggers mutation");
+                Pump(182);
+                Check(!a.Mutating && !b.Mutating && a.ShellHealth==1 && b.ShellHealth==1,"second shell intact");
+                Pump(28-a.Age);
+                Check(a.Exposed && b.Exposed && b.SecondClaw,"mutated claw lands");
+            }
+        }
+        Check(a.Winner==0 && b.Winner==0 && b.Claw.Hp==0,"second claw destroyed ends fight");
         RetryHunt();
         End();
         Start("titan","rat","pickle");
@@ -1080,7 +1020,7 @@ static partial class OnlineChecks
         End();
         GuestCoverage();
         Start("titan","rat","pickle");
-        Pump(550+SharedBattle.Prelude);
+        Pump(590-a.HuntTick);
         Check(a.Exposed && b.Exposed,"shared opening before disconnect");
         guest.Leave();
         for(int i=0;i<90 && a.Players.Count>2;i++)

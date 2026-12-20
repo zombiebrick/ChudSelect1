@@ -101,7 +101,7 @@ namespace ChudSelect.Frontend
             ScoreText(55,y+37,26,p.Level.ToString(),Gold,12);
             string hero=FrontDoor.ScoreHero(p.Champion);
             ScoreText(87,y+6,154,p.Name,self?Gold:Parchment,16,true);
-            ScoreText(87,y+27,155,alive?hero:hero+"   "+CeilToInt(p.Respawn)+"s",alive?ScoreMute:Enemy,13,true);
+            ScoreText(87,y+27,155,alive?hero:battle.Titan?hero+"   DOWN":hero+"   "+CeilToInt(p.Respawn)+"s",alive?ScoreMute:Enemy,13,true);
             Box(161,y+51,148,4,ScoreBlack);
             float hp=148*Clamp01(p.Hp/HealthScale(p));
             if(hp>0)Box(87+hp/2,y+51,hp,4,team);
@@ -157,7 +157,7 @@ namespace ChudSelect.Frontend
         void PracticeRow(BattlePlayer p,float y)
         {
             var b=p.Build;
-            string state=p.Hp<=0?(battle.Titan && p.Id==0?"Slain":"Respawning"):ControlState(p);
+            string state=p.Hp<=0?(battle.Titan?(p.Id==0?"Slain":"Downed"):"Respawning"):ControlState(p);
             if(state=="")state=p.Canopy>0?"Leafburst":p.Burn>0?"Burning":p.Slow>0?"Slowed":p.Shield>0?"Shielded":"Ready";
             ScoreText(410,y+19,76,p.Hits.ToString("N0"),Parchment,15);
             ScoreText(492,y+19,190,CeilToInt(p.Hp)+" / "+CeilToInt(p.MaxHp),Ally,15);

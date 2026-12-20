@@ -23,18 +23,16 @@ class HuntRoutes
         }
         if(args.Length==1 && args[0]=="compare")
         {
-            // Pair the same champion, route origin and defensive timing. Only
-            // the decision to switch away from an unavailable leg differs.
-            Console.WriteLine("hero route result seconds firstHitTick preTowerDamage hp bossHp rakes grabs crushers slamDodges maxDeck startLeg rollLead");
+            Console.WriteLine("hero route result seconds firstHitTick hp bossHp mutationTicks slamDodges peakBrood startSide rollLead");
             foreach(string id in PartySession.Heroes)
                 foreach(int start in new[]{0,1})
                     foreach(int lead in new[]{4,8,11,16,20})
                         foreach(string route in new[]{"duel","switch"})Run(id,route,start,lead,true);
             return;
         }
-        Console.WriteLine("hero route result seconds firstHitTick preTowerDamage hp bossHp rakes grabs crushers slamDodges maxDeck");
+        Console.WriteLine("hero route result seconds firstHitTick hp bossHp mutationTicks slamDodges peakBrood");
         foreach(string id in PartySession.Heroes)
-            foreach(string route in new[]{"primary","duel","roofs","switch"})Run(id,route);
+            foreach(string route in new[]{"primary","duel","climb","switch"})Run(id,route);
     }
 
     static void ClawRun(string id)
@@ -80,7 +78,7 @@ class HuntRoutes
                 b.ChooseHunt(trial);
                 b.BeginProcession();
                 if(b.Trial!=trial || p.X!=b.GateX || p.Z!=b.GateZ ||
-                    p.Deck!=b.WalkingFloor(p.X,p.Z))fail("invalid entry");
+                    Abs(p.Deck-b.WalkingFloor(p.X,p.Z))>.0001f)fail("invalid entry");
                 for(int n=0;b.EnteringCourt && n<600;n++)b.Step(1f/60,0,0,0,false,false,false,0);
                 if(b.EnteringCourt || b.HuntTick!=112)fail("failed handoff");
                 int ticks=0,kills=0,peak=0,burst=0,charge=0,spent=0,dodges=0;
@@ -197,82 +195,61 @@ class HuntRoutes
             {
                 var p=b.Me;
                 if(!b.Ready || p.Champion!=id)throw new Exception("Invalid solo setup");
-                int first=-1,tick=0,grab=0,dodges=0,prev=0,held=0,leg=route=="roofs"?2:start;
-                int cut=0,wounds=0;
-                float pre=0,height=0;int rake=0,crush=0;
-                bool approach=route=="roofs",last=false;
-                while(b.Winner<0 && tick<7200)
+                int first=-1,tick=0,dodges=0,mutation=0,peak=0;
+                bool last=false,opened=false,second=false,rode=false;
+                while(b.Winner<0 && tick++<7200)
                 {
-                    tick++;
-                    if(tick==1){b.Step(1f/60,0,0,0,false,false,false,0);continue;}
-                    if(route=="switch" && b.Limbs[leg].Hp<=0 && b.HuntTick>=132 &&
-                        !b.Severed(leg^1) && b.Limbs[leg^1].Hp>0)leg^=1;
-                    // Keep the fixed-leg strategy during ordinary lifts. Only
-                    // retire a target permanently once the limb is gone.
-                    if(route!="sever" && b.Severed(leg))
+                    bool primary=route=="primary";
+                    bool climb=route=="climb" && b.Exposed;
+                    // Approach the walkable tip before steering toward the outer plate.
+                    bool retreat=climb && b.Age>b.ExposureTicks-65;
+                    bool mount=climb && (!p.RidingTine || retreat);
+                    float tx=retreat?b.AimX-b.Side:mount?b.AimX+b.Side*.42f:climb?b.PlateX(2):b.PlateHealth(1)==0?b.PlateX(1):b.PlateX(0);
+                    float tz=b.AimZ;
+                    bool attackable=b.Exposed;
+                    int living=0;
+                    float nearest=b.Exposed?(route=="switch"?5:2.7f):12;
+                    foreach(var q in b.Brood)
                     {
-                        int next=-1;
-                        for(int i=1;i<=3;i++)
-                        {
-                            int candidate=leg^i;
-                            if(b.Severed(candidate))continue;
-                            if(next<0 || b.Limbs[candidate].Hp>0)next=candidate;
-                            if(b.Limbs[candidate].Hp>0)break;
-                        }
-                        if(next>=0)leg=next;
+                        if(q.Hp<=0)continue;
+                        living++;
+                        float distance=(float)Sqrt(Pow(q.X-p.X,2)+Pow(q.Z-p.Z,2));
+                        if(distance>=nearest || primary || climb || route=="climb" && b.InRavine((q.X+p.X)/2,(q.Z+p.Z)/2))continue;
+                        nearest=distance;
+                        tx=q.X;tz=q.Z;attackable=true;
                     }
-                    var q=!b.Severed(leg) || route=="sever"?b.Limbs[leg]:
-                        b.Exposed?b.Claw:b.Limbs[4].Hp>0?b.Limbs[4]:p;
-                    if(approach && p.X< -39 && p.Z< -33)approach=false;
-                    float dx=approach?-40-p.X:q.X-p.X,dz=approach?-34-p.Z:q.Z-p.Z;
+                    if(b.Exposed)peak=Max(peak,living);
+                    if(route=="climb" && !climb && Math.Abs(p.X)>3.5f){tx=0;tz=p.Z;attackable=true;}
+                    float dx=tx-p.X,dz=tz-p.Z;
                     float r=(float)Sqrt(dx*dx+dz*dz);
                     float yaw=(float)(Atan2(dx,dz)*180/PI);
-                    bool primary=route=="primary";
                     bool threat=b.Strike>0 && b.Age==-lead && b.Danger(p.X,p.Z);
-                    bool danger=b.HookAt>0 && b.HookAge==-9;
-                    bool roll=!primary && p.RollCooldown==0 && (threat || danger || b.Backlash && !b.EvadedSlam(p) && tick%3==0 && Abs(b.WaveRadius-Sqrt(Pow(p.X-b.AimX,2)+Pow(p.Z-b.AimZ,2)))<.9);
-                    bool moving=r>(approach?.22f:1.4f);
-                    bool inRange=q!=p && !approach && r<3 && q.Hp>0;
-                    int skill=0;
-                    if(!primary && !roll && inRange && tick%15==0 && p.Cd[1]<=0)skill=1;
-                    bool attack=!roll && inRange && skill==0 && (primary || tick%32<27);
-                    bool leap=!primary && held>=9;
-                    b.Step(1f/60,moving?dx/r:0,moving?dz/r:0,yaw,attack,moving,leap,skill,click:attack&&!last,guard:roll);
-                    if(route=="sever")
+                    bool roll=!primary && p.RollCooldown==0 && threat;
+                    bool moving=attackable && r>(mount?.08f:1.35f);
+                    bool ready=attackable && !mount && r<(climb?1.6f:3) && (b.Age>=0 || b.Age< -90);
+                    int skill=!primary && ready && tick%15==0 && p.Cd[1]<=0?1:0;
+                    bool attack=ready && skill==0 && (primary || tick%32<27);
+                    b.Step(1f/60,roll?0:moving?dx/r:0,roll?(start==0?-1:1):moving?dz/r:0,yaw,attack,moving,false,skill,click:attack&&!last,guard:roll);
+                    if(p.RidingTine && Math.Abs(p.X-b.AimX)>8)rode=true;
+                    if(route=="climb" && b.Mutating && (p.RidingTine || b.InRavine(p.X,p.Z)))throw new Exception("unsafe dismount");
+                    if(b.HookAt>0 || Array.Exists(b.Limbs,x=>x.Hp>0))throw new Exception("phantom limb");
+                    if(b.Mutating)
                     {
-                        int stage=b.Wound(leg);
-                        if(stage<wounds || stage>3)throw new Exception($"{id} invalid wound transition {wounds} to {stage}");
-                        if(cut==0 && b.Severed(leg))
-                        {
-                            cut=b.CutTick(leg);
-                            if(cut!=b.HuntTick || stage!=3 || wounds==0 || first<0)
-                                throw new Exception($"{id} premature cut at {cut}, stage {wounds} to {stage}");
-                        }
-                        wounds=stage;
-                        if(cut>0)
-                        {
-                            if(!b.Severed(leg) || b.CutTick(leg)!=cut || q.Hp>0 || b.StompIn(leg)>0 || b.JointLift(leg)>0)
-                                throw new Exception($"{id} severed leg active at {b.HuntTick}");
-                            // Stay beside the stump longer than a full lift and return.
-                            if(b.HuntTick-cut>=300)
-                            {
-                                Console.WriteLine($"PASS {id} leg={leg} first={first} cut={cut} untargetable through {b.HuntTick}");
-                                return;
-                            }
-                        }
+                        if(b.Exposed || b.Claw.Hp!=b.Claw.MaxHp*.5f || !opened)throw new Exception("mutation bypass");
+                        mutation++;
                     }
-                    last=attack;height=Max(height,p.Deck);
-                    if(b.HuntTick<360)pre=b.Claw.MaxHp-b.Claw.Hp;
-                    if(first==-1 && p.Damage>0)first=b.HuntTick;
-                    if(b.HookAt>0 && b.HookAt!=prev){prev=b.HookAt;if(b.HookMode==1)rake++;if(b.HookMode==3)crush++;}
-                    held=b.HookVictim==p.Id?held+1:0;
-                    if(held==1)grab++;
-                    if(b.Age==0 && b.EvadedSlam(p))dodges++;
+                    if(!b.SecondClaw && b.ShellOpen)opened=true;
+                    if(b.SecondClaw && b.ShellOpen)second=true;
+                    if(b.Exposed && Abs(b.Claw.X-b.AimX)>.01f)throw new Exception("contact shifted shared claw");
+                    if(first<0 && b.Claw.Hp<b.Claw.MaxHp)first=b.HuntTick;
+                    if(b.Age==0 && b.EvadedSlam(p) && !b.Mutating)dodges++;
+                    last=attack;
                 }
-                if(route=="sever")throw new Exception($"{id} ended at {b.HuntTick}, wounds={wounds}, cut={cut}, winner={b.Winner}");
-                Console.WriteLine($"{id} {route} {(b.Winner==0?"won":b.Winner==1?"lost":"timeout")} {tick/60f:0.0} {first} {pre:0} {p.Hp:0} {b.Claw.Hp:0} {rake} {grab} {crush} {dodges} {height:0.0}"+(compare?$" {start} {lead}":""));
+                if(b.Winner==0 && (mutation!=SharedBattle.MutationTicks || !second || peak<1))throw new Exception("missing phase");
+                if(route=="climb" && (!rode || b.Winner!=0))throw new Exception($"Failed climb {id} mounted={rode}");
+                if(route=="sever" && b.Winner!=0)throw new Exception($"Failed claw sever {id}: {b.Claw.Hp} HP, {mutation} mutation ticks");
+                Console.WriteLine($"{id} {route} {(b.Winner==0?"won":b.Winner==1?"lost":"timeout")} {tick/60f:0.0} {first} {p.Hp:0} {b.Claw.Hp:0} {mutation} {dodges} {peak}"+(compare?$" {start} {lead}":""));
             }
         }
     }
 }
-

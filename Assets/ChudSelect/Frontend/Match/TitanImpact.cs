@@ -127,7 +127,7 @@ namespace ChudSelect.Frontend
                 vertices.Clear();uv.Clear();triangles.Clear();colors.Clear();offset.Clear();
                 var origin=new Vector3(b.AimX,Max(0,b.AimY)+.75f,b.AimZ);
                 if(b.Strike==0)origin.y=12;
-                if(b.Catcher==0)Scatter(origin,b.Age,b.Strike==0,b.Side,b.Strike==0?1.55f:1.16f);
+                if(!b.Mutating && b.Catcher==0)Scatter(origin,b.Age,b.Strike==0,b.Side,b.Strike==0?1.55f:1.16f);
                 if(b.HookAt>0)Scatter(new Vector3(b.HookX,b.HookY+.6f,b.HookZ),b.HookAge,false,b.HookSide,.72f);
                 if(b.Age>=-96 && b.Age<40){
                     for(int i=0;i<52;i++){
@@ -248,9 +248,24 @@ namespace ChudSelect.Frontend
         }
 
         // Baseline on spawn. A single sweep can hit several targets in a snapshot.
+        int shellSplit;
+        bool firstTorn,lastTorn;
         void Contacts(SharedBattle b,int now)
         {
             bool cut=false;
+            if(b.Trial==0)
+            {
+                bool torn=(b.SecondClaw && !firstTorn) || (b.Winner==0 && !lastTorn);
+                int mask=0;
+                for(int i=0;i<SharedBattle.ShellSections;i++)if(b.PlateHealth(i)<=.001f)mask|=1<<i;
+                cut=torn || (mask&~shellSplit)!=0;
+                firstTorn=b.SecondClaw;lastTorn=b.Winner==0;shellSplit=mask;
+                if(cut && previous!=int.MinValue)
+                {
+                    stone.PlayOneShot(carapace,torn?.38f:.57f);
+                    if(wound)pressure.PlayOneShot(wound,torn?.74f:.46f);
+                }
+            }
             for(int i=0;i<lastCut.Length;i++)
             {
                 int tick=b.CutTick(i);
@@ -409,6 +424,12 @@ namespace ChudSelect.Frontend
             }
             // A low rolling resonance precedes the ridge moving, followed by
             // the sharper crack of stone as the head lifts out of the bank.
+            if(b.Mutating && Crossed(b.FrenzyTick+52))stone.PlayOneShot(collapse,.68f);
+            if(b.ShellOpen && b.Exposed && bedrock){
+                int interval=b.SecondClaw?38:54;
+                int beat=now/interval*interval;
+                if(Crossed(beat+6) || Crossed(beat+17))wind.PlayOneShot(bedrock,.17f);
+            }
             if(Crossed(-154) && breath)undertow.PlayOneShot(breath,.28f);
             if(Crossed(-94) && bedrock)pressure.PlayOneShot(bedrock,.33f);
             if(Crossed(30-SharedBattle.Prelude))wind.PlayOneShot(bell,.23f);
@@ -419,13 +440,13 @@ namespace ChudSelect.Frontend
                     if(Crossed(b.Impact+age) && b.Age-age<5)Intake(b,age);
             if(Crossed(b.Impact-16) && now<b.Impact)pressure.PlayOneShot(air,.28f);
             if(Crossed(b.Impact) && b.Catching)stone.PlayOneShot(bedrock,.34f);
-            if(Crossed(b.Impact) && !b.Catching)
+            if(Crossed(b.Impact) && !b.Catching && !b.Mutating)
             {
                 stone.PlayOneShot(slam,.78f);
                 BreakGround(b);
                 Plume(b.AimX,b.AimZ,b.SweepAttack?2:4,false);
             }
-            if(Crossed(b.Impact+11) && b.Catcher==0)wind.PlayOneShot(bedrock,.19f);
+            if(!b.Mutating && Crossed(b.Impact+11) && b.Catcher==0)wind.PlayOneShot(bedrock,.19f);
             if(Crossed(360))Fall(-23,13,3);
             for(int i=0;i<12;i++)if(b.RuinTick[i]>0 && Crossed(b.RuinTick[i]))
                 Fall(SharedBattle.SiteX(i),SharedBattle.SiteZ(i),3);

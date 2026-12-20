@@ -53,7 +53,7 @@ namespace ChudSelect.Editor
             public float lightWeight,inhaleWeight,drag,channel,rush,exhale,dig;
             public int pack;
             public bool divine;
-            public int roll,rollCooldown; public bool evading; public int mog,flex,clash,guard,blocks,stamina,lockout,attempts,defences,maceFrame,maceSwing; public float facing;
+            public float bossHp,shellRatio,fleshRatio; public int mutationAge; public int roll,rollCooldown; public bool evading; public int mog,flex,clash,guard,blocks,stamina,lockout,attempts,defences,maceFrame,maceSwing; public float facing;
             public float maxHp;
             public bool ok;
             public string result,hero,phase;
@@ -237,6 +237,10 @@ namespace ChudSelect.Editor
             var response=new Reply{cameraPitch=rotation.x,cameraYaw=rotation.y,cameraRoll=rotation.z,cameraFov=lens?lens.fieldOfView:0,mog=p?.MogTicks??0,flex=p?.FlexTicks??0,divine=p?.Divine??false,maceFrame=p?.MaceFrame??-1,maceSwing=p?.MaceSwing??0,facing=p?.Yaw??0,ok=ok,result=message,phase=Phase,frame=frame,
                 winner=arena?arena.WorkshopBattle?.Winner??-1:-1,huntTick=arena?arena.WorkshopBattle?.HuntTick??0:0,
                 attempts=arena?arena.WorkshopBattle?.Attempts??0:0,defences=arena?arena.WorkshopBattle?.Defences??0:0,
+                bossHp=arena?arena.WorkshopBattle?.Claw?.Hp??0:0,
+                shellRatio=arena?arena.WorkshopBattle?.ShellHealth??0:0,
+                fleshRatio=arena?arena.WorkshopBattle?.FleshHealth??0:0,
+                mutationAge=arena?arena.WorkshopBattle?.MutationAge??-1:-1,
                 roll=p?.RollTicks??0,rollCooldown=p?.RollCooldown??0,evading=p?.Evading??false,stamina=p?.GuardStamina??0,lockout=p?.GuardCooldown??0,blocks=arena?arena.BlockCues:0,clash=p?.ClashTicks??0,guard=p?.GuardTicks??0,hero=p?.Champion,hits=p?.Hits??0,hp=p?.Hp??0,maxHp=p?.MaxHp??0,damage=p?.Damage??0,
                 x=p?.X??0,y=p?.Y??0,z=p?.Z??0,deck=p?.Deck??0,
                 aimX=arena?arena.WorkshopBattle?.AimX??0:0,aimZ=arena?arena.WorkshopBattle?.AimZ??0:0,
@@ -298,12 +302,35 @@ namespace ChudSelect.Editor
             switch(q.command)
             {
                 case "run":
-                    if(!new[]{"idle","look","tap","hold","q","charge","e","c","r","jump","spin","drill","roll","block","gauntlet","crouch","win","lose","retry"}.Contains(q.action) ||
+                    if(!new[]{"idle","look","tap","hold","q","charge","e","c","r","jump","spin","drill","roll","block","gauntlet","crouch","win","lose","retry","plate","finishclaw","bank","strip"}.Contains(q.action) ||
                         q.ticks<1 || q.ticks>600 || Math.Abs(q.x)>1 || Math.Abs(q.z)>1)
                         throw new ArgumentException("Check action, ticks (1-600) and movement (-1 to 1)");
                     if((q.action=="win" || q.action=="lose") && (!arena.WorkshopBattle.Titan ||
                         arena.WorkshopBattle.EnteringCourt || arena.WorkshopBattle.Winner>=0))
                         throw new ArgumentException("Step into an active Titan court first");
+                    if(q.action=="strip" || q.action=="plate" || q.action=="finishclaw" || q.action=="bank")
+                    {
+                        var test=arena.WorkshopBattle;
+                        if(!test.Titan || test.Trial!=0 || test.EnteringCourt || test.Winner>=0 || test.Mutating)
+                            throw new ArgumentException("Requires an active standard hunt");
+                        if(q.action=="bank"){test.Me.X=0;test.Me.Z=-9;}
+                        else
+                        {
+                            if(!test.Exposed)throw new ArgumentException("Wait for the claw to land");
+                            if(q.action=="strip")
+                            {
+                                for(int i=0;i<SharedBattle.ShellSections;i++)test.WorkshopPlate(i,q.x==0?0:i==1 || i==4 || i==7?0:i==3?.45f:1);
+                                test.Me.X=test.AimX+test.Side*14;test.Me.Z=test.AimZ-14;
+                            }
+                            else
+                            {
+                                test.WorkshopPlate(0,q.action=="plate"?.004f:0);
+                                if(q.action=="finishclaw")test.Claw.Hp=(test.SecondClaw?0:test.Claw.MaxHp*.5f)+1;
+                                test.Me.X=test.AimX;test.Me.Z=test.AimZ-1.65f;
+                            }
+                        }
+                        test.Me.Deck=test.WalkingFloor(test.Me.X,test.Me.Z);
+                    }
                     if(q.action=="retry" && !arena.WorkshopBattle.RetryHunt())
                         throw new ArgumentException("Requires a completed Titan hunt");
                     film.Clear();filmStart=q.property=="film"?frame:-1;filmLast=frame;

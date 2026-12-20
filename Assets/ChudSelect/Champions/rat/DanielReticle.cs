@@ -24,14 +24,11 @@ namespace ChudSelect
             GUI.matrix=saved;
         }
 
-        internal static void AimCorners(float x,float y,float radius,Color edge)
+        internal static void AimMark(float x,float y,bool hit,Color tint)
         {
-            // Four open corners leave the target visible at the centre of the screen.
-            for(int i=0;i<4;i++)
-            {
-                float a=45+90*i;
-                TickMark(x+Cos(a*Deg2Rad)*radius,y+Sin(a*Deg2Rad)*radius,a+90,-6,12,2.4f,edge);
-            }
+            float length=hit?20:13;
+            for(int i=0;i<2;i++)
+                TickMark(x,y,(hit?45:0)+90*i,-length*.5f,length,hit?2.6f:1.8f,tint);
         }
 
         static void BiteFlash(float x,float y,float force,int count)
@@ -76,8 +73,7 @@ namespace ChudSelect
             bool ready=inRange && k.Q<=0 && !dig;
             Color edge=dig?Gold:ready?(stacks==3?Gold:Mint):White;
             float recoil=Clamp01(k.AutoDelay/k.Period);
-            float radius=16+recoil*4;
-            AimCorners(x,y,radius,edge);
+            if(!arena)AimMark(x,y,k.Feedback>.29f,k.Feedback>.29f?Gold:edge);
             if(dig)
             {
                 float left=Clamp01(k.Dig/(k.Hyper?.2f:2));
@@ -96,15 +92,6 @@ namespace ChudSelect
             if(k.AutoDelay>0) Gauge(x-19,y+18,38,4,1-recoil,Gold);
             float remaining=biteUntil-Time.time;
             bool chomp=remaining>0;
-            float impact=Max(DanielBeat.Compression(k),Clamp01((k.Feedback-.245f)/.215f));
-            if(impact>0)
-            {
-                bool bite=k.LastSkill=="Chomp";
-                for(int i=0;i<4;i++)
-                    TickMark(x,y,45+90*i,9+(1-impact)*9,(bite?22:15)*Sqrt(impact),
-                        bite?7:5,bite?Gold:White);
-                Stamp(4,x-19,y-19,38,38,new Color(1,.59f,.19f,.47f*impact));
-            }
             if(chomp || k.Miss>0)
             {
                 float alpha=Clamp01((chomp?remaining:k.Miss)*7);

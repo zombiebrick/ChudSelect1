@@ -387,8 +387,7 @@ namespace ChudSelect.Frontend
                 if(id!=0)AramMarket.Icon(new Rect(u-22,top+2,44,44),id);
                 else RatHud.Stamp(2,u-9,top+15,18,18,Brass);
             }
-            if(p.Hp>0 && battle.Winner<0 && p.Champion!="rat")
-                RatHud.AimCorners(w*CombatHud.Centre,h*CombatHud.Centre,16,Color.white);
+
         }
     }
 }

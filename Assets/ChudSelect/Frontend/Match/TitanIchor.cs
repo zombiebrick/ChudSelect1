@@ -8,7 +8,7 @@ namespace ChudSelect.Frontend
     sealed class TitanIchor
     {
         struct Burst { public Vector3 at,axis; public int start; public float size; public bool cut; }
-        readonly Burst[] stains=new Burst[22],fountains=new Burst[4];
+        readonly Burst[] stains=new Burst[22],fountains=new Burst[6];
         int stainIndex;
         Camera view;
         // 0..3 walking legs, 4 free pincer, 5 embedded pincer.
@@ -78,6 +78,9 @@ namespace ChudSelect.Frontend
 
         float Trail(int tick)=>Lerp(chip,health,SmoothStep(0,1,InverseLerp(10,39,tick-lastLoss)));
 
+        int dripAt;
+        int opened,lastPlate;
+        bool firstTorn,lastTorn;
         void ReadHealth(SharedBattle b)
         {
             // Use only confirmed boss HP. Multiple contacts between snapshots
@@ -156,6 +159,28 @@ namespace ChudSelect.Frontend
         void ReadHits(SharedBattle b)
         {
             ReadHealth(b);
+            if(b.Trial==0)
+            {
+                bool first=b.SecondClaw && !firstTorn;
+                bool last=b.Winner==0 && !lastTorn;
+                int mask=0;
+                for(int i=0;i<SharedBattle.ShellSections;i++){
+                    if(b.PlateHealth(i)>.001f)continue;
+                    mask|=1<<i;
+                    float run=(i+.5f)*b.PlateLength;
+                    var split=new Vector3(b.PlateX(i),b.TineTop(run)-.16f,b.AimZ);
+                    if((opened&(1<<i))==0)Spray(split,b.HuntTick,1.22f,5,true);
+                    if(b.Exposed && (b.HuntTick+i*7)%23<3 && b.HuntTick>=dripAt){
+                        dripAt=b.HuntTick+5;
+                        Spray(split,b.HuntTick,.4f);
+                    }
+                }
+                if(first && b.MutationAge<16 || last){
+                    float run=((first?lastPlate:b.HitPlate)+.5f)*b.PlateLength;
+                    Spray(new Vector3(b.AimX+(first?run:-run),b.TineTop(run),b.AimZ),b.HuntTick,1.91f,5,true);
+                }
+                firstTorn=b.SecondClaw;lastTorn=b.Winner==0;opened=mask;lastPlate=b.HitPlate;
+            }
             bool hit=b.Claw.DamageSerial!=serial;
             serial=b.Claw.DamageSerial;
             int freshest=-1;
@@ -186,7 +211,11 @@ namespace ChudSelect.Frontend
             if(hit && b.Exposed)
             {
                 var spot=b.ContactPoint(b.Claw,b.Me.X,b.Me.Z);
-                Spray(b.OnTine?new Vector3(b.Me.X+b.Side*.65f,b.Me.Deck+.55f,b.Me.Z):new Vector3(spot.X+b.Side*.94f,b.AimY+1.8f,spot.Y),b.HuntTick,b.Claw.LastHeavy?1.4f:1.07f,5);
+                if(b.Trial==0){
+                    float run=(b.HitPlate+.5f)*b.PlateLength;
+                    float z=Clamp(b.Me.Z-b.AimZ,-Min(3,run*.31f),Min(3,run*.31f));
+                    Spray(new Vector3(b.PlateX(b.HitPlate),b.TineTop(run,z)-.1f,b.AimZ+z),b.HuntTick,b.Claw.LastHeavy?1.37f:1,5);
+                }else Spray(b.OnTine?new Vector3(b.Me.X+b.Side*.65f,b.Me.Deck+.55f,b.Me.Z):new Vector3(spot.X+b.Side*.94f,b.AimY+1.8f,spot.Y),b.HuntTick,b.Claw.LastHeavy?1.4f:1.07f,5);
             }
             else if(hit && freshest>=0)
             {

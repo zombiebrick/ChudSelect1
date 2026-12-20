@@ -93,22 +93,12 @@ namespace ChudSelect.Frontend
             previousHits=me.Hits;
             lastSeen=now;
             float t=(now-lastContact)/.19f;
-            if(t>=1)return;
-            var matrix=GUI.matrix;
-            var color=GUI.color;
-            var center=new Vector2(w*CombatHud.Centre,h*CombatHud.Centre);
-            float alpha=1-SmoothStep(0,1,InverseLerp(.24f,1,t));
-            float gap=9+9*Exp(-14*t)+4*t;
-            for(int i=0;i<4;i++)
-            {
-                GUI.matrix=matrix*Matrix4x4.Translate(center)*Matrix4x4.Rotate(Quaternion.Euler(0,0,45+90*i));
-                GUI.color=new Color(0,0,0,.85f*alpha);
-                GUI.DrawTexture(new Rect(gap-1,-2.5f,13,5),Texture2D.whiteTexture);
-                GUI.color=new Color(1,1,.94f,alpha);
-                GUI.DrawTexture(new Rect(gap,-1.25f,11,2.5f),Texture2D.whiteTexture);
-            }
-            GUI.matrix=matrix;
-            GUI.color=color;
+            bool hit=t<1;
+            Color tint=me.Champion=="pickle"?new Color32(164,255,136,255):
+                me.Champion=="kaiser"?new Color32(183,213,255,255):
+                me.Champion=="crab"?new Color32(132,246,255,255):
+                me.Champion=="burger"?new Color32(255,156,112,255):new Color32(255,218,132,255);
+            RatHud.AimMark(w*CombatHud.Centre,h*CombatHud.Centre,hit,hit?tint:Color.white);
         }
         public void DrawHero(BattleActor actor,float u,float v)
         {

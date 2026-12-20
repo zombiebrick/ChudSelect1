@@ -15,15 +15,14 @@ Open Assets/ChudSelect/Scenes/RatTraining.unity and enter Play. The frontend tak
 
 Choose **Solo play** or form a private party, then open the mode picker in the lower right and choose **Titan Hunt**. All one to five hunters start on the same team with their base kits. Normal roster locks still apply. Slay Chuddle before the whole party falls. There is no extraction or time limit.
 
-* The party walks together for six seconds. Use movement to adjust your place in formation. The camera pans up from the courtyard to the ridge. Combat control returns as the legs descend.
-* Attack the glowing joints on either flank before the bell tower falls. Hit a leg until it lifts, then switch sides for a 45% bonus or move away from the returning stomp. The upper legs on the ramparts take more damage. Your champion's attacks and abilities count against Chuddle.
-* Follow the outer ramps, cross a bridge or jump to mantle a ledge. Watch for falling stone when Chuddle strikes the district. Loose blocks can shelter you from the returning wave. Low sweeps pass beneath high decks.
+* Walk through the castle with your party. Chuddle rises behind the ridge. The bell tower takes the first hit.
+* Once a claw hits the court, attack anywhere along it. Each of eight shell sections breaks separately. The same wound stays open when that claw returns. Follow the green spray and strike exposed muscle to drain the claw’s health. Run onto the embedded tip to reach higher armour.
+* Watch your flanks. Hatchlings swarm the embedded claw. Cleave a group to charge venom for your next strike.
 * The main claw locks 44 ticks before impact. Roll during the final 16 ticks when prompted. A successful roll avoids that blow and its returning crest for your hunter only.
-* Jump or roll through a rake. Use Space or a roll to escape a grab. Rolling does no counter damage.
-* **Space** is a normal jump beside the claw. There is no ride. Hold movement into a ledge and jump to climb the keeps, outer galleries, choir and roof. You can run beneath the arches without climbing. If your perch breaks mid-climb, the climb ends.
-* At 60% health, touch the optional amulet by the church stairs to heal living allies for 40% of maximum HP and gain 35% party damage. At 25% Chuddle enters frenzy. Impacts determine which structures collapse.
-* Clawless hatchlings emerge from the ruins. Their jaws open and flash before they bite. Sidestep, leap, interrupt them or roll through the bite.
-* Titan Hunt replicates encounter timing, target, approach angle, sweep width, slam radius, fort collapse times, hunter elevations, joint recovery, the second claw and six hatchlings. Use matching builds. Roll state replaces guard state in every mode.
+* Destroying the first claw triggers a three-second mutation. The opposite claw lands more often and pulls out sooner. Destroy it to win.
+* Follow the hills around both ravines or sprint and jump across. Falling is lethal. In solo, defeat ends the attempt. With friends, your rescue point appears on the bank.
+* Stand still within three metres of a fallen friend for two seconds to revive them. Movement, attacks and taking damage interrupt progress. They return with 45% health and a small shield. If the last hunter falls, the party loses.
+* The optional amulet by the church stairs activates at 60% total health. Collect it to heal living allies and boost party damage. Use matching builds for replicated wounds and rescue progress.
 
 [Hunt review](Review/Titan/README.md) · [Blender sources](../Authoring/Source/Titan)
 

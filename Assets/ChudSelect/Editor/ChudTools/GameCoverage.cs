@@ -171,23 +171,53 @@ namespace ChudSelect.Editor
             Require(q.Bite==-55 && shell==game.Claw.Hp,"rolling must avoid the bite without dealing damage");
         }
 
-        static void HuntJoints(SharedBattle game)
+        static void ClawStages(SharedBattle game)
         {
             if(!game.Titan)return;
-            Step(game,160-game.HuntTick);
             var p=game.Me;
-            p.X=game.Limbs[0].X;p.Z=game.Limbs[0].Z-1.5f;
-            bool wound=false;
-            for(int i=0;i<100;i++)
+            Step(game,game.Impact+94-game.HuntTick);
+            Step(game,-game.Age+20);
+            Require(!game.SweepAttack && game.Side==1 && game.Exposed && game.BridgeDown,"no stuck vertical strike");
+            Require(Array.Exists(game.Brood,q=>q.Hp>0 && q.Born==game.Impact+18),"no strike wave");
+            Require(!Array.Exists(game.Limbs,q=>q.Hp>0) && game.HookAt==0,"phantom leg");
+            // Damage two widely separated regions with ordinary attacks. The
+            // first breach must never allow damage through a neighbouring plate.
+            for(int phase=0;phase<2;phase++)
             {
-                int serial=game.Claw.DamageSerial;
-                game.Step(1f/60,0,0,0,i<55,false,false,0);
-                wound|=game.Claw.DamageSerial!=serial && game.Limbs[0].Flash>0 && game.Claw.LastDamage>0;
+                if(phase==1)game.Claw.Hp=1;
+                float health=game.Claw.Hp;
+                Require(game.RangedPlate(game.PlateX(0),game.AimZ-8,game.Side*45,18)==2 &&
+                    game.RangedPlate(game.PlateX(0),game.AimZ-8,game.Side*45,9)<0,"diagonal shot missed or exceeded reach");
+                foreach(int section in new[]{6,0})
+                {
+                    for(int i=0;i<175 && (section==6?game.PlateHealth(section)>0:game.PlateHealth(section)==1);i++)
+                    {
+                        p.X=game.PlateX(section);p.Z=game.AimZ-1.6f;p.Venom=3;
+                        p.Deck=section==6?game.TineTop(26,1.6f):game.WalkingFloor(p.X,p.Z);
+                        game.Step(1f/60,0,0,0,i%30<15,false,false,p.Champion=="pickle" && i==0?1:0,click:i%30==0);
+                    }
+                    Require(game.PlateHealth(section)<1 && game.PlateHealth(3)==1 && game.PlateHealth(6)==0 && game.ShellOpen,
+                        "phase "+phase+" age "+game.Age+" wrong section "+section+" struck "+game.HitPlate+" hp "+game.PlateHealth(section));
+                    // A burger burn ticks once on newly exposed tissue during the same simulation tick.
+                    float burn=p.Champion=="burger" && game.Claw.Burn>0?.75f:0;
+                    Require(game.Claw.Hp+.0001f>=health-burn,"shell overflow "+health+" to "+game.Claw.Hp+" burn "+burn);
+                    health=game.Claw.Hp;
+                    game.Claw.Burn=0;
+                }
+                if(phase==1)break;
+                game.Claw.Hp=game.Claw.MaxHp*.5f+1;
+                for(int i=0;i<130 && !game.Mutating;i++)
+                {
+                    p.X=game.PlateX(6);p.Z=game.AimZ-1.6f;p.Deck=game.TineTop(26,1.6f);
+                    game.Step(1f/60,0,0,0,i%30<15,false,false,0,click:i%30==0);
+                }
+                Require(game.Mutating && game.SecondClaw && game.Side==-1 && !game.Exposed,"mutation missing");
+                Step(game,SharedBattle.MutationTicks-1);
+                Require(game.Mutating && game.Claw.Hp==game.Claw.MaxHp*.5f,"transition damage");
+                Step(game,1);
+                Step(game,-game.Age+20);
+                Require(game.Exposed && !game.Mutating && !game.ShellOpen,"mutant not armoured");
             }
-            Require(wound,"early damage without joint feedback");
-            Require(game.Claw.Hp<game.Claw.MaxHp && game.HuntTick<360,"no direct limb damage before tower");
-            Step(game,55);
-            Require(game.Wound(0)>0 && (game.JointLift(0)>0 || game.Severed(0) && game.Limbs[0].Hp==0),"joint neither flinched nor broke");
         }
 
         static void CourtPrimary(SharedBattle game)
@@ -208,14 +238,14 @@ namespace ChudSelect.Editor
             Step(game,game.Impact+94-game.HuntTick);
             Step(game,game.Impact-game.HuntTick-16);
             var p=game.Me;
-            p.X=game.AimX+7*game.Side;p.Z=game.AimZ;
-            Require(game.RollCue(p),"no dodge cue on sweep flank");
+            p.X=game.AimX+game.SlamRadius+.2f;p.Z=game.AimZ;
+            Require(!game.RollCue(p),"cue outside slammed area");
             p.X=game.AimX;
             Require(game.RollCue(p),"roll cue at tip");
             Step(game,24);
-            p.X=game.AimX+7;
+            p.X=game.AimX;p.Z=game.AimZ-11;p.Deck=game.WalkingFloor(p.X,p.Z);
             float hp=p.Hp;
-            Step(game,13);
+            Step(game,6);
             Require(game.Backlash && p.Hp>=hp,"damage before crest "+hp+" -> "+p.Hp+" x="+p.X+" z="+p.Z+" age="+game.Age);
             Step(game,11);
             Require(p.Hp<hp && game.Age<SharedBattle.BacklashAt,"crest missed");
@@ -281,7 +311,7 @@ namespace ChudSelect.Editor
             }
             Require(height==6 && p.Deck==6 && p.Y==0,"cannot reach battlements");
             Step(game,game.Impact+94-game.HuntTick);
-            Require(game.TargetId==p.Id && game.Pattern==0,"first sweep lost its target");
+            Require(game.TargetId==p.Id && !game.SweepAttack,"first hammer lost its target");
             Step(game,-game.Age-21);
             Require(game.AimY==6 && game.RuinTick[1]==0,"raised target lock");
             float hp=p.Hp;
@@ -370,29 +400,44 @@ namespace ChudSelect.Editor
                 if(!b.Titan)return;
                 var p=b.Me;
                 for(int n=0;n<1700 && !b.BridgeDown && b.Winner<0;n++)
-                    b.Step(1f/60,0,0,-28,n>615 && n%46<12,false,false,0);
+                    b.Step(1f/60,0,0,-28,false,false,false,0);
                 Require(b.BridgeDown && p.Hp>0,"no reachable overhead");
                 float x=b.Claw.X,z=b.Claw.Z;
-                for(int i=0;i<35;i++)b.Step(1f/60,b.Side,0,0,false,true,false,0);
-                Require(p.RidingTine && p.Deck-b.AimY>3,"failed to walk up the tine");
+                for(int i=0;i<50 && (!p.RidingTine || p.Deck-b.AimY<=3);i++)b.Step(1f/60,b.Side,0,0,false,true,false,0);
+                Require(p.RidingTine && p.Deck-b.AimY>3,"failed to walk up the tine "+p.X+","+p.Z+" y="+p.Deck+" aim="+b.AimX+","+b.AimZ+" y="+b.AimY);
                 Require(x==b.Claw.X && z==b.Claw.Z,"one climber moved the shared claw");
                 p.Venom=3;
                 for(int i=0;i<90 && p.Venom>0;i++)
                     b.Step(1f/60,0,0,90*b.Side,i<12,false,false,0);
                 Require(p.Venom==0,"loaded strike failed");
             });
+            Rule(report,"Melee requires vertical contact with the pincer",b=>{
+                if(!b.Titan || b.Me.Champion=="burger" || b.Me.Champion=="crab")return;
+                Step(b,b.Impact+94-b.HuntTick);
+                Step(b,-b.Age+25);
+                var p=b.Me;
+                foreach(float floor in new[]{b.AimY-10,b.TineTop(26)+5,b.TineTop(26,1.6f)})
+                {
+                    for(int i=0;i<85 && b.PlateHealth(6)==1;i++)
+                    {
+                        p.X=b.PlateX(6);p.Z=b.AimZ-1.6f;p.Deck=floor;
+                        b.Step(1f/60,0,0,0,i<15,false,false,0,click:i==0);
+                    }
+                    Require((b.PlateHealth(6)<1)==(Math.Abs(floor-b.TineTop(26,1.6f))<.001f),"vertical hit mismatch at "+floor+" hp "+p.Hp+" age "+b.Age+" plate "+b.PlateHealth(6)+" riding "+p.RidingTine);
+                }
+            });
             Rule(report,"Primary strike along the extended pincer",b=>{
                 if(!b.Titan)return;
-                for(int n=0;n<1800 && !(b.Exposed && b.SweepAttack && b.Age>=10);n++)Step(b,1);
+                Step(b,b.Impact+94-b.HuntTick);
+                Step(b,-b.Age+25);
                 var p=b.Me;
                 float hp=b.Claw.Hp;
-                double angle=(b.Heading-b.Side*8)*Math.PI/180;
-                p.X=b.AimX+21*b.Side*(float)Math.Cos(angle)+2*(float)Math.Sin(angle);
-                p.Z=b.AimZ+21*b.Side*(float)Math.Sin(angle)-2*(float)Math.Cos(angle);
+                p.X=b.AimX+13*b.Side;
+                p.Z=b.AimZ-2;
                 p.Deck=b.WalkingFloor(p.X,p.Z);
                 for(int i=0;i<90 && b.Exposed && b.Claw.Hp==hp;i++)
-                    b.Step(1f/60,0,0,(float)(-angle*180/Math.PI),i<12,false,false,0);
-                Require(b.Claw.Hp<hp,"blade refused flank damage");
+                    b.Step(1f/60,0,0,0,i<12,false,false,0);
+                Require(b.PlateHealth(3)<1 && b.PlateHealth(0)==1,"blade refused flank damage");
                 foreach(var limb in b.Limbs)Require(limb.Flash<=0,"flank check overlapped joint");
             });
             Rule(report,"Hillside, drainage and impact",game=>{
@@ -408,7 +453,15 @@ namespace ChudSelect.Editor
                 }
             });
             Rule(report,"Hatch, evade, roll past bite",BiteTitan);
-            Rule(report,"Early joint strike",HuntJoints);
+            Rule(report,"Independent plates, flesh and mutation",ClawStages);
+            Rule(report,"Ravine fall ends solo hunt",game=>{
+                if(!game.Titan)return;
+                Step(game,140-game.HuntTick);
+                game.Me.X=-8;game.Me.Z=4;
+                Require(game.InRavine(-8,4) && game.InRavine(8,-6) && game.WalkingFloor(12,5)>3,"missing chasm or orchard");
+                Step(game,20);
+                Require(game.Me.Hp==0 && game.Winner==1,"solo fell and survived");
+            });
             Rule(report,"Ground attacks require contact",CourtPrimary);
             Rule(report,"Uncaught claw shockwave",BacklashTitan);
             Rule(report,"Health and crosshair clearance",HudPlacement);
