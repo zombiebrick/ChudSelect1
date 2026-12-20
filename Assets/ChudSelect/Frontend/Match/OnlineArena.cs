@@ -70,15 +70,11 @@ namespace ChudSelect.Frontend
             ArenaGrade.Attach(gameObject,lens,battle.Me.Champion,battle.Lane);
             if(battle.Titan)
             {
-                pitch=11;zoom=14.5f;
                 GetComponent<ArenaGrade>()?.HuntLook();
 
             }
-            if(battle.Me.Champion=="rat")
-            {
-                zoom=battle.Titan?11.5f:7.6f;
-                pitch=battle.Titan?11:14;
-            }
+            zoom=battle.Titan?11.5f:7.6f;
+            pitch=battle.Titan?11:14;
             if(battle.Me.Champion=="pickle")swordGrade=GetComponent<ArenaGrade>();
             if(battle.Lane)
             {
@@ -247,16 +243,7 @@ namespace ChudSelect.Frontend
             if(district)district.Focus(own.Position);
             var focus=own.Position+Vector3.up*(own.SwordState!=null?1.45f:1.47f);
             kick=FrontPrefs.Shake?Max(own.MaceKick,Max(own.SlamKick,own.HitTime-.46f)):0;
-            if(battle.Titan && battle.Me.Champion!="rat")
-            {
-                // Only player input changes the combat orbit. Clear the ground by
-                // lifting the whole boom, never by rotating toward the character.
-                var rotation=Quaternion.Euler(pitch,yaw,0);
-                var eye=focus+Quaternion.Euler(0,yaw,0)*Vector3.right*.86f-rotation*Vector3.forward*zoom;
-                eye.y=Max(1.12f,eye.y);
-                lens.transform.SetPositionAndRotation(eye,rotation);
-            }
-            else if(own.SwordState!=null || own.kingView)
+            if(!battle.Titan && (own.SwordState!=null || own.kingView))
             {
                 focus.y-=.36f*(own.Position.y-battle.Me.Deck);
                 float boom=zoom;
@@ -276,9 +263,9 @@ namespace ChudSelect.Frontend
                 var k=battle.Me.Rat;
                 channelShot=battle.Titan?0:ChampionOrbit.InhaleShot(channelShot,battle.Me.Hp>0?k.N.Channel:0,PresentationDelta);
                 focus.y-=k.Plunge>0?(own.Position.y-battle.Me.Deck)*.92f:0;
-                ChampionOrbit.DanielView(lens,focus,pitch,yaw,zoom,channelShot,kick,SharedBattle.ChompRange);
+                ChampionOrbit.ShoulderView(lens,focus,pitch,yaw,zoom,channelShot,kick,SharedBattle.ChompRange);
             }
-            else ChampionOrbit.Follow(lens,focus,pitch,yaw,zoom,kick);
+            else ChampionOrbit.ShoulderView(lens,focus,pitch,yaw,zoom,0,kick,SharedBattle.ChompRange);
 
             if(battle.Titan && hunt==null)hunt=new TitanCourt(transform,lens,battle);
             hunt?.Present();
@@ -373,7 +360,7 @@ namespace ChudSelect.Frontend
             var playerHead=lens.WorldToScreenPoint(own.Position+Vector3.up*own.Height);
             float plateX=Clamp(playerHead.x/scale,100,w-100);
             float plateY=Max(54,h-playerHead.y/scale-43)+33;
-            if(Abs(plateX-x)<120 && plateY<h*.5f+92)plateY=Min(plateY,h*.5f-66);
+            plateY=CombatHud.PlateY(plateX,plateY,w,h);
             foreach(var actor in actors)
             {
                 var p=actor.State;
@@ -389,13 +376,11 @@ namespace ChudSelect.Frontend
                 else actor.PlateY=Lerp(actor.PlateY,v,1-Exp(-21*PresentationDelta));
                 actor.HasPlate=true;
                 v=Round(actor.PlateY);
-                // Reserve room for the full Chomp confirmation at point-blank range.
-                if(me.Champion=="rat" && Abs(u-x)<120 && v<h*.5f+92)
-                    v=Min(v,h*.5f-66);
-                if(me.Champion=="rat" && me.Hp>0 && actor!=own && Abs(u-plateX)<143 && Abs(v-plateY)<41)
+                v=CombatHud.PlateY(u,v,w,h);
+                if(me.Hp>0 && actor!=own && Abs(u-plateX)<143 && Abs(v-plateY)<41)
                     v=Max(54,plateY-41);
                 if(p.Hp<=0){damageBursts.DrawHero(actor,u,v);continue;}
-                if(actor!=own || !battle.Titan || me.Champion=="rat")HealthPlate(actor,u,v);
+                HealthPlate(actor,u,v);
                 if(p.Team!=me.Team && p.ChompWindup)Caption(u,v-45,160,"CHOMP  !",Enemy);
                 else if(p.Team!=me.Team && p.Champion=="kaiser" && p.MaceSwing==0 && p.MaceWindup)Caption(u,v-45,160,"SLAM  !",Enemy);
 

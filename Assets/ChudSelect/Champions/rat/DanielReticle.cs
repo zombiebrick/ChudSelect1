@@ -24,6 +24,16 @@ namespace ChudSelect
             GUI.matrix=saved;
         }
 
+        internal static void AimCorners(float x,float y,float radius,Color edge)
+        {
+            // Four open corners leave the target visible at the centre of the screen.
+            for(int i=0;i<4;i++)
+            {
+                float a=45+90*i;
+                TickMark(x+Cos(a*Deg2Rad)*radius,y+Sin(a*Deg2Rad)*radius,a+90,-6,12,2.4f,edge);
+            }
+        }
+
         static void BiteFlash(float x,float y,float force,int count)
         {
             if(force<=0) return;
@@ -67,12 +77,7 @@ namespace ChudSelect
             Color edge=dig?Gold:ready?(stacks==3?Gold:Mint):White;
             float recoil=Clamp01(k.AutoDelay/k.Period);
             float radius=16+recoil*4;
-            // Four open corners leave the target visible at the centre of the screen.
-            for(int i=0;i<4;i++)
-            {
-                float a=45+90*i;
-                TickMark(x+Cos(a*Deg2Rad)*radius,y+Sin(a*Deg2Rad)*radius,a+90,-6,12,2.4f,edge);
-            }
+            AimCorners(x,y,radius,edge);
             if(dig)
             {
                 float left=Clamp01(k.Dig/(k.Hyper?.2f:2));

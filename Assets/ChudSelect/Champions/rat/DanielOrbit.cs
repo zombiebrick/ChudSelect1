@@ -54,13 +54,13 @@ namespace ChudSelect
                 heading=LerpAngle(heading,yaw,look);
                 distance=Lerp(distance,zoom,1-Exp(-15*dt));
                 extension=Lerp(extension,sprint?.55f:0,1-Exp(-6*dt));
-                Follow(lens,pivot,tilt,heading,distance+extension,kick,true);
+                ShoulderView(lens,pivot,tilt,heading,distance+extension,0,kick,3.6f);
                 // Dolly along the E reticle ray so the target stays under the cursor.
                 plunge=Lerp(plunge,Clamp01(diveZoom),1-Exp(-(diveZoom>plunge?24:12)*dt));
                 if(plunge>.001f)
                 {
                     var eye=lens.transform;
-                    var travel=lens.ViewportPointToRay(new Vector3(.5f,.6f,0)).direction*(Min(.94f,.12f*distance)*plunge);
+                    var travel=lens.ViewportPointToRay(new Vector3(.5f,.5f,0)).direction*(Min(.94f,.12f*distance)*plunge);
                     travel.y=Max(travel.y,1.12f-eye.position.y);
                     eye.position+=travel;
                 }
@@ -71,14 +71,14 @@ namespace ChudSelect
         public static float InhaleShot(float current,float channel,float dt)
             => Lerp(current,channel>0?SmoothStep(0,1,Min(1,channel*2)):0,1-Exp(-dt*8));
 
-        public static void DanielView(Camera lens,Vector3 pivot,float pitch,float yaw,float zoom,float shot,float kick,float reach=RatCombat.BiteRange)
+        public static void ShoulderView(Camera lens,Vector3 pivot,float pitch,float yaw,float zoom,float shot,float kick,float reach=RatCombat.BiteRange)
         {
             pivot.y+=Lerp(.22f,4.42f,shot);
             var right=Quaternion.Euler(0,yaw,0)*Vector3.right;
             pivot+=right*(.045f*kick*Sin(Time.time*70));
             var pos=pivot-Quaternion.Euler(Lerp(pitch,-9,shot),yaw-21*shot,0)*Vector3.forward*Lerp(zoom,14,shot);
             // Keep the player left of centre without moving the melee aim point.
-            float offset=Min(5.2f,zoom*.46f)*Min(1,lens.aspect/1.6f);
+            float offset=Min(5.2f,zoom*.46f)*Min(1,lens.aspect/1.6f)*(1-SmoothStep(0,1,InverseLerp(42,76,pitch)));
             var shoulder=right*(offset*(1-shot));
             pos+=shoulder;
             // The shoulder ray crosses Daniel’s forward axis at the end of Chomp.

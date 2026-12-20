@@ -75,7 +75,7 @@ namespace ChudSelect.Frontend
             if(cigaretteHud!=null && State.Hp>0)
             {
                 cigaretteHud.DrawArena(State.Rat.N,lightPortrait.Image,w,h,guardVisible);
-                cigaretteHud.Reticle(rat,w*.5f,h*.5f,true);
+                cigaretteHud.Reticle(rat,w*CombatHud.Centre,h*CombatHud.Centre,true);
             }
         }
         readonly RatAudio audio;

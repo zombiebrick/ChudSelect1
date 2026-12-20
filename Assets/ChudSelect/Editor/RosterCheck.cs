@@ -213,7 +213,7 @@ namespace ChudSelect.Editor
                 System.Numerics.Vector2? castPoint=null;
                 if(review==890)
                 {
-                    if(!VineAim.Project(garden,new Vector2(.5f,.6f),out var mark))errors++;
+                    if(!VineAim.Project(garden,new Vector2(.5f,.5f),out var mark))errors++;
                     else
                     {
                         castPoint=new System.Numerics.Vector2(mark.x,mark.z);

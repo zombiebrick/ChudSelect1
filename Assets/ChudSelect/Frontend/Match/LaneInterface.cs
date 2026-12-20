@@ -388,22 +388,7 @@ namespace ChudSelect.Frontend
                 else RatHud.Stamp(2,u-9,top+15,18,18,Brass);
             }
             if(p.Hp>0 && battle.Winner<0 && p.Champion!="rat")
-            {
-                // Daniel draws his own centred reticle.
-                float cx=w*.5f,cy=h*.4f;
-                var tint=p.GuardTicks>0?Gold:Color.white;
-                for(int pass=0;pass<2;pass++)
-                {
-                    var paint=pass==0?Ink:tint;
-                    float thick=pass==0?3:1.5f;
-                    for(int sign=-1;sign<=1;sign+=2)
-                    {
-                        Box(cx+sign*6,cy-thick*.5f,4+thick,thick,paint);
-                        Box(cx,cy+sign*6-2-thick*.5f,thick,4+thick,paint);
-                    }
-                    Box(cx,cy-thick*.5f,thick,thick,paint);
-                }
-            }
+                RatHud.AimCorners(w*CombatHud.Centre,h*CombatHud.Centre,16,Color.white);
         }
     }
 }

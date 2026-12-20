@@ -309,7 +309,7 @@ namespace ChudSelect.Champions.Broccosloan
             Slot(stamp,3,x+168,y,"HEARTWOOD",(float)k.Cd[3],k.Life>0?"Recast":k.Protected?"Locked":"Ready",k.Transformed);
             stamp(0,x-414,h-39,828,42,Shade);
             Text(x,h-30,698,k.Transformed?"LMB   Timber Smash      Q   Earthfall      E   Stonecast      C   Bough Leap      R   Return      SHIFT   Stride":"Tap LMB to chain   •   Hold from idle or on hit 3 to charge   •   SHIFT Sprint   SPACE Jump   C Meditate   F6 Sounds   ESC Menu",Muted,11);
-            if(hp>0 && !aiming && !k.Meditating && !k.Protected)Reticle(x,h*.4f,k,1);
+            if(hp>0 && !aiming && !k.Meditating && !k.Protected)Reticle(x,h*.5f,k,1);
             GUI.matrix=saved;
             GUI.color=color;
         }

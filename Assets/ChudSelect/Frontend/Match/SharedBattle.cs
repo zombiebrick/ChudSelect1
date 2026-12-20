@@ -11,6 +11,17 @@ namespace ChudSelect.Frontend
     public enum DamageKind : byte { Physical, Magic, True, Poison, Burn }
     internal enum BriarImpact : byte { None, Cut, Canopy, Upheaval, Root, Rat, Burger, Crab, Kaiser }
 
+    // HUD coordinates are in scaled screen units. Reserve the aim area in every mode.
+    public static class CombatHud
+    {
+        public const float Centre=.5f;
+        public static float PlateY(float x,float y,float w,float h)
+        {
+            if(Abs(x-w*Centre)<120 && y<h*Centre+92)y=Min(y,h*Centre-66);
+            return Max(54,y);
+        }
+    }
+
     public sealed class BattlePlayer
     {
         public AramBuild Build;

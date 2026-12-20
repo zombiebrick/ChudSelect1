@@ -314,7 +314,7 @@ namespace ChudSelect
             view.fieldOfView=Mathf.Lerp(view.fieldOfView,fov,1-Mathf.Exp(-Time.deltaTime*10));
             channelShot=ChampionOrbit.InhaleShot(channelShot,n.Channel,Time.deltaTime);
             var pivot=transform.position+Vector3.up*(1.23f-stance*.45f-(Kit.Plunge>0?Kit.Height*.92f:0));
-            ChampionOrbit.DanielView(view,pivot,pitch,yaw,zoom,channelShot,kick);
+            ChampionOrbit.ShoulderView(view,pivot,pitch,yaw,zoom,channelShot,kick);
         }
 
         void OnGUI()

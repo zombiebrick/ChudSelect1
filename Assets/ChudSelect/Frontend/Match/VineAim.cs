@@ -11,12 +11,12 @@ namespace ChudSelect.Frontend
         public bool Lane,Titan;
         float invalidUntil;
         public void Cancel(){Target=null;invalidUntil=0;}
-        // BriarMeter draws the reticle 40% from the top. The shoulder offset
+        // Project through the shared reticle. The shoulder offset
         // makes the orbit yaw alone inaccurate, especially when aiming down.
         public static float StrikeYaw(Camera lens,Vector3 origin,float fallback)
         {
             if(!lens)return fallback;
-            var ray=lens.ViewportPointToRay(new Vector3(.5f,.6f,0));
+            var ray=lens.ViewportPointToRay(new Vector3(CombatHud.Centre,CombatHud.Centre,0));
             Vector3 to=ray.direction.y<-.001f
                 ?ray.GetPoint(-ray.origin.y/ray.direction.y)-origin:ray.direction;
             if(to.x*to.x+to.z*to.z<.0001f)return fallback;
@@ -26,7 +26,7 @@ namespace ChudSelect.Frontend
         // maximum pitch. Compress the final few degrees to let both casts land in place.
         public static Vector3 WardenPoint(Camera lens,Vector3 origin,float reach,bool lane=false,bool titan=false)
         {
-            var ray=lens.ViewportPointToRay(new Vector3(.5f,.6f,0));
+            var ray=lens.ViewportPointToRay(new Vector3(CombatHud.Centre,CombatHud.Centre,0));
             Vector3 to=ray.direction.y<-.001f
                 ?ray.GetPoint(-ray.origin.y/ray.direction.y)-origin:ray.direction*1000;
             to.y=origin.y=0;
@@ -81,10 +81,10 @@ namespace ChudSelect.Frontend
             Vector3 p;
             if(Lane)
             {
-                var ray=lens.ViewportPointToRay(new Vector3(.5f,.6f,0));
+                var ray=lens.ViewportPointToRay(new Vector3(CombatHud.Centre,CombatHud.Centre,0));
                 p=ray.direction.y<-.001f?ray.GetPoint(-ray.origin.y/ray.direction.y):ray.GetPoint(1000);
             }
-            else if(!Project(lens,new Vector2(.5f,.6f),out p,false,Titan))
+            else if(!Project(lens,new Vector2(CombatHud.Centre,CombatHud.Centre),out p,false,Titan))
             {
                 invalidUntil=Time.unscaledTime+.58f;
                 Target=null;
@@ -113,7 +113,7 @@ namespace ChudSelect.Frontend
         public void Draw()
         {
             if(Time.unscaledTime<invalidUntil)
-                GUI.Box(new Rect(Screen.width*.5f-90,Screen.height*.4f+20,180,26),"Aim at walkable ground");
+                GUI.Box(new Rect(Screen.width*.5f-90,Screen.height*CombatHud.Centre+20,180,26),"Aim at walkable ground");
         }
     }
 }

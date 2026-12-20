@@ -66,6 +66,18 @@ namespace ChudSelect.Editor
             Require(SharedBattle.InLane(game.Me.X,game.Me.Z),"lane boundary");
         }
 
+        static void HudPlacement(SharedBattle game)
+        {
+            Require(game.Me.Hp>0 && CombatHud.Centre==.5f,"live hero and centre aim");
+            foreach(float width in new[]{1140f,1540f})
+            {
+                float centre=width*.5f;
+                Require(CombatHud.PlateY(centre,330,width,660)<=264,"health covers centre");
+                Require(CombatHud.PlateY(centre-150,330,width,660)==330,"unrelated health moved");
+                Require(CombatHud.PlateY(centre,-20,width,660)>=54,"health off screen");
+            }
+        }
+
         static void RollFlow(SharedBattle game)
         {
             var p=game.Me;
@@ -399,6 +411,7 @@ namespace ChudSelect.Editor
             Rule(report,"Early joint strike",HuntJoints);
             Rule(report,"Ground attacks require contact",CourtPrimary);
             Rule(report,"Uncaught claw shockwave",BacklashTitan);
+            Rule(report,"Health and crosshair clearance",HudPlacement);
             Rule(report,"Move, roll, jump, land",Controls);
             Rule(report,"Roll into run and sprint",RollFlow);
             Rule(report,"Chomp, C, E, Rush",Daniel,"rat");
