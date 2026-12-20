@@ -15,19 +15,20 @@ Open Assets/ChudSelect/Scenes/RatTraining.unity and enter Play. The frontend tak
 
 Choose **Solo play** or form a private party, then open the mode picker in the lower right and choose **Titan Hunt**. All one to five hunters start on the same team with their base kits. Normal roster locks still apply. Slay Chuddle before the whole party falls. There is no extraction or time limit.
 
-* The west tower falls first. Sweeps run across the court and slams strike a circle. Chuddle tracks the target until 32 ticks before impact, just over half a second. Get clear, or begin holding **F** on the ground at the incoming tip during the final 20 ticks (one third of a second). A long-held guard reduces damage but cannot catch the claw. The nearest eligible guard within six metres catches the claw for the party. Guarding farther down the sweep reduces damage to that player.
-* The host remembers recent damage, movement, previous dodge direction and catches. Chuddle can lead a sprint, delay his windup after a catch, reverse the sweep or dive towards a fort intercept. The west and east keeps and the high church platform each collapse when an uncaught strike lands within six metres of the centre.
-* Climb the stairs from the centre of the arena or keep moving against a platform edge to pull yourself up. A low sweep passes under a hunter on a raised platform. Look for the claw tip and the warning outline to flash gold together for the catch window.
+* The party walks together for six seconds. Use movement to adjust your place in formation. The camera pans up from the courtyard to the ridge. Combat control returns as the legs descend.
+* Attack the glowing joints on either flank before the bell tower falls. Hit a leg until it lifts, then switch sides for a 45% bonus or move away from the returning stomp. The upper legs on the ramparts take more damage. Your champion's attacks and abilities count against Chuddle.
+* Follow the outer ramps, cross a bridge or jump to mantle a ledge. Watch for falling stone when Chuddle strikes the district. Loose blocks can shelter you from the returning wave. Low sweeps pass beneath high decks.
+* Watch the windup. Chuddle predicts movement and remembers damage, dodges and catches. The main claw locks its aim 32 ticks before impact. Evade or start holding **F** on the ground at the tip in the last 20 ticks. The closest eligible defender within six metres catches for the party. An early guard mitigates damage.
+* Watch the other pincer during recovery. Jump a rake, press **Space** to break a grab or counter a roof crusher to save the structure. Chuddle can change his next attack after you parry.
 * Catching the claw itself deals 70 base damage. Guarding a hatchling bite kills it and deals another 35 base damage to Chuddle. Either counter can land the killing blow.
 * The cinematic uses the standard guard commitment, stamina, cooldown and 75-tick clash clock. Only the defender's camera follows the weapon. The whole party can attack the exposed claw for two seconds. That opening shortens as the fight progresses.
-* To ride the claw, stand within four metres of its exposed tip and press **Space** on the ground. The host accepts one rider per strike. Keep the hatchlings away from the rest of the party while the rider ascends.
-* As the rider, use **left mouse** when Chuddle opens his eye. You have just over a second to land a single strike worth 440 base damage. Chuddle tips you off even if you miss. The four-second ride returns you to your boarding spot.
-* Below 60% the second tower falls. One hunter can touch the amulet at the rose window to heal living allies by 40% of maximum HP and empower party damage by 35% for the rest of the hunt. At 25% the church falls and Chuddle attacks faster. Only lethal damage wins.
-* Catch a strike to protect the party from the aftershock. After a missed catch, board before the pulse lands to lift the claw, get inside the inner ring, move beyond the outer ring, jump or guard before the gold wave reaches the inner edge.
+* **Space** is a normal jump beside the claw. There is no ride. Hold movement into a ledge and jump to climb the keeps, outer galleries, choir and roof. You can run beneath the arches without climbing. If your perch breaks mid-climb, the climb ends.
+* At 60% health, touch the optional amulet by the church stairs to heal living allies for 40% of maximum HP and gain 35% party damage. At 25% Chuddle enters frenzy. Impacts determine which structures collapse.
+* Catch the main strike to prevent the aftershock. Otherwise jump or guard as the crest reaches you, take cover or get outside its path.
 * Clawless hatchlings emerge from the ruins. Their jaws open and flash before they bite. Sidestep, leap, interrupt them or guard the bite to kill them.
-* Titan Hunt replicates encounter timing, target, approach angle, sweep width, slam radius, fort collapse times, hunter elevations, rider input state, eye strike and six hatchlings. Use matching builds. Other modes retain their snapshot layout.
+* Titan Hunt replicates encounter timing, target, approach angle, sweep width, slam radius, fort collapse times, hunter elevations, joint recovery, the second claw and six hatchlings. Use matching builds. Other modes retain their snapshot layout.
 
-[Unity capture with preview sound mix](Previews/Titan/Ascent.mp4) · [Rampart collapse](Previews/Titan/Collapse.png) · [Blender sources](../Authoring/Source/Titan)
+[Hunt review](Review/Titan/README.md) · [Blender sources](../Authoring/Source/Titan)
 
 ### Where to change a champion
 

@@ -5,6 +5,7 @@ Avoid cutting the rose window, exposing void at the perimeter, and intersecting 
 import bpy as b, random, json,sys
 from math import *
 from mathutils import Vector
+from mathutils.bvhtree import BVHTree
 from pathlib import Path
 d=Path(__file__).resolve().parent
 rev=int(sys.argv[-1])
@@ -137,6 +138,8 @@ def cloister(index):
             pier(x+R(-1.4,1.4),R(-40,-37.6),-.4,[(0,r),(.35+r,r*.65),(.43+r,r*.38)],random.choice((L,A,S)),4,R(.5,1.7),R(0,1))
 
 def vista(index):
+    # Climb08 871/991: keep every crown connected to the actual ridge
+    # through the full ascent, including at the eight panorama seams.
     for tier in (0,):
         r=(93,172)[tier]
         for j in range(16):
@@ -146,13 +149,22 @@ def vista(index):
             x=r*sin(t);y=-r*cos(t)
             pier(x,y,-32,[(0,r*.19),(height+15,r*.12),(height+28,r*.088),(height+31,r*.067)],'FarCrag' if tier else 'Castle',5,.76,R(-1,1))
     if rev>=3:
+        ridge=BVHTree.FromPolygons(v,f)
         for j in range(120):
             a=R(-.415,.415)
             height=R(9,13)*(1+.62*sin(a*7+2.1*index))
             if index==0:height*=.6
             h=R(3,8)
             x=92*sin(a);y=-92*cos(a)
-            pier(x,y,height-5,[(0,1.54),((h+5)*.65,1.25),(h+5,.15)],'Pines',4)
+            if rev>=7:
+                # Follow the stone beneath the entire square footprint.
+                tops=[ridge.ray_cast((x+u,y+w,40),(0,0,-1))[0].z
+                      for u in (-1.09,0,1.09) for w in (-1.09,0,1.09)]
+                base=min(tops)-.6
+                crown=tops[4]+h
+                pier(x,y,base,[(0,1.54),(crown-base-h*.75,1.25),(crown-base,.07)],'Pines',4)
+            else:
+                pier(x,y,height-5,[(0,1.54),((h+5)*.65,1.25),(h+5,.15)],'Pines',4)
             if j%16==0 and (j+index)%3:
                 pier(x,y+2,-4,[(0,1.48),(height+5,1.48)],'Castle',6)
                 pier(x,y+2,height+1,[(0,1.48),(1.24,1.48)],V,6)

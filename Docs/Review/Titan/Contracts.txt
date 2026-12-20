@@ -1,0 +1,211 @@
+PASS Map setup and ARAM bounds / rat / titan
+PASS Map setup and ARAM bounds / burger / titan
+PASS Map setup and ARAM bounds / pickle / titan
+PASS Map setup and ARAM bounds / crab / titan
+PASS Map setup and ARAM bounds / kaiser / titan
+PASS Q cast / rat / titan
+PASS Q cast / burger / titan
+PASS Q cast / pickle / titan
+PASS Q cast / crab / titan
+PASS Q cast / kaiser / titan
+PASS Jump beside exposed claw / rat / training
+PASS Jump beside exposed claw / rat / aram
+PASS Jump beside exposed claw / rat / cove
+PASS Jump beside exposed claw / rat / titan
+PASS Jump beside exposed claw / burger / training
+PASS Jump beside exposed claw / burger / aram
+PASS Jump beside exposed claw / burger / cove
+PASS Jump beside exposed claw / burger / titan
+PASS Jump beside exposed claw / pickle / training
+PASS Jump beside exposed claw / pickle / aram
+PASS Jump beside exposed claw / pickle / cove
+PASS Jump beside exposed claw / pickle / titan
+PASS Jump beside exposed claw / crab / training
+PASS Jump beside exposed claw / crab / aram
+PASS Jump beside exposed claw / crab / cove
+PASS Jump beside exposed claw / crab / titan
+PASS Jump beside exposed claw / kaiser / training
+PASS Jump beside exposed claw / kaiser / aram
+PASS Jump beside exposed claw / kaiser / cove
+PASS Jump beside exposed claw / kaiser / titan
+PASS Catch sweep and overhead / rat / titan
+PASS Catch sweep and overhead / burger / titan
+PASS Catch sweep and overhead / pickle / titan
+PASS Catch sweep and overhead / crab / titan
+PASS Catch sweep and overhead / kaiser / titan
+PASS Ward traversal and debris / rat / titan
+PASS Ward traversal and debris / burger / titan
+PASS Ward traversal and debris / pickle / titan
+PASS Ward traversal and debris / crab / titan
+PASS Ward traversal and debris / kaiser / titan
+PASS Climb keep and miss catch by one tick / rat / titan
+PASS Climb keep and miss catch by one tick / burger / titan
+PASS Climb keep and miss catch by one tick / pickle / titan
+PASS Climb keep and miss catch by one tick / crab / titan
+PASS Climb keep and miss catch by one tick / kaiser / titan
+PASS Hatch, evade, block bite / rat / titan
+PASS Hatch, evade, block bite / burger / titan
+PASS Hatch, evade, block bite / pickle / titan
+PASS Hatch, evade, block bite / crab / titan
+PASS Hatch, evade, block bite / kaiser / titan
+PASS Early joint strike / rat / training
+PASS Early joint strike / rat / aram
+PASS Early joint strike / rat / cove
+PASS Early joint strike / rat / titan
+PASS Early joint strike / burger / training
+PASS Early joint strike / burger / aram
+PASS Early joint strike / burger / cove
+PASS Early joint strike / burger / titan
+PASS Early joint strike / pickle / training
+PASS Early joint strike / pickle / aram
+PASS Early joint strike / pickle / cove
+PASS Early joint strike / pickle / titan
+PASS Early joint strike / crab / training
+PASS Early joint strike / crab / aram
+PASS Early joint strike / crab / cove
+PASS Early joint strike / crab / titan
+PASS Early joint strike / kaiser / training
+PASS Early joint strike / kaiser / aram
+PASS Early joint strike / kaiser / cove
+PASS Early joint strike / kaiser / titan
+PASS Ground attacks require contact / rat / training
+PASS Ground attacks require contact / rat / aram
+PASS Ground attacks require contact / rat / cove
+PASS Ground attacks require contact / rat / titan
+PASS Ground attacks require contact / burger / training
+PASS Ground attacks require contact / burger / aram
+PASS Ground attacks require contact / burger / cove
+PASS Ground attacks require contact / burger / titan
+PASS Ground attacks require contact / pickle / training
+PASS Ground attacks require contact / pickle / aram
+PASS Ground attacks require contact / pickle / cove
+PASS Ground attacks require contact / pickle / titan
+PASS Ground attacks require contact / crab / training
+PASS Ground attacks require contact / crab / aram
+PASS Ground attacks require contact / crab / cove
+PASS Ground attacks require contact / crab / titan
+PASS Ground attacks require contact / kaiser / training
+PASS Ground attacks require contact / kaiser / aram
+PASS Ground attacks require contact / kaiser / cove
+PASS Ground attacks require contact / kaiser / titan
+PASS Uncaught claw shockwave / rat / training
+PASS Uncaught claw shockwave / rat / aram
+PASS Uncaught claw shockwave / rat / cove
+PASS Uncaught claw shockwave / rat / titan
+PASS Uncaught claw shockwave / burger / training
+PASS Uncaught claw shockwave / burger / aram
+PASS Uncaught claw shockwave / burger / cove
+PASS Uncaught claw shockwave / burger / titan
+PASS Uncaught claw shockwave / pickle / training
+PASS Uncaught claw shockwave / pickle / aram
+PASS Uncaught claw shockwave / pickle / cove
+PASS Uncaught claw shockwave / pickle / titan
+PASS Uncaught claw shockwave / crab / training
+PASS Uncaught claw shockwave / crab / aram
+PASS Uncaught claw shockwave / crab / cove
+PASS Uncaught claw shockwave / crab / titan
+PASS Uncaught claw shockwave / kaiser / training
+PASS Uncaught claw shockwave / kaiser / aram
+PASS Uncaught claw shockwave / kaiser / cove
+PASS Uncaught claw shockwave / kaiser / titan
+PASS Move, guard, jump, land / rat / titan
+PASS Move, guard, jump, land / burger / titan
+PASS Move, guard, jump, land / pickle / titan
+PASS Move, guard, jump, land / crab / titan
+PASS Move, guard, jump, land / kaiser / titan
+PASS Chomp, C, E, Rush / rat / titan
+PASS kills do not bypass towers
+PASS guest quick cast locks distant ground and moves faster
+PASS slam waits for travelling crest
+PASS giant claw hits and slows
+PASS phase titan
+PASS snapshot titan
+PASS castle walk replicated
+PASS party assembled for sky reveal
+PASS control returned before tower falls
+PASS phase titan
+PASS snapshot titan
+PASS guest wounds and lifts a joint before first claw
+PASS guest joint finisher wins on both peers
+PASS phase titan
+PASS snapshot titan
+PASS opposite claw hunts stationary guest
+PASS guest sees locked grab point
+PASS guest counters second pincer
+PASS rake after guest parries grab
+PASS phase titan
+PASS snapshot titan
+PASS opposite claw hunts stationary guest
+PASS guest sees locked grab point
+PASS repeat successful grab
+PASS phase titan
+PASS snapshot titan
+PASS crusher over intact rampart
+PASS guest parry saves rampart
+PASS phase titan
+PASS snapshot titan
+PASS crusher over intact rampart
+PASS unopposed crusher destroys rampart
+PASS phase titan
+PASS snapshot titan
+PASS exposed guest targeted on cathedral roof
+PASS counterattack draws Chuddle away from guest
+PASS phase titan
+PASS snapshot titan
+PASS hunters share a team and base kits
+PASS guest receives hatchlings
+PASS broken armour reveals optional blessing
+PASS guest pickup empowers team without ending hunt
+PASS only a killing blow defeats Chuddle
+PASS phase titan
+PASS snapshot titan
+PASS guest jumps beside exposed claw on both peers
+PASS phase titan
+PASS snapshot titan
+PASS team wipe ends hunt
+PASS phase titan
+PASS snapshot titan
+PASS guest / rat / titan spawn
+PASS guest / rat / titan movement snapshot
+PASS guest / rat / titan guard
+PASS guest / rat / titan release
+PASS guest / rat / titan Q snapshot
+PASS guest / rat / titan reset
+PASS phase titan
+PASS snapshot titan
+PASS guest / burger / titan spawn
+PASS guest / burger / titan movement snapshot
+PASS guest / burger / titan guard
+PASS guest / burger / titan release
+PASS guest / burger / titan Q snapshot
+PASS guest / burger / titan reset
+PASS phase titan
+PASS snapshot titan
+PASS guest / pickle / titan spawn
+PASS guest / pickle / titan movement snapshot
+PASS guest / pickle / titan guard
+PASS guest / pickle / titan release
+PASS guest / pickle / titan Q snapshot
+PASS guest / pickle / titan reset
+PASS phase titan
+PASS snapshot titan
+PASS guest / crab / titan spawn
+PASS guest / crab / titan movement snapshot
+PASS guest / crab / titan guard
+PASS guest / crab / titan release
+PASS guest / crab / titan Q snapshot
+PASS guest / crab / titan reset
+PASS phase titan
+PASS snapshot titan
+PASS guest / kaiser / titan spawn
+PASS guest / kaiser / titan movement snapshot
+PASS guest / kaiser / titan guard
+PASS guest / kaiser / titan release
+PASS guest / kaiser / titan Q snapshot
+PASS guest / kaiser / titan reset
+PASS phase titan
+PASS snapshot titan
+PASS survivor continues hunt after departure
+PASS five hunters share titan clock and armour
+PASS one hunter remains
+PASS last living hunter departure ends hunt

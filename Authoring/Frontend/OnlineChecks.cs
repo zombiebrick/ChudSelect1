@@ -127,13 +127,7 @@ static partial class OnlineChecks
             var last=game.Players.Find(p=>p.Id==sim[4].Me.Id);
             foreach(var player in game.Players)
                 if(player.Build!=null && player!=last){player.Hp=0;player.Respawn=30;}
-            for(int i=0;i<550 && !game.Riding;i++)
-            {
-                foreach(var peer in party)peer.Tick(.0167f);
-                if(game.CanBoard(last))last.Controls(0,0,0,false,false,true,0,0,false);
-                game.Step(.0167f,0,0,0,false,false,false,0);
-            }
-            Check(game.Rider==last.Id && game.Winner<0,"last hunter boards while party is down");
+            Check(last.Hp>0 && game.Winner<0,"one hunter remains");
             party[4].Leave();
             for(int i=0;i<90 && game.Winner<0;i++)
             {
@@ -141,7 +135,7 @@ static partial class OnlineChecks
                 game.Step(.0167f,0,0,0,false,false,false,0);
                 Thread.Sleep(1);
             }
-            Check(!game.Riding && game.Players.Count==5 && game.Winner==1,"last living rider departure ends hunt");
+            Check(game.Players.Count==5 && game.Winner==1,"last living hunter departure ends hunt");
         }
         for(int i=0;i<5;i++) { sim[i].Dispose();party[i].Dispose(); }
     }
@@ -163,7 +157,7 @@ static partial class OnlineChecks
         guestHunter.Z=a.Limbs[1].Z-1.5f;
         Pump(60,guestYaw:0);
         Pump(80,skill:1,guestYaw:0);
-        Check(a.Winner==0 && b.Winner==0 && b.Claw.Hp==0 && !a.Riding,"guest joint finisher wins on both peers");
+        Check(a.Winner==0 && b.Winner==0 && b.Claw.Hp==0,"guest joint finisher wins on both peers");
         End();
         foreach(bool parry in new[]{true,false})
         {
@@ -190,6 +184,25 @@ static partial class OnlineChecks
                 Check(a.HookAge<36 && a.HookVictim==0 && b.HookVictim==0 && Math.Abs(guestHunter.X-28)<7,
                       "guest jumps free before full drag");
             }
+            // Keep the same stationary prey eligible for the next pincer.
+            a.Me.Hp=0;a.Me.Respawn=30;
+            Pump(875-a.HuntTick);
+            Check(a.HookAt>a.HuntTick && a.HookMode==(parry?1:2) && b.HookMode==a.HookMode,
+                  parry?"rake after guest parries grab":"repeat successful grab");
+            End();
+        }
+        foreach(bool parry in new[]{true,false})
+        {
+            Start("titan","rat","pickle");
+            Pump(565-a.HuntTick);
+            guestHunter=a.Players[1];
+            guestHunter.X=40;guestHunter.Z=24;guestHunter.Deck=10;
+            Pump(30);
+            Check(a.HookMode==3 && a.HookAt>a.HuntTick && a.RuinTick[10]==0,"crusher over intact rampart");
+            Pump(-a.HookAge-14);
+            Pump(26,guard:parry);
+            Check((a.RuinTick[10]==0)==parry && b.RuinTick[10]==a.RuinTick[10],
+                  parry?"guest parry saves rampart":"unopposed crusher destroys rampart");
             End();
         }
     }
@@ -921,9 +934,18 @@ static partial class OnlineChecks
         Pump(6,skill:4);
         Check(b.Me.Return>90 && b.Me.Life==0 && a.Players[1].Protected,"early R return replicated");
         End();
+        Start("titan","rat","pickle");
+        a.BeginProcession();b.BeginProcession();
+        Pump(155);
+        Check(a.EnteringCourt && b.EnteringCourt && a.Me.Z>-40 && b.Me.Z< -26 && Math.Abs(a.HuntTick-b.HuntTick)<10,"castle walk replicated");
+        Pump(338);
+        Check(a.EnteringCourt && b.EnteringCourt && a.Me.Z==-14 && b.Me.Z==-14 && a.Me.Hp==a.Me.MaxHp,"party assembled for sky reveal");
+        Pump(205);
+        Check(!a.EnteringCourt && !b.EnteringCourt && a.Limbs[0].Hp>0 && b.Limbs[0].Hp>0,"control returned before tower falls");
+        End();
         Pursuit();
         Start("titan","rat","pickle");
-        a.Players[1].X=0;a.Players[1].Z=24;
+        a.Players[1].X=0;a.Players[1].Z=24;a.Players[1].Deck=6;
         Pump(478+SharedBattle.Prelude);
         Check(a.TargetId==b.Me.Id && b.TargetId==a.TargetId && b.AimY==6 && b.Me.Deck==6,"exposed guest targeted on cathedral roof");
         Pump(92);
@@ -965,16 +987,7 @@ static partial class OnlineChecks
         Pump(76);
         Check(a.Exposed && b.Exposed && !b.Me.Defending,"guest and host share counter window");
         Pump(12,hop:true);
-        Check(a.Rider==b.Me.Id && b.Rider==b.Me.Id && !a.Exposed,"guest boards claw");
-        float hpEye=a.Claw.Hp;
-        a.Me.X=a.AimX;a.Me.Z=a.AimZ;
-        Pump(105,hostAttack:true,z:1);
-        Check(a.EyeOpen && b.EyeOpen && a.EyeAligned && b.EyeAligned && a.Claw.Hp<hpEye && !a.EyeHit,"ground ally damages shell as guest climbs");
-        hpEye=a.Claw.Hp;
-        Pump(20,attack:true);
-        Check(a.EyeHit && b.EyeHit && hpEye-a.Claw.Hp==440,"guest eye strike");
-        Pump(120);
-        Check(!a.Riding && !b.Riding && a.Age<0,"guest lands");
+        Check(a.Players[1].Y>0 && b.Me.Y>0 && a.Exposed && b.Exposed,"guest jumps beside exposed claw on both peers");
         End();
         Start("titan","rat","pickle");
         a.Me.Hp=a.Players[1].Hp=1;a.Players[1].X=0;
@@ -984,53 +997,15 @@ static partial class OnlineChecks
         GuestCoverage();
         Start("titan","rat","pickle");
         Pump(550+SharedBattle.Prelude);
-        var tieHunter=a.Players[1];
-        a.Me.X=a.AimX+1;tieHunter.X=a.AimX-1;tieHunter.Z=a.AimZ;
-        // Visit the guest first to prove that a tie uses identity, not list order.
-        a.Players.Reverse(0,2);
-        tieHunter.Controls(0,0,0,false,false,true,0,0,false);
-        a.Step(1f/60,0,0,0,false,false,true,0);
-        a.Players.Reverse(0,2);
-        Check(a.Me.Id<tieHunter.Id && a.Rider==a.Me.Id,"equal boarding distance favors lower player ID");
-        End();
-        Start("titan","rat","pickle");
-        Pump(550+SharedBattle.Prelude);
-        var challenger=a.Players[1];
-        a.Me.X=a.AimX+2;challenger.X=a.AimX;
-        challenger.Z=a.AimZ;
-        challenger.Controls(0,0,0,false,false,true,0,0,false);
-        a.Step(1f/60,0,0,0,false,false,true,0);
-        Check(a.Rider==challenger.Id && a.Me.Id!=a.Rider,"nearest hunter wins simultaneous boarding");
-        // Stop sending guest input after an early attack. The host must never
-        // convert the expired press into eye damage or strand the rider.
-        challenger.Controls(0,0,0,true,false,false,0,0,true);
-        float beforeTimeout=a.Claw.Hp;
-        for(int i=0;i<SharedBattle.EyeStart+3;i++)
-        {
-            host.Tick(.0167f);guest.Tick(.0167f);
-            a.Step(1f/60,0,0,0,false,false,false,0);
-        }
-        Check(challenger.Timeout<=0 && a.EyeOpen && a.Claw.Hp==beforeTimeout,"expired guest input cannot hit the eye");
-        for(int i=a.RideAge;i<SharedBattle.RideDuration;i++)
-        {
-            host.Tick(.0167f);guest.Tick(.0167f);
-            a.Step(1f/60,0,0,0,false,false,false,0);
-        }
-        Check(!a.Riding && a.Age<0 && challenger.Y==0 && a.Claw.Hp==beforeTimeout,"timed-out rider lands safely");
-        End();
-        Start("titan","rat","pickle");
-        a.Players[1].X=0;
-        Pump(550+SharedBattle.Prelude);
-        Pump(18,hop:true);
-        Check(a.Riding && b.Riding,"rider present before disconnect");
+        Check(a.Exposed && b.Exposed,"shared opening before disconnect");
         guest.Leave();
-        for(int i=0;i<90 && a.Riding;i++)
+        for(int i=0;i<90 && a.Players.Count>2;i++)
         {
             host.Tick(.0167f);
             a.Step(.0167f,0,0,0,false,false,false,0);
             Thread.Sleep(1);
         }
-        Check(!a.Riding && a.Players.Count==2 && a.Age<0 && a.Winner<0,"departed rider releases the claw for survivors");
+        Check(a.Players.Count==2 && a.Winner<0,"survivor continues hunt after departure");
         a.Dispose();b.Dispose();
         host.Dispose();guest.Dispose();FullRoom("titan");FullRoom("cove"); FullRoom("aram");
     }

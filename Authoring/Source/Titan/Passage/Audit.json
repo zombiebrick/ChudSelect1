@@ -1,0 +1,34 @@
+{
+  "triangles": 55032,
+  "bounds": [
+    [
+      -8.149999618530273,
+      8.149999618530273
+    ],
+    [
+      19.0,
+      50.000003814697266
+    ],
+    [
+      -0.3600081503391266,
+      14.549997329711914
+    ]
+  ],
+  "slots": [
+    "Ashlar",
+    "Brass",
+    "Damask",
+    "Ivory",
+    "Limestone",
+    "Slate",
+    "Votive",
+    "Wax"
+  ],
+  "objects": [
+    "Barrel vault",
+    "Clerestory",
+    "Processional paving",
+    "Standards",
+    "Triumphal arches"
+  ]
+}

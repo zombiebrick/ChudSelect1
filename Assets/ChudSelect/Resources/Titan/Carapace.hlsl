@@ -40,7 +40,10 @@ half3 PlateLight(half3 col, half3 base, float2 uv, float3 local, float3 n, float
     float chips = smoothstep(.49,.76,grit+.15*(band-.5));
     float edge = lip.y*(.22+.78*chips);
     float glint = rim*(.04+.67*back)*(.13+.87*top)*(.34+.86*grit);
+    float underside = smoothstep(.35,.89,-n.y);
+    plate = lerp(plate,jade*(.51+.45*grit),underside*(1-cap)*.66);
     plate *= 1-.32*vein;
+    plate += half3(.89,.43,.08)*rim*(.18+.42*back)*(.24+.76*grit);
     plate += half3(.85,.52,.19)*(edge*.39 + vein*chips*.15 + glint);
     plate += half3(.88,.49,.105)*(.18*bite*scrape+.34*rim*back*top);
     plate += half3(1,.8,.42)*smoothstep(.68,.95,grit)*(.19+.51*top)*closeUp;

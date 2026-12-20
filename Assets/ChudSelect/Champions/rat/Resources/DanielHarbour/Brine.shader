@@ -84,14 +84,32 @@ Shader "ChudSelect/Daniel/Brine"
                     baseCol=SAMPLE_TEXTURE2D(_Moor,sampler_Patina,i.uv).rgb;
                     if(_Hunt>.5)
                     {
-                        float2 paving=p.xz*.188;
-                        float variation=Salt(p.xz*.028).b;
-                        float road=1-smoothstep(2.4,5.7,abs(p.x)+5*(variation-.5));
+                        // The abbey way meets a cross street between the bells.
+                        // Two thinner tracks lead back to the southern keeps.
+                        float2 weather=Salt(p.xz*.028).bg-.5;
+                        float crossStreet=abs(p.z-13+weather.y*2)+max(0,abs(p.x+5)-18);
+                        float approach=abs(p.x)-3.25;
+                        float2 south=float2(abs(p.x),p.z+5);
+                        float2 route=float2(18,-9);
+                        float track=length(south-route*saturate(dot(south,route)/dot(route,route)));
+                        float edge=min(approach,min(crossStreet-1.85,track-1.23));
+                        float erosion=weather.x*3.6+(grain.b-.5)*1.55+(pits.g-.5)*.72;
+                        float road=1-smoothstep(-.7,1.15,edge+erosion);
+                        float2 paving=p.xz*.188+weather*.065;
                         float2 block=1-abs(frac(paving*.5)*2-1);
                         half3 stone=SAMPLE_TEXTURE2D(_Pavers,sampler_Patina,block).rgb;
-                        half3 worn=SAMPLE_TEXTURE2D(_Pavers,sampler_Patina,paving.yx*.93+.25).rgb;
-                        stone=lerp(stone,worn,smoothstep(.49,.68,variation)*.74);
-                        baseCol=lerp(baseCol,stone*half3(1.28,1.1,1),.18+.78*road);
+                        float2 shifted=1-abs(frac(paving.yx*.57+.31)*2-1);
+                        half3 worn=SAMPLE_TEXTURE2D(_Pavers,sampler_Patina,shifted).rgb;
+                        stone=lerp(stone,worn,smoothstep(-.07,.07,weather.y+.38*(grain.g-.5)));
+                        // Let moss fill the low joints first. Stray slabs remain
+                        // in the grass beyond the broken edges of the street.
+                        float joint=smoothstep(.025,.12,stone.g);
+                        float slabs=smoothstep(.19,.36,joint*.28-erosion*.28);
+                        float exposed=lerp(slabs,.9+.1*joint,road);
+                        half3 turf=lerp(half3(.047,.063,.019),half3(.205,.124,.037),
+                            smoothstep(-.22,.24,weather.y+grain.r-.5));
+                        baseCol=lerp(lerp(baseCol,turf,.65),stone*half3(1.42,1.19,1),exposed);
+                        grain.r*=.15+.85*exposed*joint;
                     }
                     float3 bump=LinearToSRGB(SAMPLE_TEXTURE2D(_Relief,sampler_Patina,i.uv).rgb)*2-1;
                     float3 U=normalize(ddx(p)*ddy(i.uv.y)-ddy(p)*ddx(i.uv.y));
@@ -157,6 +175,13 @@ Shader "ChudSelect/Daniel/Brine"
                     if(_Kind<4.5) lit*=lerp(.77,1.04,smoothstep(.2,.68,Salt(p.xz*.046+_Time.y*.0015).g));
                 }
                 half3 distant=horizon(p,lit,key.direction);
+                // Fortress walls and rock skirts share the same warm haze
+                // as the ward above the harbour during the Titan descent.
+                if(_Hunt>.5 && (_Kind<=3.5 || _Kind>=4.5)){
+                    float aerial=smoothstep(9,48,_WorldSpaceCameraPos.y);
+                    half3 limestone=lit*half3(1.12,.9,.74)+half3(.026,.014,.011);
+                    distant=lerp(distant,lerp(limestone,half3(.31,.185,.159),.47),aerial);
+                }
                 if(_Hunt>.5 && _Kind>3.5 && _Kind<4.5){
                     float altitude=smoothstep(8,66,_WorldSpaceCameraPos.y);
                     // Warm the shaded cobbles viewed from ramparts. Avoid the

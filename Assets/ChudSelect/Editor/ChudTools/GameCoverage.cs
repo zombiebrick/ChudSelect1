@@ -152,7 +152,7 @@ namespace ChudSelect.Editor
             var p=game.Me;
             p.X=game.Limbs[0].X;p.Z=game.Limbs[0].Z-1.5f;
             for(int i=0;i<100;i++)game.Step(1f/60,0,0,0,i<55,false,false,0);
-            Require(game.Claw.Hp<game.Claw.MaxHp && game.HuntTick<360 && !game.Riding,"no direct limb damage before tower");
+            Require(game.Claw.Hp<game.Claw.MaxHp && game.HuntTick<360,"no direct limb damage before tower");
             Require(game.JointLift(0)>0,"hit leg did not flinch");
         }
 
@@ -191,10 +191,10 @@ namespace ChudSelect.Editor
             Require(!game.Backlash,"ring overstayed");
         }
 
-        static void RideTitan(SharedBattle game)
+        static void JumpTitan(SharedBattle game)
         {
             var p=game.Me;
-            if(!game.Titan){Require(!game.Riding && !game.CanBoard(p),"ride outside hunt");return;}
+            if(!game.Titan)return;
             Require(game.HuntTick==-SharedBattle.Prelude,"prelude");
             for(int i=0;i<360;i++)game.Step(1f/60,1,0,0,false,true,false,0);
             Require(p.X>21 && SharedBattle.InCourt(p.X,p.Z),"extended deck");
@@ -203,37 +203,10 @@ namespace ChudSelect.Editor
             Step(game,game.Impact-game.HuntTick-32);
             Require(game.AimX==0,"lock on");
             p.X=2;Step(game,32);
-            Require(game.AimX==0 && game.CanBoard(p),"last dodge");
+            Require(game.AimX==0 && game.Exposed,"last dodge");
             game.Step(1f/60,0,0,0,false,false,true,0);
-            Require(game.Rider==p.Id && game.RideAge==0 && !game.Exposed,"boarding");
-            float hp=game.Claw.Hp;
-            for(int i=0;i<95;i++)game.Step(1f/60,0,1,0,true,false,false,0);
-            for(int i=0;i<8;i++)game.Step(1f/60,0,0,0,true,false,false,0,guard:true);
-            Require(game.EyeAligned && game.Gripping,"climb and grip");
-            game.Step(1f/60,0,0,0,true,false,false,0);
-            Require(!game.EyeHit,"pre-held input cannot strike the eye");
-            Step(game,1);
-            Require(game.EyeOpen && game.Claw.Hp==hp,"eye opens");
-            for(int i=game.RideAge;i<SharedBattle.EyeEnd;i++)game.Step(1f/60,0,0,0,true,false,false,0);
-            Require(game.EyeHit && hp-game.Claw.Hp==440,"one eye hit");
-            if(game.Riding)Step(game,game.DropAt+72-game.RideAge);
-            Require(!game.Riding && game.Age<0 && p.Y==0 && p.Hp>0,"safe landing");
-            Step(game,-game.Age-1);
-            game.Step(1f/60,0,0,0,false,false,false,0,guard:true);
-            Step(game,SharedBattle.ClashDuration);
-            game.Step(1f/60,0,0,0,false,false,true,0);
-            Require(game.Riding,"reboard");
-            hp=game.Claw.Hp;
-            Step(game,SharedBattle.EyeStart);
-            game.Step(1f/60,0,0,0,true,false,false,0);
-            Require(!game.EyeHit && game.Claw.Hp==hp,"unaligned eye strike fails");
-            float before=p.X;
-            game.Step(1f/60,1,0,0,false,false,true,0);
-            Require(game.DropAt<SharedBattle.EyeEnd,"early leap");
-            for(int i=0;i<72;i++)game.Step(1f/60,1,0,0,false,false,false,0);
-            Require(p.X>before+5 && !game.Riding,"steer landing");
-            if(game.Riding)Step(game,game.DropAt+72-game.RideAge);
-            Require(!game.Riding && game.Winner<0,"missed ride returns to combat");
+            Step(game,5);
+            Require(game.Exposed && p.Y>0,"jump beside exposed claw");
         }
         static void DistrictTitan(SharedBattle game)
         {
@@ -346,7 +319,7 @@ namespace ChudSelect.Editor
             var report=new StringBuilder();
             Rule(report,"Map setup and ARAM bounds",CheckMap);
             Rule(report,"Q cast",Primary);
-            Rule(report,"Board and strike eye",RideTitan);
+            Rule(report,"Jump beside exposed claw",JumpTitan);
             Rule(report,"Catch sweep and overhead",CatchTitan);
             Rule(report,"Ward traversal and debris",DistrictTitan);
             Rule(report,"Climb keep and miss catch by one tick",KeepTitan);

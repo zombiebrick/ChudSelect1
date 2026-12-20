@@ -429,14 +429,6 @@ namespace ChudSelect.Frontend
             audio.Show(rat,move,actions.Stride);
         }
 
-        bool mounted,eyeStrike;
-        public void RideCue(bool riding,bool struck)
-        {
-            if(riding && !mounted)jump=true;
-            if(struck && !eyeStrike){pending=5;age=0;}
-            mounted=riding;eyeStrike=struck;
-        }
-
         public void Sample(BattlePlayer p,float dt)
         {
             State=p;

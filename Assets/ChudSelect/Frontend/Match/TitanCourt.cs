@@ -57,7 +57,7 @@ namespace ChudSelect.Frontend
             if(sun)
             {
                 sunrise=sun.transform.rotation;daylight=sun.intensity;
-                sun.transform.rotation=Quaternion.Euler(26,182,0);
+                sun.transform.rotation=Quaternion.Euler(26,172,0);
             }
             var deck=GameObject.Find("Breakwater • practice deck");
             if(deck){
@@ -79,6 +79,8 @@ namespace ChudSelect.Frontend
                     id=="Lagoon" || id=="Minster" || id=="Priory" || id.StartsWith("Fir0")))continue;
                 hidden.Add(r);r.enabled=false;
             }
+            passage=Model("CastlePassage",Vector3.up*.038f,3);
+            arrivalField=lens.fieldOfView;arrivalNear=lens.nearClipPlane;
             Model("Autumn",Vector3.zero);
             Model("Basin",Vector3.zero);
             Model("Precinct",Vector3.zero).localScale=new Vector3(1.7f,1.12f,1.7f);
@@ -123,9 +125,9 @@ namespace ChudSelect.Frontend
             {
                 var socket=side<0?oculus:other;
                 socket.SetParent(shell,false);
-                socket.localPosition=new Vector3(side*11.75f,-1.18f,-3.6f);
+                socket.localPosition=new Vector3(side*11.75f,-1.74f,-3.25f);
                 socket.localRotation=Quaternion.Euler(0,-side*6,0);
-                socket.localScale=new Vector3(-side*.469f,.454f,.41f);
+                socket.localScale=new Vector3(-side*.481f,.473f,.41f);
             }
             brood=new TitanBrood(root);
             inner=Ring("Shock • inner",new Color(3,.13f,.02f),.11f);
@@ -175,6 +177,8 @@ namespace ChudSelect.Frontend
                                 m.SetTexture("_Paint",Resources.Load<Texture2D>("Titan/ChuddlePortrait"));
                             }
                             ColorUtility.TryParseHtmlString("#"+(colours.TryGetValue(id,out var hex)?hex:"BD9455"),out var c);
+                            if(name=="CastlePassage" && id=="Votive")c=new Color(.87f,.28f,.048f);
+                            if(name=="CastlePassage" && id=="Wax")c=new Color(.68f,.41f,.16f);
                             if(name=="Relic" && id=="Jade")c=new Color(.15f,.91f,.70f);
                             m.SetColor("_Tint",name=="Shell"?Color.white:c);
                             m.SetFloat("_Glow",id=="Wax"?4f:(id=="Maple" || id=="Cider")?.12f:id=="Lantern"?2.8f:id=="Votive"?3.4f:name=="Relic"?.85f:0);
@@ -185,8 +189,12 @@ namespace ChudSelect.Frontend
                 r.sharedMaterials=mats;
                 if(name=="Shell" || name=="City" || name=="Basin" || r.name.StartsWith("Panorama"))r.shadowCastingMode=ShadowCastingMode.Off;
                 if(stage>0 && r.name.StartsWith("Fracture")){
+                    if(name=="Ward" && r.name.Contains("_Pier"))piers.Add(r);
                     int group=stage;
-                    if(name=="Ward" && r.name.Length>9)group+=Clamp(r.name[9]-'0',0,3);
+                    // FBX axis conversion can mirror X before the parent scale.
+                    // Bind each section by its actual side in Unity world space.
+                    if(name=="Ward" && r.name.Length>9)
+                        group=(r.bounds.center.x<0?7:11)+Clamp(r.name[9]-'0',0,3);
                     ruins.Add(new Ruin(r.transform,group,ruins.Count));
                 }
             }
@@ -312,8 +320,8 @@ namespace ChudSelect.Frontend
                     float rise=1-SmoothStep(0,1,InverseLerp(83,132,b.HuntTick));
                     float y=q.Deck+q.Y+rise*rise*48-14*death;
                     float lean=side*(17+4*Sin(.039f*b.HuntTick+i)+q.Y);
-                    var rotation=Quaternion.Euler(3,180+side*17,-lean);
-                    foot.SetPositionAndRotation(new Vector3(q.X,y,q.Z),rotation);
+                    var rotation=Quaternion.Euler(3,180+side*17,lean);
+                    foot.SetPositionAndRotation(new Vector3(q.X,y,q.Z+rise*62),rotation);
                 }
                 legs[i].Pose(foot,shell,side,true);
             }
@@ -353,11 +361,11 @@ namespace ChudSelect.Frontend
         public void Present(float pitch)
         {
             float time=b.HuntTick/60f;
-            float rise=SmoothStep(0,1,InverseLerp(80,265,b.HuntTick));
+            float rise=SmoothStep(0,1,InverseLerp(-104,56,b.HuntTick));
             if(sun)sun.intensity=daylight*(1.35f-.41f*rise+.35f*death);
             shell.localScale=Vector3.one*1.56f;
-            shell.position=new Vector3(147+2*Sin(time*.32f),-73+228*rise+1.1f*Sin(time),339);
-            shell.rotation=Quaternion.Euler(-24+1.2f*Sin(time*.55f),22+1.8f*Sin(time*.45f),-9);
+            shell.position=new Vector3(147-55*(1-rise)+2*Sin(time*.32f),128+27*rise+1.1f*Sin(time),339);
+            shell.rotation=Quaternion.Euler(-24+16*(1-rise)+1.2f*Sin(time*.55f),22+146*(1-rise)+1.8f*Sin(time*.45f),-9);
             // A parry pulls the head back before the shell settles into the mist.
             float flinch=b.Catcher==0?0:Sin(PI*InverseLerp(49,115,b.Age));
             float recoil=Clamp01(b.Claw.Flash*5);
@@ -375,6 +383,8 @@ namespace ChudSelect.Frontend
                 Morph(face,"Blink",100);
             }
             carapace.SetFloat("_Altitude",shell.position.y);
+            carapace.SetFloat("_Glow",rise);
+            carapace.SetMatrix("_FaceSpace",shell.worldToLocalMatrix);
             float lids=b.Winner==0?100:100*Max(Pow(Max(0,Cos(time*1.51f)),180),Pow(flinch,4));
             Morph(iris,"Flinch",lids);
             Morph(otherIris,"Flinch",lids);
@@ -400,8 +410,8 @@ namespace ChudSelect.Frontend
             float age=b.Age;
             bool first=b.Strike==0;
             float damageAge=age-(b.Catcher!=0?SharedBattle.ClashDuration:0);
-            fault.gameObject.SetActive(b.Riding || (!first && damageAge>=0 && damageAge<100 && b.Winner<0));
-            if(fault.gameObject.activeSelf && !b.Riding){
+            fault.gameObject.SetActive((!first && damageAge>=0 && damageAge<100 && b.Winner<0));
+            if(fault.gameObject.activeSelf){
                 float burst=SmoothStep(0,1,damageAge/8);
                 float decay=SmoothStep(0,1,InverseLerp(43,100,damageAge));
                 fault.position=p-Vector3.up*(decay*1.25f);
@@ -416,14 +426,14 @@ namespace ChudSelect.Frontend
             float draw=SmoothStep(0,1,InverseLerp(-59,-21,age));
             float fall=Pow(InverseLerp(-22,0,age),2.85f);
             float settle=age>0?Sin(age*.48f)*Exp(-age*.14f):0;
-            claw.gameObject.SetActive(b.Riding || (reach>.001f && age>(first?-125:-60)));
+            claw.gameObject.SetActive((reach>.001f && age>(first?-125:-60)));
             claw.localScale=first?new Vector3(1.94f,1.26f,1.59f):Vector3.one;
             if(first)
             {
                 // Let the audience see daylight between the jaws before the bell is crushed.
                 float enter=SmoothStep(0,1,InverseLerp(-125,-28,age))*reach;
                 float bite=Pow(InverseLerp(-21,0,age),2.4f);
-                claw.position=p+new Vector3(side*(43+37*(1-enter)+2*(1-bite)),
+                claw.position=p+new Vector3(side*(35+45*(1-enter)+2*(1-bite)),
                     12.65f+13*(1-enter)+2.1f*(1-bite)-settle*.44f,1+12*(1-enter));
                 claw.rotation=Quaternion.Euler(0,180*Max(0,side),1+8*(1-enter)-settle);
                 close=63+33*bite;
@@ -451,7 +461,7 @@ namespace ChudSelect.Frontend
             if(jaw && jaw.sharedMesh.blendShapeCount>0)
                 jaw.SetBlendShapeWeight(0,close*reach);
             if(jaw && jaw.sharedMesh.blendShapeCount>1)jaw.SetBlendShapeWeight(1,first?100:0);
-            if(jaw)jaw.sharedMaterial.SetFloat("_Glow",b.Claw.Flash*3+(!first && !b.Riding ? 2.4f*(1-SmoothStep(0,1,InverseLerp(0,24,Abs(age)))):0));
+            if(jaw)jaw.sharedMaterial.SetFloat("_Glow",b.Claw.Flash*3+(!first ? 2.4f*(1-SmoothStep(0,1,InverseLerp(0,24,Abs(age)))):0));
             danger.enabled=b.Winner<0 && (age<0 && age>=-32 || b.Exposed);
             danger.sharedMaterial.SetColor("_BaseColor",b.Exposed?new Color(3,1.65f,.18f):b.CatchCue(b.Me)?new Color(4,2,.8f):new Color(3,.12f,.015f));
             inner.enabled=outer.enabled=false;
@@ -491,7 +501,8 @@ namespace ChudSelect.Frontend
             // Let the sky fill the upper third at the low end of the normal orbit.
             float establish=1-SmoothStep(0,1,InverseLerp(376,475,b.HuntTick));
             float level=1-InverseLerp(3,23,pitch);
-            float trim=b.Me.Champion=="pickle"?3.4f:1.3f;
+            float roof=SmoothStep(0,1,InverseLerp(0,4,b.Me.Deck));
+            float trim=(b.Me.Champion=="pickle"?3.4f:1.3f)+5.1f*roof;
             lens.transform.Rotate(-(10+3*establish-trim)*level,-6.5f*establish*level,0);
             if(!first && !b.SweepAttack && b.Winner<0 && !b.Catching)
             {
@@ -500,7 +511,7 @@ namespace ChudSelect.Frontend
                 // Offset the silhouette while the point lands. Keep the aim axis
                 // unchanged so mouse targeting still follows the ordinary orbit.
                 float boom=draw*(1-SmoothStep(0,1,InverseLerp(14,49,age)));
-                if(!b.Riding)lens.transform.position+=lens.transform.right*(side*1.27f*boom)+Vector3.up*(.51f*boom);
+                lens.transform.position+=lens.transform.right*(side*1.27f*boom)+Vector3.up*(.51f*boom);
             }
             if(b.Winner<0 && FrontPrefs.Shake && age>=0 && age<28)
                 lens.transform.position+=lens.transform.up*((b.SweepAttack?.28f:.53f)*Sin(age*1.14f)*Exp(-age*.128f)*(1-age/28));
@@ -551,102 +562,64 @@ namespace ChudSelect.Frontend
                 TitanCamera.Frame(lens,hero,point,claw.position,u,FrontPrefs.Shake);
             deflect.Sample(u,point,wrist,TitanGrip.Ward(hero),lens,hero.Position);
         }
-        int hitAt=-1;
-        // Contact space is derived from the same host tick on every client.
-        // Only the rider gets the travelling shot. Everyone sees the moving claw.
-        public void Transport(List<BattleActor> actors)
+        readonly Transform passage;
+        readonly List<Renderer> piers=new List<Renderer>();
+        readonly MaterialPropertyBlock cutaway=new MaterialPropertyBlock();
+        void ClearPiers(Vector4 focus)
         {
-            if(!b.Riding){hitAt=-1;forearm.Pose(claw,shell,b.Side);return;}
-            BattleActor rider=null;
-            foreach(var a in actors)if(a.Id==b.Rider){rider=a;break;}
-            if(rider==null){forearm.Pose(claw,shell,b.Side);return;}
-            float t=b.RideAge;
-            float board=SmoothStep(0,1,InverseLerp(0,18,t));
-            float lift=SmoothStep(0,1,InverseLerp(14,99,Min(t,b.DropAt)));
-            // Leave a breakable fragment on the ground while the party's
-            // rider ascends, so allies retain a visible melee target.
-            
-            fault.position=new Vector3(b.AimX,b.AimY,b.AimZ);
-            fault.localScale=new Vector3(.51f,1.3f+b.Claw.Flash*3,.51f);
-            if(finishes.TryGetValue("FaultVotive",out var vein))vein.SetFloat("_Glow",2+Sin(t*.12f)+b.Claw.Flash*6);
-            float drop=InverseLerp(b.DropAt,b.DropAt+71,t);
-            float tip=SmoothStep(0,1,InverseLerp(b.DropAt,b.DropAt+13,t));
-            
-            float kick=b.EyeHit?1:0;
-            if(b.EyeHit && hitAt<0)hitAt=b.RideAge;
-            float blink=kick*Sin(PI*InverseLerp(0,30,t-hitAt));
-            var gaze=shell.position+new Vector3(-17,1,-39);
-            if(rider.Id==b.Me.Id)
+            Vector3 from=lens.transform.position;
+            Vector3 span=(Vector3)focus-from;
+            float length2=Max(.01f,span.x*span.x+span.z*span.z);
+            foreach(var pier in piers)
             {
-                // Chuddle leans in. Register the forged near spectacle against
-                // the existing left socket, keeping cheek, brows and nose in
-                // frame across the transition. The party retains the far rig.
-                float lean=SmoothStep(0,1,InverseLerp(49,87,Min(t,b.DropAt)))*
-                    (1-SmoothStep(0,1,InverseLerp(b.DropAt+7,b.DropAt+49,t)));
-                var examine=Quaternion.Euler(-5-6*blink,4,4);
-                var centre=gaze-examine*(oculus.localPosition*2.09f)+Vector3.forward*blink*3;
-                shell.rotation=Quaternion.Slerp(shell.rotation,examine,lean);
-                shell.position=Vector3.Lerp(shell.position,centre,lean);
-                shell.localScale=Vector3.one*Lerp(1.56f,2.09f,lean);
-                carapace.SetFloat("_Altitude",shell.position.y);
+                if(!pier || !pier.enabled)continue;
+                var bounds=pier.bounds;
+                Vector3 d=bounds.center-from;
+                float t=Clamp01((span.x*d.x+span.z*d.z)/length2);
+                var closest=from+t*span;
+                float r=Vector2.Distance(new Vector2(bounds.center.x,bounds.center.z),new Vector2(closest.x,closest.z));
+                float fade=focus.w>0 && bounds.max.y>closest.y-1 && bounds.min.y<closest.y+1?
+                    1-SmoothStep(0,1,InverseLerp(1.8f,2.65f,r)):0;
+                if(fade<=0){if(pier.HasPropertyBlock())pier.SetPropertyBlock(null);continue;}
+                cutaway.SetFloat("_PierFade",fade);
+                pier.SetPropertyBlock(cutaway);
             }
-            Morph(iris,"Focus",100*Sin(PI*InverseLerp(70,147,t)));
-            Morph(iris,"Flinch",93*blink);
-            iris.sharedMaterial.SetFloat("_Glow",blink);
-            var start=new Vector3(b.AimX,b.AimY,b.AimZ);
-            var summit=gaze+new Vector3(0,-5,-11);
-            var track=Vector3.Lerp(start,summit,lift);
-            track.y+=lift*Sin(t*.13f)*.27f;
-            float side=b.Side;
-            var turn=Quaternion.Euler(0,side>0?180:0,Lerp(b.SweepAttack?-4:-24,13,board)-61*tip);
-            var cap=new Vector3(26.8f,4.86f,0);
-            var rest=track+new Vector3(2.5f*side*(1-lift),3.1f*(1-lift),.5f);
-            var socket=rest-turn*cap;
-            claw.gameObject.SetActive(true);
-            claw.SetPositionAndRotation(Vector3.Lerp(claw.position,socket,board),Quaternion.Slerp(claw.rotation,turn,board));
-            if(jaw)jaw.SetBlendShapeWeight(0,92-12*tip);
+        }
+        readonly float arrivalField,arrivalNear;
+        bool arriving=true;
+        public void Procession(Vector3 feet)
+        {
             forearm.Pose(claw,shell,b.Side);
-            float traverse=(1-b.Climb)*board;
-            var saddle=rest+turn*new Vector3(-3.7f*traverse,-.55f*traverse,0);
-            saddle.x+=1.35f*b.Balance;
-            saddle.y-=.3f*Abs(b.Balance)+(b.Gripping?.36f:0);
-            var feet=Vector3.Lerp(rider.Position,saddle,board);
-            feet.y+=1.9f*Sin(PI*board);
-            feet=Vector3.Lerp(feet,rider.Position,drop*drop);
-            feet.y+=Lerp(2,12,lift)*Sin(drop*PI);
-            feet.x-=side*4*lift*Sin(drop*PI);
-            float lunge=kick*Sin(PI*InverseLerp(0,32,t-hitAt));
-            // Follow the weapon's striking side through the vault. Heavy
-            // weapons lead overhead, Daniel springs from below the frame.
-            var kit=rider.State.Champion;
-            bool heavy=kit=="kaiser" || kit=="pickle";
-            float thrust=heavy?7.4f:kit=="rat"?9.2f:8.45f;
-            float swing=kit=="crab"?-46:kit=="burger"?22:heavy?60:31;
-            float vault=kit=="rat"?4.7f:heavy?3.4f:4;
-            feet+=Vector3.forward*(lunge*thrust)+Vector3.up*(lunge*vault);
-            feet+=Vector3.right*(side*lunge*(1-lunge)*(heavy?3:-2));
-            var pose=Quaternion.Euler(-9*Sin(t*.2f)*board+(heavy?45:24)*lunge+(b.Gripping?35:0),side*swing*lunge,side*10*Sin(t*.15f)-b.Balance*23+45*Sin(drop*PI));
-            rider.Body.SetPositionAndRotation(feet,Quaternion.Slerp(rider.Body.rotation,pose,Min(board,1-InverseLerp(.86f,1,drop))));
-            if(rider.Id!=b.Me.Id)return;
+            // Only materials owned by this encounter use the sightline cutout.
+            Vector4 focus=new Vector4(feet.x,feet.y+1.06f,feet.z,b.HuntTick>=112 && !b.Catching?1:0);
+            Shader.SetGlobalVector("_TitanSight",focus);
+            ClearPiers(focus);
+            float t=b.HuntTick;
+            if(passage && passage.gameObject.activeSelf!=(t<85))passage.gameObject.SetActive(t<85);
+            if(t>=112){if(arriving){lens.fieldOfView=arrivalField;lens.nearClipPlane=arrivalNear;}arriving=false;return;}
+            lens.nearClipPlane=Lerp(.58f,arrivalNear,InverseLerp(-340,-260,t));
             var cam=lens.transform;
-            float inspect=SmoothStep(0,1,InverseLerp(58,100,t));
-            float blend=SmoothStep(0,1,InverseLerp(0,21,t))*(1-SmoothStep(0,1,InverseLerp(.77f,1,drop)));
-            var back=Vector3.Lerp(new Vector3(-side*7,4,-13),new Vector3(side*2.5f,3,-14),inspect);
-            var target=feet+Vector3.up*(1.85f+inspect*1.3f);
-            target=Vector3.Lerp(target,gaze,.34f*inspect*(1-SmoothStep(0,1,drop*4)));
-            var view=feet+back+new Vector3(0,10,-10)*Sin(PI*drop);
-            float tumble=Sin(drop*PI);
-            view=Vector3.Lerp(view,feet+new Vector3(6,10,14),tumble);
-            target=Vector3.Lerp(target,feet+new Vector3(-3,-7,-7),tumble);
-            cam.position=Vector3.Lerp(cam.position+feet-rider.Position,view,blend);
-            cam.rotation=Quaternion.Slerp(cam.rotation,Quaternion.LookRotation(target-view),blend);
+            float open=SmoothStep(0,1,InverseLerp(-242,-145,t));
+            float skyward=SmoothStep(0,1,InverseLerp(-178,-40,t));
+            float returnToCourt=SmoothStep(0,1,InverseLerp(40,112,t));
+            lens.fieldOfView=Lerp(arrivalField,27f,skyward*(1-returnToCourt));
+            float turn=SmoothStep(0,1,InverseLerp(-104,56,t));
+            // Each party member sees the approach from their lane. The host's
+            // clock anchors the crane, the rotation of the shell and footfall.
+            var dolly=feet+new Vector3(-feet.x*.23f,2.2f+open*.32f,-6.2f+open*2);
+            var summit=new Vector3(123+24*turn,145+10*turn,339);
+            var gaze=Vector3.Slerp(new Vector3(.02f,-.092f+open*.14f,1).normalized,(summit-dolly).normalized,skyward);
+            cam.position=Vector3.Lerp(dolly,cam.position,returnToCourt);
+            cam.rotation=Quaternion.Slerp(Quaternion.LookRotation(gaze),cam.rotation,returnToCourt);
         }
         public void Dispose()
         {
+            Shader.SetGlobalVector("_TitanSight",Vector4.zero);
             if(ground)ground.localScale=groundScale;
             foreach(var leg in legs)leg.Dispose();secondArm.Dispose();
             forearm.Dispose();brood.Dispose();deflect.Dispose();impact.Dispose();
             if(sky)sky.material=priorSky;
+            if(lens && arriving){lens.fieldOfView=arrivalField;lens.nearClipPlane=arrivalNear;}
             if(lens)lens.farClipPlane=far;
             if(sun){sun.transform.rotation=sunrise;sun.intensity=daylight;}
             foreach(var material in grove)if(material){material.SetFloat("_Hunt",0);if(material.HasProperty("_Pavers"))material.SetTexture("_Pavers",null);}
@@ -657,29 +630,55 @@ namespace ChudSelect.Frontend
     }
     public sealed partial class OnlineArena
     {
-        void HuntHud(float w)
+        void JointGuide(float w,float h)
+        {
+            var b=battle;
+            if(b.HuntTick<112 || b.Winner>=0 || b.Me.Hp<=0 || b.Catching ||
+               b.Backlash || b.Exposed || b.Strike>0 && b.Age<0 && b.Age>=-50 ||
+               b.HookAt>0 && b.HookAge>=-36 && b.HookAge<12)return;
+            float closest=float.MaxValue;
+            int selected=-1;
+            for(int i=0;i<4;i++)
+            {
+                var q=b.Limbs[i];
+                if(q.Hp<=0 && b.HuntTick>=132)continue;
+                float d=Vector2.Distance(new Vector2(q.X,q.Z),new Vector2(b.Me.X,b.Me.Z));
+                if(d>=closest)continue;
+                selected=i;closest=d;
+            }
+            if(selected<0 || closest<4)return;
+            var joint=b.Limbs[selected];
+            var point=lens.WorldToViewportPoint(new Vector3(joint.X,joint.Deck+joint.Y+2,joint.Z));
+            bool left=point.z<0?point.x>.5f:point.x<.5f;
+            if(point.z>0 && point.x>.06f && point.x<.94f && point.y>.18f && point.y<.88f)return;
+            float x=left?78:w-78;
+            string label=(selected>=2?"Upper leg":"Joint")+"  "+CeilToInt(closest)+" m";
+            Caption(x,h*.48f,148,left?"<  "+label:label+"  >",Gold,14);
+        }
+        void HuntHud(float w,float h)
         {
             var b=battle;
             float x=w/2;
+            JointGuide(w,h);
             if(b.HuntTick<205)
             {
-                if(b.HuntTick>0)Caption(x,45,570,"Strike the glowing joints   •   Climb to the upper legs",Parchment,16);
+                if(b.HuntTick>0)Caption(x,45,570,"Strike glowing joints   •   Move into a ledge + Space to climb",Parchment,16);
                 return;
             }
             bool threatened=b.Strike>0 && b.Age<0 && b.Age>=-32 && b.Danger(b.Me.X,b.Me.Z) && (!b.SweepAttack || Abs(b.Me.Deck+b.Me.Y-b.AimY)<=1.1f);
             bool reach=Vector2.Distance(new Vector2(b.Me.X,b.Me.Z),new Vector2(b.AimX,b.AimZ))<=6 && Abs(b.Me.Deck-b.AimY)<=2;
-            bool rider=b.Riding && b.Rider==b.Me.Id;
-            bool combat=threatened || b.Catching || rider || b.Backlash || b.CanBoard(b.Me);
+
+            bool combat=threatened || b.Catching || b.Backlash;
             Strip(x,8,448,62);
             bool frenzy=b.FrenzyTick>0;
             string goal=b.Winner==0?"Chuddle has fallen":b.Winner==1?"The party fell":
-                rider?b.RideHint:
+
                 b.HookVictim==b.Me.Id?"Space   Break free":
                 b.HookAt>0 && b.HookAge>=-28 && b.HookAge<0?(b.HookMode==1?"Jump the rake":b.HookMode==2?"Evade the grab":"Clear the crushing claw"):
                 threatened?(!reach?"Move clear":b.Me.GuardCooldown>0?"Guard recovering   •   Dodge":b.Me.GuardTicks>0?"Guard raised":b.CatchCue(b.Me)?"F   Catch now":b.Age< -SharedBattle.GuardWindow?"Wait for the flash":"Dodge"):
-                b.Catching?"Claw caught!":b.CanBoard(b.Me)?"Space   Ride    •    LMB   Cut":
-                b.Riding?"Hit the broken shell":
-                b.Backlash?"Jump or guard the moving crest":b.Exposed?"Cut or ride the claw":b.Strike==0?"Attack the legs   •   Avoid the tower":
+                b.Catching?"Claw caught!":
+
+                b.Backlash?"Jump or guard the moving crest":b.Exposed?"Strike the claw or flank":b.Strike==0?"Attack the legs   •   Avoid the tower":
                 b.Age< -44?(b.TargetId==b.Me.Id?"Chuddle is tracking you":"Chuddle is tracking an ally"):b.Age<0?(b.SweepAttack?"Low sweep":b.Pattern==3?"Diving strike":"Overhead strike"):"Watch the clouds";
             Caption(x,10,420,frenzy?"IV    •    CHUDDLE   /   FRENZY":b.RelicTick>0?"III    •    CHUDDLE   /   BROKEN SHELL":
                 b.Strike==0?"I    •    CHUDDLE   /   THE WATCHER":"II    •    CHUDDLE",Gold,18);
@@ -687,7 +686,7 @@ namespace ChudSelect.Frontend
             Box(x,36,430,8,Ink);
             Box(x-213+fill/2,37,fill,6,frenzy?Gold:Enemy);
             Caption(x,45,430,goal+"    •    "+CeilToInt(b.Claw.Hp)+" HP",Parchment,15);
-            if(b.RelicTick>0 && b.Winner<0 && !b.Riding && !combat)
+            if(b.RelicTick>0 && b.Winner<0 && !combat)
                 Caption(x,75,500,b.BlessingTick>0?"Holy Crick    •    +35% party damage":"Optional    •    Touch the amulet at the rose window to heal and empower your party",Gold,13);
         }
     }

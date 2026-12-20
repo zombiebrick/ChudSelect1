@@ -7,12 +7,7 @@ take=Path(sys.argv[-1]).resolve()
 assets=Path(__file__).resolve().parents[3]/'Assets'/'ChudSelect'
 frames=sorted(take.glob('[0-9][0-9][0-9][0-9].png'))
 ticks=[int(f.stem) for f in frames]
-ride=ticks[0]==212
-if ride:
-    assert ticks==list(range(212,571,2))+list(range(680,1225,2))
-else:
-    assert ticks[:292]==list(range(158,423,2))+list(range(500,661,2))+list(range(886,1041,2))
-    if len(ticks)>292:assert ticks[292:]==list(range(1042,1987,2))
+assert ticks==list(range(2,ticks[-1]+1,2)) and ticks[-1]>=1298
 bpy.ops.wm.read_factory_settings(use_empty=True)
 s=bpy.context.scene
 seq=s.sequence_editor_create()
@@ -41,53 +36,22 @@ def cue(key,path,gain):
     strip=seq.strips.new_sound(path.stem,str(path),len(seq.strips)+1,ticks.index(key)+1)
     strip.volume=gain
 fx=assets/'Resources/RatAudio'
-if ride:
-    cue(346,take/'bell.wav',.49)
-    cue(406,fx/'rumble.mp3',.19)
-    cue(496,fx/'rwhoosh.mp3',.23)
-    cue(540,fx/'imp_deep.mp3',.58)
-    cue(540,assets/'Champions/rat/Resources/DanielFoley/crack.wav',.32)
-    cue(546,fx/'glass.mp3',.22)
-    cue(694,fx/'rwhoosh.mp3',.21)
-    cue(738,assets/'Frontend/Match/Resources/Clash/Anvil.wav',.63)
-    cue(794,fx/'whoosh_med.mp3',.21)
-    cue(840,fx/'whoosh_slow.mp3',.28)
-    cue(876,fx/'rumble_short.mp3',.17)
-    cue(928,take/'bell.wav',.2)
-    cue(940,fx/'glass.mp3',.29)
-    cue(940,fx/'imp_deep.mp3',.49)
-    cue(996,fx/'rwhoosh.mp3',.32)
-    cue(1032,fx/'whoosh_med.mp3',.19)
-    cue(1068,fx/'imp_med.mp3',.29)
-    cue(1142,fx/'rwhoosh.mp3',.25)
-    cue(1186,fx/'imp_deep.mp3',.71)
-    cue(1186,assets/'Champions/rat/Resources/DanielFoley/crack.wav',.32)
-    cue(1198,fx/'rumble_short.mp3',.28)
-else:
-    cue(166,take/'bell.wav',.52)
-    cue(360,fx/'imp_deep.mp3',.54)
-    cue(360,assets/'Champions/rat/Resources/DanielFoley/crack.wav',.28)
-    cue(364,fx/'glass.mp3',.15)
-    for tick in (360,558,940):
-        cue(tick-44,fx/'rwhoosh.mp3',.18)
-        if tick>360:
-            cue(tick,assets/'Frontend/Match/Resources/Clash/Anvil.wav',.65)
-            cue(tick+56,fx/'rwhoosh.mp3',.17)
-    if len(ticks)>292:
-        # Extended Daniel take. Cue timing follows the captured guard and destruction beats.
-        for tick in (1322,1678):
-            cue(tick-44,fx/'rwhoosh.mp3',.18)
-            cue(tick,assets/'Frontend/Match/Resources/Clash/Anvil.wav',.52)
-            cue(tick+56,fx/'whoosh_med.mp3',.17)
-        for tick in (1422,1766):
-            cue(tick,fx/'imp_deep.mp3',.42)
-            cue(tick+6,assets/'Champions/rat/Resources/DanielFoley/crack.wav',.23)
-            cue(tick+18,fx/'glass.mp3',.14)
-            cue(tick+34,fx/'rumble_short.mp3',.28)
-        for tick in (1054,1090,1142,1178,1424,1464,1518,1560,1770,1810,1852):
-            cue(tick-8,fx/'swish_soft.mp3',.14)
-            cue(tick,fx/'imp_med.mp3',.19)
-        cue(1858,take/'bell.wav',.43)
+cue(390,take/'bell.wav',.23)
+cue(472,fx/'imp_deep.mp3',.37)
+cue(474,assets/'Resources/Titan/Rooks.wav',.2)
+cue(558,take/'bell.wav',.32)
+cue(600,assets/'Resources/Titan/Undertow.wav',.18)
+cue(672,assets/'Resources/Titan/Bedrock.wav',.33)
+cue(706,take/'bell.wav',.32)
+cue(856,fx/'rwhoosh.mp3',.35)
+cue(900,fx/'imp_deep.mp3',.62)
+cue(900,assets/'Champions/rat/Resources/DanielFoley/crack.wav',.29)
+cue(906,fx/'glass.mp3',.22)
+cue(1054,fx/'rwhoosh.mp3',.31)
+cue(1098,assets/'Frontend/Match/Resources/Clash/Anvil.wav',.64)
+cue(1098,assets/'Resources/Titan/Strain.wav',.3)
+cue(1154,fx/'whoosh_med.mp3',.21)
+cue(1258,fx/'swish_soft.mp3',.18)
 r.image_settings.media_type='VIDEO'
 r.ffmpeg.format='MPEG4'
 r.ffmpeg.codec='H264'

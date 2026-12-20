@@ -100,11 +100,13 @@ def side(x,poly,d,m=A):
 # Four flights. Tops meet the linear gameplay surface at tread centres.
 for i in range(20):
     y=13.75-i*.5;h=(i+.5)*.3
-    block(0,y,h-.49,5,.499,.41,A)
+    # Low approach camera sees only risers. Recess slate behind projecting
+    # limestone nosings so the staircase still reads below the landing.
+    block(0,y-.023,h-.49,5,.45,.39,S)
     off=R(-.4,.4)
     for q in (-1,1):
         w=2.5-q*off
-        block(off+w*q*.5,y,h-.083,w-.015,.498,.083,L if i%5==4 else A)
+        block(off+w*q*.5,y+.014,h-.111,w-.015,.527,.111,L)
         block(q*2.19,y,h,.114,.499,.017,B)
         if i%2==1:
             side(q*2.476,[(y-.25,h-.66),(y+.75,h-1.26),(y+.75,h-.15),(y-.25,h+.45)],.252,L)

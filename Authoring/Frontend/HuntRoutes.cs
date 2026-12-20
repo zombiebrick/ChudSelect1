@@ -48,10 +48,9 @@ class HuntRoutes
                     int skill=0;
                     if(!primary && !guard && inRange && tick%15==0 && p.Cd[1]<=0)skill=1;
                     bool attack=!guard && inRange && skill==0 && (primary || tick%32<27);
-                    bool leap=!primary && held>=9 && !b.CanBoard(p);
+                    bool leap=!primary && held>=9;
                     b.Step(1f/60,moving?dx/r:0,moving?dz/r:0,yaw,attack,moving,leap,skill,click:attack&&!last,guard:guard);
                     last=attack;height=Max(height,p.Deck);
-                    if(b.Riding)throw new Exception("Unexpected boarding");
                     if(b.HuntTick<360)pre=b.Claw.MaxHp-b.Claw.Hp;
                     if(first==-1 && p.Damage>0)first=b.HuntTick;
                     if(b.HookAt>0 && b.HookAt!=prev){prev=b.HookAt;if(b.HookMode==1)rake++;if(b.HookMode==3)crush++;}

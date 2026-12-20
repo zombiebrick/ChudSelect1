@@ -79,7 +79,7 @@ namespace ChudSelect.Editor
                 if(scene!=Entry)report.AppendLine("REVIEW Unregistered scene "+scene);
             foreach(string key in new[]{"Hall","SkyIsles","Kacper/titan","Titan/Reach"})
                 Check(report,"Stage resource / "+key,()=>Asset<TextAsset>(key));
-            foreach(string key in new[]{"Aram/Parish","Titan/Abbey","Titan/Bell","Titan/City","Titan/Shell","Titan/Claw","Titan/Relic","Titan/Splinters","Titan/Hatchling","Titan/Oculus","Titan/Precinct","Titan/Fault","Titan/Basin","Titan/Keep","Titan/Ward","Titan/Keystone","Titan/Talon","Titan/Autumn"})
+            foreach(string key in new[]{"Aram/Parish","Titan/Abbey","Titan/Bell","Titan/City","Titan/Shell","Titan/Claw","Titan/Relic","Titan/Splinters","Titan/Hatchling","Titan/Oculus","Titan/Precinct","Titan/Fault","Titan/Basin","Titan/Keep","Titan/Ward","Titan/Keystone","Titan/Talon","Titan/Autumn","Titan/CastlePassage"})
                 Check(report,"Map model / "+key,()=>Asset<GameObject>(key));
             return report.ToString();
         }

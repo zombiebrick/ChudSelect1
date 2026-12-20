@@ -27,7 +27,8 @@ namespace ChudSelect.Frontend
         public int Id, Skill, Cast, Hits, Kills, Deaths, Team;
         public string Name, Champion;
         public float Deck;
-        internal int Mantle;
+        internal int GripTicks;
+        internal float Mantle,LandingX,LandingZ;
         public float X,Y,Z,Yaw,Hp,MaxHp,Respawn,Stun,Slow,Burn,Shield,Speed,Flash,Damage,Buff;
         internal int AirTicks,AirDuration;
         internal int RecoveryCast,RecoveryTicks;
@@ -55,7 +56,7 @@ namespace ChudSelect.Frontend
         public int SpinTicks,Grove,Ritual,Life,Return,Leap,Smash,Heavy,Hurl,CatchAge=-1;
         internal bool GuardHeld;
         // Host-only pursuit history, excluded from the replicated fighter block.
-        internal int GuardAge;
+        internal int GuardAge,ParriedHook;
         internal bool LastCatch;
         internal float Threat,LastThreatDamage,LastX,LastZ,RunX,RunZ,EvadeX,EvadeZ,LockX,LockZ;
         public int MaceFrame=-1,MaceSwing;
@@ -227,6 +228,49 @@ namespace ChudSelect.Frontend
             output.Dispose();
         }
 
+        public const int PassageTicks=360;
+        public bool EnteringCourt=>Titan && HuntTick<112 && procession;
+        bool procession;
+
+        // Live matches and replays enter through the keep. Isolated combat
+        // fixtures can start on the court without simulating the approach.
+        public void BeginProcession()
+        {
+            if(!Titan || procession)return;
+            procession=true;
+            HuntTick=-Prelude-PassageTicks;
+            foreach(var p in Players)if(p.Build!=null)
+            {
+                p.X=p.BaseX*.49f;
+                p.Z=-42;
+            }
+        }
+
+        void WalkCourt()
+        {
+            HuntTick++;
+            LocateLimbs();
+            float u=Min(1,(HuntTick+Prelude+PassageTicks)/(float)PassageTicks);
+            float settle=Max(0,Min(1,(u-.72f)/.28f));
+            foreach(var p in Players)
+            {
+                if(p.Build==null)continue;
+                float x=p.X,z=p.Z;
+                float lane=p.BaseX*.49f;
+                // Steer within the procession. Regroup before the camera pans
+                // so a stationary or disconnected friend cannot stall the reveal.
+                float centre=-42+28*u;
+                p.X=lane+Clamp(x-lane+p.MoveX*.061f,.88f*(1-settle));
+                p.Z=centre+Clamp(z+28f/PassageTicks-centre+p.MoveZ*.048f,2.3f*(1-settle));
+                p.Speed=Length(p.X-x,p.Z-z)/Dt;
+                p.Yaw=p.InputYaw=0;
+                p.Command=0;p.Jump=p.Attack=p.Click=p.Spin=p.BufferedQ=false;
+                p.GuardHeld=p.HoldQ=p.LowHeld=false;
+                p.ThrowPoint=null;
+                p.Bind.Advance();
+            }
+        }
+
         public void Step(float dt,float x,float z,float yaw,bool attack,bool sprint,bool jump,int skill,float throwRange=Rootstock.Reach,bool click=false,V? point=null,bool spin=false,bool guard=false,bool holdQ=false,bool crouch=false)
         {
             if(disposed || party.Phase!=PartyPhase.Playing) return;
@@ -241,8 +285,6 @@ namespace ChudSelect.Frontend
                     Players.RemoveAt(i);
                     if(Titan && Winner<0 && party.IsHost && !Players.Exists(q=>q.Build!=null && q.Hp>0))
                         Winner=1;
-                    // On a live host Carry schedules the next strike when the rider is gone.
-                    if(Titan && p.Id==Rider && (!party.IsHost || Winner>=0))ReleaseRide();
                 }
                 else p.Name=member.Name;
             }
@@ -267,6 +309,7 @@ namespace ChudSelect.Frontend
             {
                 remaining-=Dt;
                 time+=Dt;
+                if(EnteringCourt){WalkCourt();continue;}
                 TickDrill();
                 // Arm all guards before resolving any contacts, regardless of roster order.
                 foreach(var fighter in Players)TickGuard(fighter);
@@ -276,6 +319,7 @@ namespace ChudSelect.Frontend
                 {
                     if(Winner>=0)break;
                     float oldX=p.X,oldZ=p.Z;
+                    if(Titan && p.Jump && p.Y<=0 && p.RootTicks==0 && p.Mantle==0)p.GripTicks=28;
                     Simulate(p);
                     if(Titan && p.Build!=null){BoundCourt(p);CheckTower(p,oldX,oldZ);UpdateDeck(p,oldX,oldZ);}
                     if(Lane)BoundLane(p);
@@ -330,10 +374,61 @@ namespace ChudSelect.Frontend
             if(across<=5 && Abs(along)<=4)return 6;
             return across<=2.5f && along>=-14 && along< -4?(along+14)*.6f:0;
         }
-        // The archways are a lower route. The stairs and connecting spans
-        // preserve height. Jump against a face to commit to a mantle.
+        // Abbey/abbey.py shrine and Ward/district.py LadyChapel caps.
+        // The gilded door is open below the crown, above the six metre choir.
+        float Ledge(float x,float z)
+        {
+            float a=Abs(x);
+            if(RuinTick[12]==0 && a<=5.5f && Abs(z-27)<=1.1f)
+                return 21+(x>2.75f?.32f:1)*Max(0,3.35f-a*.618f);
+            if(Abs(z-29.5f)<=.92f)
+            {
+                if(Abs(a-5.68f)<=.97f)return 11.97f;
+                if(Abs(a-9.18f)<=.97f)return 9.27f;
+                if(Abs(a-12.68f)<=.97f)return 7.67f;
+            }
+            return Floor(x,z,RuinTick);
+        }
+
+        // Hold outside the face until the shoulders clear it. Keep kit-specific
+        // jump physics in Y and carry only the change in footing in Deck.
+        bool MantleStep(BattlePlayer p,float x,float z)
+        {
+            if(p.Hp<=0 || p.Stun>0 || p.Airborne || p.RootTicks>0 || p.Timeout<=0)
+            {
+                p.Mantle=p.GripTicks=0;
+                return false;
+            }
+            if(p.Mantle==0 && p.GripTicks>0)
+            {
+                p.GripTicks--;
+                float len=Length(p.MoveX,p.MoveZ);
+                if(len<.1f || p.Y<=0 && p.Vertical<=0)return false;
+                float dx=p.MoveX/len,dz=p.MoveZ/len;
+                float tx=p.X+dx*.86f,tz=p.Z+dz*.86f;
+                float top=Ledge(tx,tz);
+                if(top<=p.Deck+.85f || top<=Ledge(x-dx*.85f,z-dz*.85f)+.85f)return false;
+                p.LandingX=tx;p.LandingZ=tz;
+                p.Mantle=top;
+                p.GripTicks=0;
+            }
+            if(p.Mantle<=0)return false;
+            if(Ledge(p.LandingX,p.LandingZ)<p.Mantle-.01f || Length(p.X-x,p.Z-z)>1)
+            {
+                p.Mantle=0;
+                return false;
+            }
+            p.Deck=Min(p.Mantle,p.Deck+.18f);
+            float pull=1/(1+(p.Mantle-p.Deck)/.18f);
+            if(p.Mantle-p.Deck>1.45f)pull=0;
+            p.X=x+(p.LandingX-x)*pull;
+            p.Z=z+(p.LandingZ-z)*pull;
+            if(p.Deck>=p.Mantle)p.Mantle=0;
+            return true;
+        }
         void UpdateDeck(BattlePlayer p,float x,float z)
         {
+            if(MantleStep(p,x,z))return;
             for(int i=0;i<RuinTick.Length;i++)
             {
                 if(RuinTick[i]==0)continue;
@@ -346,39 +441,23 @@ namespace ChudSelect.Frontend
                     return;
                 }
             }
-            int site=WardAt(p.X,p.Z,out float h);
-            if(site>=0 && RuinTick[site]==0)
+            float h=Ledge(p.X,p.Z);
+            if(h>p.Deck+.35f)
             {
-                bool roof=(site-3)%4==1 || (site-3)%4==3;
-                if(p.Deck+h>0 && p.Deck<h-.35f && p.Mantle==0 && p.Y>.12f && p.Vertical>0 &&
-                    (WardAt(x,z,out _)!=site || Abs(Abs(p.X)-40)>5.3f))p.Mantle=site;
-                if(p.Mantle==site)
-                {
-                    p.Deck=Min(h,p.Deck+.153f);
-                    if(p.Deck>=h)p.Mantle=0;
-                    return;
-                }
-                if(p.Deck<h-.35f)
-                {
-                    // Footprints of the surviving support pillars block ground movement.
-                    if(roof && p.Deck<1 && Abs(Abs(Abs(p.X)-40)-5)<.87f &&
-                        Abs(Abs(p.Z-SiteZ(site))-((site-3)%4==1?7:5))<.87f)
-                    {p.X=x;p.Z=z;}
-                    p.Deck=Max(0,p.Deck-.21f);
-                    return;
-                }
-            }
-            p.Mantle=0;
-            h=Floor(p.X,p.Z,RuinTick);
-            if(h>p.Deck+.25f && h>Floor(x,z,RuinTick))
-            {
-                p.X=x;p.Z=z;
-                p.Deck=Min(h,p.Deck+.12f);
-                return;
+                float a=Abs(p.X);
+                // Walk under raised arches, but not through masonry. The south
+                // gallery shafts are at +/-5 from the centre just like the north.
+                int site=WardAt(p.X,p.Z,out _);
+                bool pier=site>=0 && RuinTick[site]==0 && (site-3)%2==1 &&
+                    Abs(Abs(a-40)-5)<.9f && Abs(Abs(p.Z-SiteZ(site))-5)<.9f;
+                bool chapel=Abs(p.Z-29.5f)<=.92f && h>7;
+                bool facade=h>=21 && a>.74f;
+                if(pier || chapel || facade){p.X=x;p.Z=z;}
+                h=Floor(p.X,p.Z,RuinTick);
+                if(h>p.Deck+.35f)h=0;
             }
             p.Deck=Max(h,p.Deck-.21f);
         }
-
         static float Clamp(float value,float limit=21)=>Max(-limit,Min(limit,value));
         static float Down(float value)=>Max(0,value-Dt);
         static float Dx(float yaw)=>(float)Sin(yaw*Rad);
@@ -450,7 +529,7 @@ namespace ChudSelect.Frontend
             p.GuardTicks=0;
             if(!justReleased && p.GuardCooldown>0)p.GuardCooldown--;
             if(p.GuardStamina==0 && p.GuardCooldown==0)p.GuardCooldown=GuardDelay;
-            if((Riding && p.Id==Rider) || !p.GuardHeld || p.GuardCooldown>0 || p.Timeout<=0 || p.Hp<=0 ||
+            if(!p.GuardHeld || p.GuardCooldown>0 || p.Timeout<=0 || p.Hp<=0 ||
                p.Stun>0 || p.Airborne || p.Y>.001f || p.Vertical>0 || p.Protected ||
                p.Build==null || (!Practice && p.Augments.Count==0) || !ReadyGuard(p))
             {
@@ -491,14 +570,6 @@ namespace ChudSelect.Frontend
                 // Gate each player independently, including remote movement and dash packets.
                 p.X=p.BaseX;p.Z=p.BaseZ;p.Speed=0;
                 p.Command=0;p.Attack=p.Spin=p.Click=p.Jump=p.BufferedQ=false;
-                p.ThrowPoint=null;
-                return;
-            }
-            if(Riding && p.Id==Rider)
-            {
-                p.Speed=p.Timeout>0 && !Gripping && RideAge<DropAt?Min(1,Length(p.MoveX,p.MoveZ))*4:0;p.Timeout=Down(p.Timeout);
-                p.Command=p.AttackBuffer=p.RecoveryTicks=0;
-                p.Jump=p.Click=p.Spin=p.BufferedQ=false;
                 p.ThrowPoint=null;
                 return;
             }
@@ -1348,11 +1419,7 @@ namespace ChudSelect.Frontend
             bool bypass=titanCounter && Titan && target==Claw;
             if(Titan && target==Claw)
             {
-                if(!bypass && Riding)
-                {
-                    if(source.Id==Rider && (!EyeHit || !direct))return;
-                }
-                else if(!bypass && !Exposed && (direct || target.FireFrom!=source))return;
+                if(!bypass && !Exposed && (direct || target.FireFrom!=source))return;
                 if(BlessingTick>0)amount*=1.35f;
             }
             if(Winner>=0 || target.Hp<=0 || (target.Protected && !bypass) || !Practice && target.Build!=null && target.Augments.Count==0) return;
@@ -1421,7 +1488,7 @@ namespace ChudSelect.Frontend
             }
             if(Titan)
             {
-                ReleaseRide();Claw.Hp=0;
+                Claw.Hp=0;
                 foreach(var q in Brood)q.Hp=0;
                 foreach(var hunter in Players)
                 {

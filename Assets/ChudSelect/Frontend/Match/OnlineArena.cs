@@ -53,6 +53,7 @@ namespace ChudSelect.Frontend
             frameArt=ParishAssets.Hud(session.Me.Champion);
             mode=session.Mode;
             battle=new SharedBattle(session){CanStand=VineAim.CanStand};
+            if(battle.Titan)battle.BeginProcession();
             if(battle.Titan){vine.Titan=true;battle.CanStand=SharedBattle.InCourt;}
             ArenaGrade.Attach(gameObject,lens,battle.Me.Champion,battle.Lane);
             if(battle.Titan)
@@ -113,7 +114,7 @@ namespace ChudSelect.Frontend
                     current=new BattleActor(p,transform,lens,stroke,battle.Me,trainingDummy,particles);
                     actors.Add(current);
                 }
-                if(battle.Titan)current.RideCue(battle.Rider==p.Id,battle.Rider==p.Id && battle.EyeHit);
+
                 current.Sample(p,dt);
                 sparks.Sample(p,current.Position,current.Height,particles);
                 if(current.Id==battle.Me.Id)own=current;
@@ -159,9 +160,9 @@ namespace ChudSelect.Frontend
                     Cursor.lockState=CursorLockMode.Locked;
                     Cursor.visible=false;
                 }
-                if(!scoreVisible && battle.Me.ClashTicks==0)ChampionOrbit.Read(ref yaw,ref pitch,ref zoom,FrontPrefs.Sensitivity*(sword && battle.Me.Charges==1?.8f:1f),sword || battle.Me.Champion=="kaiser");
+                if(!battle.EnteringCourt && !scoreVisible && battle.Me.ClashTicks==0)ChampionOrbit.Read(ref yaw,ref pitch,ref zoom,FrontPrefs.Sensitivity*(sword && battle.Me.Charges==1?.8f:1f),sword || battle.Me.Champion=="kaiser");
             }
-            var move=block?Vector3.zero:Quaternion.Euler(0,battle.Riding && battle.Rider==battle.Me.Id?0:yaw,0)*Vector3.ClampMagnitude(
+            var move=block?Vector3.zero:Quaternion.Euler(0,yaw,0)*Vector3.ClampMagnitude(
                 new Vector3(Input.GetAxisRaw("Horizontal"),0,Input.GetAxisRaw("Vertical")),1);
             var skill=block?0:Input.GetKeyDown(KeyCode.Q)?1:(sword?throwNow:Input.GetKeyDown(KeyCode.E))?2:
                 (sword && battle.Me.Life>0 ? own!=null && vine.ReadHurl(lens,own.Position,true) : Input.GetKeyDown(KeyCode.C))?3:battle.Me.Champion!="kaiser" && Input.GetKeyDown(KeyCode.R)?4:0;
@@ -239,7 +240,7 @@ namespace ChudSelect.Frontend
                 }
                 tracker.Tick(lens,focus,pitch,yaw,boom,kick,(own.kingView?battle.Me.Speed>6.4f:battle.Me.Speed>10 && own.SwordState.Sprinting),
                     PresentationDelta,battle.Me.Hp>0?battle.Me.DiveZoom:0);
-                
+
             }
             else if(battle.Me.Rat!=null)
             {
@@ -264,7 +265,7 @@ namespace ChudSelect.Frontend
             mogInset?.Sample(battle.Me,PresentationDelta);
             ClashShot();
             hunt?.Catch(actors);
-            hunt?.Transport(actors);
+            hunt?.Procession(own.Position);
         }
 
         void DrawGuard(float x,float h,BattlePlayer me)
@@ -327,7 +328,7 @@ namespace ChudSelect.Frontend
         readonly List<Rect> nameplates=new List<Rect>(5);
         void OnGUI()
         {
-            if(battle==null || own==null || FrontPrefs.MenuOpen || audition && audition.Open)return;
+            if(battle==null || battle.EnteringCourt || own==null || FrontPrefs.MenuOpen || audition && audition.Open)return;
             text??=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter,fontStyle=FontStyle.Bold,richText=false};
             var saved=GUI.matrix;
             Color color=GUI.color;
@@ -353,12 +354,12 @@ namespace ChudSelect.Frontend
             }
             nameplates.Clear();
             if(battle.Lane)LaneHud(w,h,scale);
-            else if(battle.Titan)HuntHud(w);
+            else if(battle.Titan)HuntHud(w,h);
             else TopStrip(w,h,scale,me);
             foreach(var actor in actors)
             {
                 var p=actor.State;
-                if(battle.Titan && battle.Riding && actor.Id==battle.Rider)continue;
+
                 var pos=lens.WorldToScreenPoint(actor.Position+Vector3.up*actor.Height);
                 if(pos.z<=0 || pos.z>46)continue;
                 float u=pos.x/scale,v=Max(54,h-pos.y/scale-43);
@@ -371,7 +372,7 @@ namespace ChudSelect.Frontend
                 actor.HasPlate=true;
                 v=Round(actor.PlateY);
                 if(p.Hp<=0){damageBursts.DrawHero(actor,u,v);continue;}
-                HealthPlate(actor,u,v);
+                if(!battle.Titan || actor!=own)HealthPlate(actor,u,v);
                 if(p.Team!=me.Team && p.ChompWindup)Caption(u,v-45,160,"CHOMP  !",Enemy);
                 else if(p.Team!=me.Team && p.Champion=="kaiser" && p.MaceSwing==0 && p.MaceWindup)Caption(u,v-45,160,"SLAM  !",Enemy);
                 else if(actor!=own && p.GuardTicks>0)Caption(u,v-45,160,"GUARD",Gold);

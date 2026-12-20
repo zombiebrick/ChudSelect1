@@ -5,6 +5,7 @@ Shader "ChudSelect/Vespers"
     _Patina("Wear",2D)="gray"{}
     _Paint("Chitin",2D)="white"{}
     _Glow("Incandescence",Float)=0
+    [HideInInspector] _PierFade("Pier fade",Float)=0
     _Kind("Surface",Float)=0
     _Altitude("Eye elevation",Float)=0
  }
@@ -21,10 +22,12 @@ Shader "ChudSelect/Vespers"
  #include "EveningSky.hlsl"
  TEXTURE2D(_Patina); SAMPLER(sampler_Patina);
  TEXTURE2D(_Paint); SAMPLER(sampler_Paint);
+ float4 _TitanSight;
  CBUFFER_START(UnityPerMaterial)
  float4 _Tint;
  float _Glow,_Kind;
- float _Altitude;
+ float _Altitude,_PierFade;
+ float4x4 _FaceSpace;
  CBUFFER_END
  struct V {float4 pos:SV_POSITION; float3 ws:TEXCOORD0; float3 normal:TEXCOORD1; float2 uv:TEXCOORD2; float2 detail:TEXCOORD3; half4 paint:COLOR;};
  V vert(float3 p:POSITION,float3 n:NORMAL,float2 uv:TEXCOORD0,float2 detail:TEXCOORD1,half4 paint:COLOR){
@@ -58,6 +61,7 @@ Shader "ChudSelect/Vespers"
         return lerp(aged,aged*half3(.47,.69,.31),smoothstep(.6,.82,valueNoise(uv*3.3)+.32*(grit-.5)));
     }
  half4 frag(V i):SV_Target{
+    if(_PierFade>0)clip(1-_PierFade-frac(52.982*frac(dot(i.pos.xy,float2(.06711,.00584)))));
     float3 v=normalize(_WorldSpaceCameraPos-i.ws);
     float3 n=normalize(i.normal);
     float2 uv=i.ws.xy*.31+i.ws.z*float2(.13,.24);
@@ -78,7 +82,32 @@ Shader "ChudSelect/Vespers"
     half3 col=base*(.72+.72*wear.g)*(.35+.2*n.y+l.color*(.16+.67*s*saturate(dot(n,l.direction))));
     col+=l.color*(.24*sheen*s+rim*.084)*(.45+wear.b);
     float dist=distance(i.ws,_WorldSpaceCameraPos);
-    if(_Kind==9)clip(dist-1.85);
+    // Feather the narrow cone from the lens to the local player's shoulders.
+    // Keep floor, targets behind the player, and the full guard shot intact.
+    if(_TitanSight.w>.5 && dist<17 && _Kind!=2 && _Kind!=6 && _Kind!=7){
+        float3 sight=_TitanSight.xyz-_WorldSpaceCameraPos;
+        float t=dot(i.ws-_WorldSpaceCameraPos,sight)/max(.001,dot(sight,sight));
+        if(t>0 && t<.98 && i.ws.y>_TitanSight.y-1.02){
+            float r=length(i.ws-(_WorldSpaceCameraPos+sight*t));
+            float hole=1-smoothstep(1.28,1.76,r/max(.35,t));
+            float grain=frac(52.982*frac(dot(i.pos.xy,float2(.06711,.00584))));
+            clip(1-hole-grain);
+        }
+    }
+    if(_Kind==3 && i.ws.z < -18.9 && abs(i.ws.x)<7.5){
+        float2 alcove=float2(abs(i.ws.x)-5.88,abs(frac((i.ws.z+48.8)/7.2+.5)-.5)*7.2);
+        float warmth=1/(1+.6*(dot(alcove,alcove)+pow(abs(i.ws.y-3.4),2)));
+        col+=half3(1.42,.51,.13)*warmth*(.36+wear.g);
+    }
+    if(_Kind==9){
+        clip(dist-1.85);
+        if(_Glow>1){
+            // V spans one pane. Darken the glass near the cap and base.
+            float wick=saturate(1-abs(i.uv.y-.39)*1.85);
+            wick*=saturate(dot(n,v)*1.2);
+            return half4(half3(.82,.12,.016)+half3(3.5,1.26,.27)*wick*wick,1);
+        }
+    }
     float haze=.28*smoothstep(13,60,dist)+.48*smoothstep(45,168,dist);
     half3 mist=half3(.45,.29,.26);
     if(_Kind==6){
@@ -100,9 +129,13 @@ Shader "ChudSelect/Vespers"
     if(_Kind==5){
         float depth=smoothstep(18,227,dist);
         float stratus=valueNoise(i.ws.xy*float2(.032,.14)+_Time.y*.014);
-        float veil=saturate(depth*(.66+.43*stratus)+.16*i.detail.x);
+        float veil=saturate(depth*(.76+.49*stratus)+.16*i.detail.x+.36*smoothstep(64,160,dist));
         half3 rock=col*i.paint.rgb+rim*half3(.18,.09,.04);
-        return half4(lerp(rock,EveningSky(-v).rgb,veil),1);
+        // Downward views through the distant limbs must resolve to terrain.
+        float aerial=smoothstep(14,68,_WorldSpaceCameraPos.y)*smoothstep(0,.29,v.y);
+        float noise=frac(52.982*frac(dot(i.pos.xy,float2(.06711,.00584))));
+        clip(1-aerial*smoothstep(9,39,dist)-noise);
+        return half4(lerp(rock,EveningSky(-v).rgb,veil*(1-aerial)),1);
     }
     if(_Kind==4){
         half3 shell=i.paint.rgb*half3(.65,.86,.89)*(.32+.84*l.color*s*saturate(dot(n,l.direction))+.14*n.y);
@@ -116,6 +149,18 @@ Shader "ChudSelect/Vespers"
         float h=i.ws.y/1.56+5+(billow-.5)*24;
         half3 sky=EveningSky(-v).rgb;
         half3 pigment=lerp(i.paint.rgb*(.62+.28*n.y),base,smoothstep(.04,.92,i.detail.x));
+        // The source portrait and sculpt both contain spectacles. Replace
+        // the old lower rim with the shaded cheek below the physical lenses.
+        float3 skull=mul(_FaceSpace,float4(i.ws,1)).xyz;
+        float temple=abs(skull.x);
+        float lower=skull.y-.07*(temple-12);
+        float socket=smoothstep(.9,3.6,temple)*(1-smoothstep(22.8,26,temple));
+        socket*=smoothstep(-14.3,-9.2,lower)*(1-smoothstep(-.4,2.5,lower));
+        socket*=1-smoothstep(4,13,skull.z);
+        float cheek=smoothstep(-8.4,-4.4,lower);
+        half3 skin=lerp(half3(.021,.133,.087),half3(.006,.032,.032),cheek);
+        skin*=.76+.39*valueNoise(skull.xy*.19)+.13*valueNoise(skull.xy*2.37);
+        pigment=lerp(pigment,skin,socket);
         float light=saturate(i.detail.y)*smoothstep(12,29,i.ws.y-_Altitude);
         float deck=smoothstep(78,96,h)*(1-.46*smoothstep(113,122,h)*(1-smoothstep(125,134,h)));
         float bank=valueNoise(float2(i.ws.x*.018+_Time.y*.012,i.ws.y*.18));
@@ -144,7 +189,14 @@ Shader "ChudSelect/Vespers"
         half3 clear=lerp(pigment*(.85+.15*n.y),ember,light);
         body=lerp(body,clear,max(lift,gap*.75));
         cover=lerp(lerp(cover,.78,gap),.97,lift);
-        return half4(lerp(haze,body,cover),1);
+        // Thin cloud bank across the lower cheek with the eyes kept clear.
+        float lip=skull.y+4*(billow-.5);
+        cover*=1-.76*(1-lift)*(1-smoothstep(-17,-5,lip));
+        // Read the turned carapace as a ridge until the two feelers kindle.
+        float wake=smoothstep(.25,.74,_Glow);
+        half3 mountain=lerp(half3(.055,.041,.057),half3(.18,.127,.131),saturate(n.y*.62+.32*bank));
+        float ridgeCover=smoothstep(72,101,h)*(.45+.29*billow)*(1-light);
+        return half4(lerp(lerp(sky,mountain,ridgeCover),lerp(haze,body,cover),wake),1);
     }
     if(_Kind==1){
         float3 local=TransformWorldToObject(i.ws);
@@ -168,22 +220,30 @@ Shader "ChudSelect/Vespers"
         haze+=smoothstep(42,98,dist)*(.08+.21*layer-.21*smoothstep(7,35,i.ws.y));
         if(_Kind==0)haze+=.13*smoothstep(49,98,dist);
         mist=lerp(half3(.22,.159,.194),half3(.62,.35,.25),layer);
-        if(_Kind==7){
+        bool district=_Kind==0 && dist>52;
+        if(_Kind==7 || district || (_Kind!=8 && _WorldSpaceCameraPos.y>16)){
             float2 ridge=i.ws.xz*.021;
             float contour=valueNoise(ridge)*.56+valueNoise(ridge*3.9)*.29+valueNoise(ridge*12)*.15;
             float peak=smoothstep(18,64,i.ws.y+contour*26-10);
             float stratus=valueNoise(ridge*1.22+_Time.y*.014)*.65+valueNoise(ridge*3.6-_Time.y*.021)*.35;
             float shelf=smoothstep(0,26,44+stratus*46-i.ws.y);
-            float air=smoothstep(15,95,_WorldSpaceCameraPos.y);
-            float veil=shelf*smoothstep(.28,.72,stratus)*air;
-            if(abs(_Tint.g-.181)<.012 && _Tint.r>.21){
+            float air=smoothstep(16,72,_WorldSpaceCameraPos.y);
+            float veil=shelf*smoothstep(.31,.8,stratus)*air;
+            if(_Kind==7 && abs(_Tint.g-.181)<.012 && _Tint.r>.21){
                 half3 woodland=lerp(half3(.027,.048,.052),half3(.18,.087,.045),smoothstep(.26,.7,contour));
                 half3 crag=lerp(half3(.12,.093,.109),half3(.48,.33,.25),contour);
                 col=lerp(woodland,crag,peak)*(.31+.86*l.color*saturate(dot(l.direction,n)))*(.68+.74*wear.g);
             }
-            mist=lerp(half3(.142,.115,.153),half3(.69,.37,.26),stratus);
-            mist+=half3(.38,.29,.22)*veil;
-            haze=.36*smoothstep(36,202,dist)+.38*smoothstep(150,430,dist)+.52*veil;
+            // Project one shallow veil across the full district. A shared
+            // field keeps roof lines and forest edges from cutting into fog.
+            float outer=smoothstep(60,220,length(i.ws.xz));
+            float blend=_Kind==7?1:max(air,district?smoothstep(52,94,dist):0);
+            half3 vapor=lerp(half3(.152,.108,.136),half3(.39,.235,.183),stratus);
+            mist=lerp(mist,vapor+half3(.085,.06,.056)*veil,blend);
+            float depth=.36*smoothstep(28,148,dist)+.26*smoothstep(150,450,dist);
+            haze=lerp(haze,min(.72,depth+.11*outer+(.12+.1*outer)*veil),blend);
+            col*=1-.23*air*(1-smoothstep(-4,15,i.ws.y));
+            base*=1-air*.83;
         }
     }
     return half4(lerp(col,mist,saturate(haze))+base*_Glow*(_Kind==1?0:1),1);

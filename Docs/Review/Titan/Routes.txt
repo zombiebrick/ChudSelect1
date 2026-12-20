@@ -1,0 +1,26 @@
+rat traversal passed
+burger traversal passed
+pickle traversal passed
+crab traversal passed
+kaiser traversal passed
+hero route result seconds firstHitTick preTowerDamage hp bossHp rakes grabs crushers counters maxDeck
+rat primary lost 18.1 133 109 0 1333 0 0 0 0 0.0
+rat duel lost 24.0 133 132 0 470 0 2 0 3 0.0
+rat roofs won 27.1 133 176 272 0 0 2 1 3 6.0
+rat switch won 37.3 133 257 783 0 0 4 0 5 0.0
+burger primary lost 16.5 133 164 0 1077 0 1 0 0 0.0
+burger duel won 20.1 133 185 992 0 0 2 0 2 0.0
+burger roofs won 19.2 133 247 950 0 0 0 1 2 6.0
+burger switch won 27.6 133 374 1212 0 1 2 0 3 0.0
+pickle primary lost 25.0 939 0 0 1030 0 2 0 0 0.0
+pickle duel won 31.8 175 215 174 0 0 4 0 4 0.0
+pickle roofs won 27.3 175 286 155 0 1 1 1 3 6.0
+pickle switch won 24.3 175 358 1285 0 0 2 0 2 0.0
+crab primary lost 19.3 133 127 0 1161 0 2 0 0 0.0
+crab duel won 23.5 133 205 1148 0 0 2 0 3 0.0
+crab roofs won 19.0 133 274 1158 0 0 0 1 2 6.0
+crab switch won 20.7 133 420 1707 0 0 1 0 2 0.0
+kaiser primary lost 20.7 165 66 0 1362 0 1 0 0 0.0
+kaiser duel lost 28.3 165 162 0 829 0 3 0 3 0.0
+kaiser roofs lost 30.1 281 216 0 78 0 3 1 4 6.0
+kaiser switch won 48.9 165 162 867 0 2 5 0 6 0.5
