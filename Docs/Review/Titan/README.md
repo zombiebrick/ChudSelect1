@@ -9,3 +9,23 @@ Start a solo hunt or join a private party with matching builds. Stay in formatio
 * In the isolated worker, start a fresh paused Titan Hunt for each script. Use `./Authoring/ChudTools/TitanFilm.ps1 -Take FreshName` or `./Authoring/ChudTools/TitanRamparts.ps1 -Take OtherName`. Use new names for repeated runs. See the [tools guide](../../Tools/README.md).
 * The walk takes six seconds and allows small movement adjustments. The camera turn and return take just under five seconds. Repeated attacks use host-side prediction and per-player memory. The first western bell tower strike remains staged.
 * Manual review still matters for enjoyment, touch of the controls, real-party timing, GPU headroom and sound levels. The loopback checks do not render a guest camera. The artwork is a real-time interpretation of the supplied reference.
+
+## Captured on the isolated worker
+
+[Opening and first catch, 21.6 seconds](Procession.mp4) · [Early joint attack](EarlyStrike.png) · [Play coverage](Play.txt) · [Selected offline checks](Contracts.txt) · [Route matrix](Routes.txt)
+
+| Castle | Turn | Tower hit |
+| --- | --- | --- |
+| ![Castle](Frame20.png) | ![Face](Frame589.png) | ![Bell](Frame914.png) |
+
+| Gallery | Approach from above | After the collapse |
+| --- | --- | --- |
+| ![Arch](Approach.png) | ![Stair](HighCourt.png) | ![Wreckage](Wreckage.png) |
+
+The east stair check reaches 6 m on the gallery and 7.61 m on the ascent. At the first aimed strike the player falls to ground level and all four eastern stair sections fall with them. Four western sections remain. The climb requires movement and a jump. The first approach taken without a jump stays underneath.
+
+The [Editor profile](EditorProfile.csv) covers 359 worker samples around tower destruction and the first primary attack. Main-thread time was 16.0 ms at median and about 22.8 ms at p95. Median recorded draw calls were 3,992. The editor includes its own rendering and profiling overhead. Measure a standalone build on the intended GPU before drawing conclusions about frame rate.
+
+[Second kit, Sloan](SloanHunt-884.png) · [Sloan catch](SloanHunt-1120.png) · [Edit coverage](Edit.txt)
+
+The saved scene order does not start RatTraining. Use the dedicated Build Windows frontend menu command. The worker's one cold frame at tick 1 showed a brief bright material transition. The film begins at tick 2 and samples alternate ticks. Recheck loading and shadows on a standalone player.
