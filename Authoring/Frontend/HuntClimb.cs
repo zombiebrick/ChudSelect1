@@ -16,8 +16,50 @@ class HuntClimb
             Route(id,"ruin",9.18f,27,0,1,0,9.27f);
             Route(id,"arch",32,-10.5f,1,0,0,0);
             Route(id,"stairs",0,9,0,1,0,6,false);
+            Stair(id,0,24,1,2);
+            Stair(id,18,-14,-1,1);
+            Stair(id,-18,-14,-1,0);
             Route(id,"collapse",32,-10.5f,1,0,0,6,true,8);
             Console.WriteLine(id+" traversal passed");
+        }
+    }
+
+    // Walk onto a surviving flight from a crater, descend, enter from the
+    // side, cross the undercroft, and lose footing during a collapse.
+    static void Stair(string id,float x,float center,int dir,int site)
+    {
+        using(var party=new PartySession(true))
+        {
+            party.HostSolo("Stairs");party.SetMode("titan");party.Pick(id);party.Ready(true);
+            for(int i=0;i<240;i++)party.Tick(1f/60);
+            using(var b=new SharedBattle(party))
+            {
+                var p=b.Me;
+                Action<float,float> move=(dx,dz)=>b.Step(1f/60,dx,dz*dir,0,false,true,false,0);
+                move(0,0);
+                float toe=center-14*dir;
+                b.Scars.Add(new SharedBattle.Scar{X=x,Z=toe,Radius=5,Tick=b.HuntTick});
+                p.X=x;p.Z=toe-dir;p.Deck=b.ScarHeight(x,p.Z);
+                for(int i=0;i<110 && p.Deck<6;i++)move(0,1);
+                if(p.Deck!=6)throw new Exception($"{id} {site} crater approach sank at z={p.Z} deck={p.Deck}");
+                for(int i=0;i<100 && (p.Z-toe)*dir>=0;i++)move(0,-1);
+                for(int i=0;i<8;i++)move(0,0);
+                if(Math.Abs(p.Deck-b.ScarHeight(x,p.Z))>.01f)throw new Exception(id+" floating on descent");
+                b.Scars.Clear();
+                p.X=x-3;p.Z=toe+3*dir;p.Deck=0;
+                for(int i=0;i<12;i++)move(1,0);
+                if(Math.Abs(p.X-x)<2.5f && p.Deck<1.5f)throw new Exception(id+" entered a solid riser sideways");
+                p.X=x;p.Z=toe+3*dir;p.Deck=0;
+                for(int i=0;i<10;i++)move(0,1);
+                if(p.Deck<1.8f)throw new Exception(id+" did not recover from an embedded stair position");
+                p.X=x-6;p.Z=center;p.Deck=0;
+                for(int i=0;i<36;i++)move(1,0);
+                if(p.X<x-2 || p.Deck>.05f)throw new Exception(id+" undercroft blocked");
+                p.X=x;p.Z=toe+6*dir;p.Deck=3.6f;
+                b.RuinTick[site]=b.HuntTick;
+                for(int i=0;i<24;i++)move(0,0);
+                if(p.Deck!=0)throw new Exception(id+" invisible stair after collapse");
+            }
         }
     }
 

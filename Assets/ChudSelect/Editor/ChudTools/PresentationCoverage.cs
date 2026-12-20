@@ -59,6 +59,23 @@ namespace ChudSelect.Editor
             Check(report,"Gallery slots and mode descriptions",FrontDoor.CheckGallery);
             Check(report,"Daniel imported stage bindings",Daniel);
             Check(report,"Daniel gallery pose inputs",Preview);
+            Check(report,"Shared champion HUD layout",()=>{
+                // Guard against a second Titan-specific champion panel even when
+                // it uses the same portrait assets. Boss overlays belong in HuntHud.
+                string dir=System.IO.Path.Combine(Application.dataPath,"ChudSelect/Frontend/Match");
+                string ui=System.IO.File.ReadAllText(System.IO.Path.Combine(dir,"LaneInterface.cs"));
+                int start=ui.IndexOf("void DrawLoadout(",StringComparison.Ordinal);
+                if(start<0)throw new Exception("Shared loadout missing");
+                int end=ui.IndexOf("\n        }",start,StringComparison.Ordinal);
+                if(end<0)throw new Exception("Check DrawLoadout method boundary");
+                string panel=ui.Substring(start,end-start);
+                if(System.Text.RegularExpressions.Regex.IsMatch(panel,@"\b(Titan|HuntVitals|HuntWine)\b"))
+                    throw new Exception("Keep Titan overlays separate from the champion panel");
+                string arena=System.IO.File.ReadAllText(System.IO.Path.Combine(dir,"OnlineArena.cs"));
+                if(!panel.Contains("inventory.Draw(") || !panel.Contains("frameArt") ||
+                    !arena.Contains("own.DrawCigaretteHud(") || !arena.Contains("DrawLoadout(w,h,me)"))
+                    throw new Exception("Check shared portrait, frame and cigarette handoff");
+            });
             Check(report,"Daniel cigarette HUD and close-up",()=>{
                 Asset<GameObject>("packet");Asset<GameObject>("lighter");
                 Asset<Texture2D>("PackPhoto");Asset<Texture2D>("DanielHarbour/Insignia");

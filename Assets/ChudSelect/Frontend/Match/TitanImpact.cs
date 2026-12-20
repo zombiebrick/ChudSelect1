@@ -385,7 +385,10 @@ namespace ChudSelect.Frontend
                 }
                 if(Crossed(b.Impact) && b.Catching && strain)shell.PlayOneShot(strain,.3f);
             }
-            if(Crossed(-69))pressure.PlayOneShot(bedrock,.42f);
+            // A low rolling resonance precedes the ridge moving, followed by
+            // the sharper crack of stone as the head lifts out of the bank.
+            if(Crossed(-154) && breath)undertow.PlayOneShot(breath,.28f);
+            if(Crossed(-94) && bedrock)pressure.PlayOneShot(bedrock,.33f);
             if(Crossed(30-SharedBattle.Prelude))wind.PlayOneShot(bell,.23f);
             if(Crossed(18) || Crossed(166))bronze.PlayOneShot(bell,.32f);
             if(Crossed(b.Impact-44) && now<b.Impact)wind.PlayOneShot(air,.35f);

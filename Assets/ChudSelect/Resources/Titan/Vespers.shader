@@ -159,20 +159,15 @@ Shader "ChudSelect/Vespers"
     haze+=.16*smoothstep(65,156,dist);
     half3 mist=half3(.45,.29,.26);
     if(_Kind==6){
-        float3 local=TransformWorldToObject(i.ws);
-        half3 eye=IrisLight(i.paint.rgb,local,n,v,rim,sheen,_Glow);
-        float cloud=smoothstep(78,348,dist);
-        float reveal=smoothstep(110,150,_Altitude);
+        // The wake scalar is carried by _Glow on these two materials only.
+        // It must not add emission to the retina.
+        float3 skull=mul(_FaceSpace,float4(i.ws,1)).xyz;
         half3 sky=EveningSky(-v).rgb;
-        half3 mist=lerp(min(sky,half3(.64,.41,.29)),half3(.45,.274,.21),.56);
-        float banks=valueNoise(i.ws.xy*float2(.018,.14)+_Time.y*.014);
-        // Keep the glacier-like edge of the close mesh inside the same
-        // horizontal veil as the distant brow.
-        float edge=smoothstep(7,22,abs(i.ws.y-_Altitude+3)+(banks-.5)*6);
-        eye*=half3(.79,.73,.64)*(1-.48*cloud);
-        eye=lerp(eye,mist,cloud*.51);
-        eye=lerp(eye,sky,cloud*edge*.88);
-        return half4(lerp(sky,lerp(eye,mist,.25*cloud),reveal*(.75+.12*banks)),1);
+        half3 eye=IrisLight(i.paint.rgb,TransformWorldToObject(i.ws),n,v,rim,sheen,0);
+        eye=min(half3(.32,.245,.17),eye*half3(.32,.26,.20));
+        half3 wetEye=lerp(half3(.017,.023,.03),eye,.59);
+        float cover=smoothstep(110,148,i.ws.y);
+        return half4(SummitVeil(-v,skull,_Altitude,_Glow,sky,half3(.047,.045,.059),wetEye,cover),1);
     }
     if(_Kind==5){
         float depth=smoothstep(18,227,dist);
@@ -194,7 +189,6 @@ Shader "ChudSelect/Vespers"
         // cloud decks cross the brow and jaw independently as the titan rises.
         float2 u=float2(i.ws.x*.027+_Time.y*.014,i.ws.y*.092+i.ws.z*.016);
         float billow=valueNoise(u)*.52+valueNoise(u*2.4)*.30+valueNoise(u*5.9)*.18;
-        float h=i.ws.y/1.56+5+(billow-.5)*24;
         half3 sky=EveningSky(-v).rgb;
         half3 pigment=lerp(i.paint.rgb*(.62+.28*n.y),base,smoothstep(.04,.92,i.detail.x));
         // The source portrait and sculpt both contain spectacles. Replace
@@ -210,46 +204,27 @@ Shader "ChudSelect/Vespers"
         skin*=.76+.39*valueNoise(skull.xy*.19)+.13*valueNoise(skull.xy*2.37);
         pigment=lerp(pigment,skin,socket);
         float light=saturate(i.detail.y)*smoothstep(12,29,i.ws.y-_Altitude);
-        float deck=smoothstep(78,96,h)*(1-.46*smoothstep(113,122,h)*(1-smoothstep(125,134,h)));
+        // A continuous mountain silhouette with the same sky reflected
+        // across the original spectacles, brow and both separate eyeballs.
         float bank=valueNoise(float2(i.ws.x*.018+_Time.y*.012,i.ws.y*.18));
-        deck*=.87+.13*smoothstep(.26,.65,bank);
-        float crown=1-smoothstep(8,24,h-_Altitude/1.56);
-        float veil=lerp(.31,.88,crown)+.1*(billow-.5);
-        half3 shadow=lerp(half3(.215,.155,.18),sky,.13);
-        half3 jade=lerp(shadow,pigment*.57,veil);
-        float ridge=valueNoise(float2(i.ws.x*.021+_Time.y*.013,i.ws.y*.162));
-        float roll=h+3.4*(ridge-.5);
-        float fogBand=exp(-abs(roll-115)*.19)+.72*exp(-abs(roll-93)*.19);
-        deck*=(.79+.16*smoothstep(.35,.72,billow))*(1-.52*saturate(fogBand));
-        float stem=smoothstep(19,34,i.ws.y-_Altitude);
-        float core=pow(saturate(dot(n,v)),5)*(.46+.54*saturate(n.y+.48));
-        half3 ember=lerp(half3(.18,.22,.019),half3(4.3,3.53,.21),core);
+        float fold=valueNoise(skull.xy*float2(.19,.066));
+        half3 mountain=lerp(half3(.018,.022,.042),half3(.131,.104,.113),
+            saturate(n.y*.44+.23*bank+.19*fold));
+        float width=1-.64*smoothstep(33,73,abs(skull.x));
+        float ridge=smoothstep(66,112,i.ws.y+14*(billow-.5));
+        float lip=skull.y+5*(billow-.5);
+        float head=lerp(.95,smoothstep(-12,-1,lip),smoothstep(.44,.96,_Glow));
+        float cover=ridge*head*width*(.83+.17*billow);
+        // Hide emissive feelers until the distant thunder. A tilted resting
+        // head exposes the upper shell, not the hardware around the eyes.
+        float stem=smoothstep(19,32,skull.y);
+        float kindle=smoothstep(.39,.89,_Glow);
+        cover*=lerp(1,kindle,stem);
+        float core=pow(saturate(dot(n,v)),4)*(.46+.54*saturate(n.y+.48));
+        half3 ember=lerp(half3(.16,.14,.025),half3(2.26,1.66,.14),core);
+        half3 jade=lerp(half3(.029,.032,.046),pigment*(.45+.15*n.y),.69);
         half3 body=lerp(jade,ember,light);
-        float cover=lerp(lerp(deck*lerp(.98,.28,smoothstep(28,57,abs(i.ws.x/1.56-94))),.75*smoothstep(97,114,h),stem),smoothstep(97,113,h),light);
-        // Part the cloud bank across the painted spectacles. Carry a neutral
-        // haze over them so sunlight cannot erase the brow and the bridge.
-        float frame=smoothstep(.18,.83,i.detail.x)*(1-smoothstep(8,29,abs(i.ws.y-_Altitude+4)));
-        frame*=smoothstep(105,148,_Altitude);
-        float lift=1-smoothstep(95,270,dist);
-        float gap=frame*(.93+.07*bank);
-        half3 haze=lerp(min(sky,half3(.79,.48,.32)),half3(.45,.274,.21),gap*.51);
-        haze=lerp(sky,haze,smoothstep(.1,.47,cover));
-        half3 clear=lerp(pigment*(.85+.15*n.y),ember,light);
-        body=lerp(body,clear,max(lift,gap*.75));
-        cover=lerp(lerp(cover,.78,gap),.97,lift);
-        // Thin cloud bank across the lower cheek with the eyes kept clear.
-        float lip=skull.y+4*(billow-.5);
-        cover*=1-.96*(1-lift)*(1-smoothstep(-8,1,lip));
-        float drift=valueNoise(i.ws.xy*float2(.013,.108)+float2(_Time.y*.032,0));
-        float lowBank=(1-smoothstep(-6,8,lip+drift*6))*saturate(.61+.5*drift);
-        cover*=1-.54*lowBank;
-        cover*=.81+.15*drift;
-        haze=lerp(haze,sky,.55*lowBank);
-        // Read the turned carapace as a ridge until the two feelers kindle.
-        float wake=smoothstep(.25,.74,_Glow);
-        half3 mountain=lerp(half3(.055,.041,.057),half3(.18,.127,.131),saturate(n.y*.62+.32*bank));
-        float ridgeCover=smoothstep(72,101,h)*(.45+.29*billow)*(1-light);
-        return half4(lerp(lerp(sky,mountain,ridgeCover),lerp(haze,body,cover),wake),1);
+        return half4(SummitVeil(-v,skull,_Altitude,_Glow,sky,mountain,body,cover),1);
     }
     if(_Kind==1){
         float3 local=TransformWorldToObject(i.ws);

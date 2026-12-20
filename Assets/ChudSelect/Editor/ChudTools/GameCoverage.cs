@@ -153,7 +153,7 @@ namespace ChudSelect.Editor
             {
                 int serial=game.Claw.DamageSerial;
                 game.Step(1f/60,0,0,0,i<55,false,false,0);
-                wound|=game.Claw.DamageSerial!=serial && game.Limbs[0].Flash>0;
+                wound|=game.Claw.DamageSerial!=serial && game.Limbs[0].Flash>0 && game.Claw.LastDamage>0;
             }
             Require(wound,"early damage without joint feedback");
             Require(game.Claw.Hp<game.Claw.MaxHp && game.HuntTick<360,"no direct limb damage before tower");
@@ -271,6 +271,17 @@ namespace ChudSelect.Editor
             Require(game.AimX==locked,"dive turned after lock");
         }
 
+        static void ScarStair(SharedBattle game)
+        {
+            if(!game.Titan)return;
+            Step(game,140-game.HuntTick);
+            var p=game.Me;
+            game.Scars.Add(new SharedBattle.Scar{X=0,Z=10,Radius=5,Tick=game.HuntTick});
+            p.X=0;p.Z=9.9f;p.Deck=game.ScarHeight(0,p.Z);
+            for(int i=0;i<80 && p.Z<21;i++)game.Step(1f/60,0,1,0,false,true,false,0);
+            Require(p.Deck>=5,"fell through choir stairs from crater");
+        }
+
         static void CatchTitan(SharedBattle game)
         {
             if(!game.Titan)
@@ -338,6 +349,7 @@ namespace ChudSelect.Editor
             });
             Rule(report,"Q cast",Primary);
             Rule(report,"Jump beside exposed claw",JumpTitan);
+            Rule(report,"Choir ascent from crater",ScarStair);
             Rule(report,"Catch sweep and overhead",CatchTitan);
             Rule(report,"Ward traversal and debris",DistrictTitan);
             Rule(report,"Climb keep and miss catch by one tick",KeepTitan);

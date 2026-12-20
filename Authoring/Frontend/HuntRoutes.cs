@@ -8,6 +8,14 @@ class HuntRoutes
 {
     static void Main(string[] args)
     {
+        if(args.Length==1 && args[0]=="studies")
+        {
+            Console.WriteLine("study hero result seconds hp bossHp marks scars counters peakBrood kills maxKillsInTick maxCharge spent");
+            foreach(string hero in PartySession.Heroes)ClawRun(hero);
+            for(int trial=1;trial<=10;trial++)
+                foreach(string id in PartySession.Heroes)Study(id,trial);
+            return;
+        }
         if(args.Length==1 && args[0]=="compare")
         {
             // Pair the same champion, route origin and defensive timing. Only
@@ -22,6 +30,140 @@ class HuntRoutes
         Console.WriteLine("hero route result seconds firstHitTick preTowerDamage hp bossHp rakes grabs crushers counters maxDeck");
         foreach(string id in PartySession.Heroes)
             foreach(string route in new[]{"primary","duel","roofs","switch"})Run(id,route);
+    }
+
+    static void ClawRun(string id)
+    {
+        using(var party=new PartySession(true))
+        {
+            party.HostSolo("Ascent");party.SetMode("titan");party.Pick(id);party.Ready(true);
+            for(int i=0;i<240;i++)party.Tick(1f/60);
+            using(var b=new SharedBattle(party))
+            {
+                b.ChooseHunt(3);
+                b.BeginProcession();
+                float high=0;
+                bool exit=false;
+                for(int i=0;i<1200 && b.Winner<0;i++)
+                {
+                    bool go=b.BridgeDown && b.Age>=27;
+                    // Walk on and steer across the edge. No jumps or attack assists.
+                    b.Step(1f/60,go && high<3?b.Side:0,go && high>=3?1:0,0,false,true,false,0);
+                    if(b.OnTine)high=Max(high,b.Me.Deck);
+                    if(high>=3 && !b.OnTine && b.BridgeDown && b.Me.Deck<.6f){exit=true;break;}
+                }
+                if(!exit)throw new Exception($"Claw traversal {id} height {high}, hp {b.Me.Hp}, tick {b.HuntTick}");
+                Console.WriteLine($"Ascent {id} walked off after {high:0.00} m");
+            }
+        }
+    }
+
+    // Each study starts through the actual procession. The controller approaches
+    // the first objective, then hunts nearby anatomy with the champion's kit.
+    // Results measure one repeatable tactic, not human difficulty or win rates.
+    static void Study(string id,int trial)
+    {
+        using(var party=new PartySession(true))
+        {
+            party.HostSolo("Study");party.SetMode("titan");party.Pick(id);party.Ready(true);
+            for(int i=0;i<240;i++)party.Tick(1f/60);
+            using(var b=new SharedBattle(party))
+            {
+                var p=b.Me;
+                Action<string> fail=message=>{throw new Exception($"Study {trial} {id} {message}");};
+                if(!b.Ready || p.Champion!=id)fail("invalid setup");
+                b.ChooseHunt(trial);
+                b.BeginProcession();
+                if(b.Trial!=trial || p.X!=b.GateX || p.Z!=b.GateZ ||
+                    p.Deck!=b.WalkingFloor(p.X,p.Z))fail("invalid entry");
+                for(int n=0;b.EnteringCourt && n<600;n++)b.Step(1f/60,0,0,0,false,false,false,0);
+                if(b.EnteringCourt || b.HuntTick!=112)fail("failed handoff");
+                int ticks=0,kills=0,peak=0,burst=0,charge=0,spent=0,catches=0;
+                bool last=false;
+                var alive=new bool[b.Brood.Length];
+                while(b.Winner<0 && ticks++<7200)
+                {
+                    BattlePlayer target=null;
+                    float best=float.MaxValue;
+                    foreach(var q in b.Limbs)
+                    {
+                        if(q==null || q.Hp<=0)continue;
+                        float score=Abs(q.X-p.X)+Abs(q.Z-p.Z)+Abs(q.Deck-p.Deck);
+                        if(trial==9 && Abs(q.X-b.MarkX)<3)score-=30;
+                        if(score<best){best=score;target=q;}
+                    }
+                    if(b.Exposed && Abs(b.AimX-p.X)+Abs(b.AimZ-p.Z)<7)target=b.Claw;
+                    if((trial==3 && b.BroodCharge<3) || trial==10)
+                    {
+                        best=trial==3?float.MaxValue:5;
+                        foreach(var q in b.Brood)
+                        {
+                            if(q.Hp<=0)continue;
+                            float score=Abs(q.X-p.X)+Abs(q.Z-p.Z);
+                            if(score<best){best=score;target=q;}
+                        }
+                    }
+                    float dx=target==null?0:target.X-p.X,dz=target==null?0:target.Z-p.Z;
+                    bool objective=b.MarkCount>0 &&
+                        (trial==2 && b.Resonance>=0 || trial==6 && b.TrialAge<93 || trial==7 && b.TrialAge<55);
+                    if(objective){dx=b.MarkX-p.X;dz=b.MarkZ-p.Z;}
+                    if(trial==4 && b.HuntTick<201){dx=-1;dz=0;objective=true;}
+                    if(trial==5 && b.HuntTick<209){dx=dz=0;objective=true;}
+                    if(trial==8 && b.MarkCount>0 && b.TrialAge>=32 && b.TrialAge<54)
+                    {dx=1;dz=0;objective=true;}
+                    float r=(float)Sqrt(dx*dx+dz*dz);
+                    bool moving=r>(objective?.25f:1.35f);
+                    // Estimate the crossing from current distance and speed.
+                    // Guard the centre immediately if the hunter arrives early.
+                    bool wave=trial==2 && b.MarkCount>0 && b.Resonance==0 && b.TrialAge>=15;
+                    bool guard=b.Strike>0 && b.Age<0 && b.Age>=-11 && b.Danger(p.X,p.Z)
+                        || trial!=4 && b.HookAt>0 && b.HookAge<0 && b.HookAge>=-9
+                        || wave && Abs(r-b.Tide)<1.8f;
+                    bool jump=b.HookVictim==p.Id || trial==1 && b.TrialAge==39
+                        || wave && r>b.Tide+2 && r<b.Tide+6;
+                    bool attack=!objective && target!=null && r<3 && !guard;
+                    int skill=attack && p.Cd[1]<=0 && ticks%15==0?1:0;
+                    attack=attack && skill==0 && ticks%32<27;
+                    int before=b.BroodCharge;
+                    b.Step(1f/60,moving?dx/r:0,moving?dz/r:0,(float)(Atan2(dx,dz)*180/PI),
+                        attack,moving,jump,skill,click:attack&&!last,guard:guard);
+                    last=attack;
+                    if(b.Age==0 && b.Catching)catches++;
+                    if(b.BroodCharge<before)spent++;
+                    charge=Max(charge,b.BroodCharge);
+                    int count=0,priorKills=kills;
+                    for(int i=0;i<alive.Length;i++)
+                    {
+                        bool active=b.Brood[i].Hp>0;
+                        if(active)count++;
+                        // Exclude minions removed by end-of-match cleanup.
+                        else if(alive[i] && b.Winner<0)kills++;
+                        alive[i]=active;
+                    }
+                    peak=Max(peak,count);
+                    burst=Max(burst,kills-priorKills);
+                    if(float.IsNaN(p.X+p.Z+p.Deck+p.Hp+b.Claw.Hp))fail("invalid simulation");
+                    if(b.HuntTick==138)
+                    {
+                        if(b.MarkCount!=1)fail("missing opener");
+                        int hook=trial==4?3:trial==5?1:trial==7?2:trial==10?2:0;
+                        if(hook>0 && (b.HookMode!=hook || b.HookAge>=0))fail("missing second claw");
+                        if((trial==3 && count<5) || (trial==10 && count<2))fail("missing hatchlings");
+                        if(trial==9 && (b.MarkX!=11.85f || b.MarkZ!=-19.6f))fail("lost marked leg");
+                    }
+                    if(b.HuntTick==192 && (trial==1 || trial==8 || trial==10) && b.Scars.Count==0)
+                        fail("strike left no crater");
+                    if(b.HuntTick==200 && trial==4 && b.RuinTick[0]==0)fail("tower failed to fall");
+                    if(b.HuntTick==201 && trial==5 && b.RuinTick[1]!=0)fail("rake cut before crossing");
+                    if(b.HuntTick==230 && trial==6 && b.FrostLine<4.5f)fail("frost never rose");
+                    if(b.HuntTick==192 && trial==2 && b.Tide<7)fail("wave never advanced");
+                    if(b.HuntTick==192 && trial==7 && b.LastBreak!=192)fail("rescue missed");
+                }
+                if(b.MarkCount<1 || b.Winner<0)fail("no result");
+                if(trial==3 && (burst<2 || charge!=3 || spent==0))fail("missing multi-kill, full charge or discharge");
+                Console.WriteLine($"{trial} {id} {(b.Winner==0?"won":"lost")} {ticks/60f:0.0} {p.Hp:0} {b.Claw.Hp:0} {b.MarkCount} {b.Scars.Count} {catches} {peak} {kills} {burst} {charge} {spent}");
+            }
+        }
     }
 
     static void Run(string id,string route,int start=0,int lead=11,bool compare=false)

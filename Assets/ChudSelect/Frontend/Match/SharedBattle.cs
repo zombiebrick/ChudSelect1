@@ -254,6 +254,12 @@ namespace ChudSelect.Frontend
         {
             if(!Titan || procession)return;
             procession=true;
+            if(Trial>0)
+            {
+                HuntTick=retry?112:-Prelude;
+                Me.X=GateX;Me.Z=GateZ;Me.Deck=WalkingFloor(GateX,GateZ);
+                LocateLimbs();return;
+            }
             if(retry){HuntTick=112;LocateLimbs();return;}
             HuntTick=-Prelude-PassageTicks;
             foreach(var p in Players)if(p.Build!=null)
@@ -267,6 +273,12 @@ namespace ChudSelect.Frontend
         {
             HuntTick++;
             LocateLimbs();
+            if(Trial>0)
+            {
+                Me.Attack=Me.Jump=Me.GuardHeld=Me.Click=false;
+                Me.Command=0;Me.Bind.Advance();
+                return;
+            }
             float u=Min(1,(HuntTick+Prelude+PassageTicks)/(float)PassageTicks);
             float settle=Max(0,Min(1,(u-.72f)/.28f));
             foreach(var p in Players)
@@ -445,7 +457,42 @@ namespace ChudSelect.Frontend
         }
         void UpdateDeck(BattlePlayer p,float x,float z)
         {
+            if(Trial==3 && WalkTine(p))return;
             if(MantleStep(p,x,z))return;
+            // Keep/build.py: 20 half-metre treads with 30 cm risers. The
+            // six-metre platform behind them has an open passage below it.
+            // Test the slope before falling back to the lower floor, even if
+            // the hero started below the first riser in a fresh impact pit.
+            int keep=p.Z>=10?2:p.X<0?0:1;
+            float sx=SiteX(keep),dir=keep==2?1:-1;
+            float toe=SiteZ(keep)-dir*14;
+            float along=(p.Z-toe)*dir;
+            if(RuinTick[keep]==0 && Abs(p.X-sx)<=2.5f && along>=0 && along<10)
+            {
+                float top=along*.6f;
+                if(p.Deck+.35f<top)
+                {
+                    float previous=(z-toe)*dir;
+                    bool embedded=Abs(x-sx)<=2.5f && previous>=0 && previous*.6f<3.2f;
+                    if(embedded || top<=.5f && previous<=along)
+                    {
+                        // Step out of the pit before consuming uphill motion.
+                        // Recover a hunter displaced inside the lower flight.
+                        p.Z=z;
+                        p.Deck=Min(top,p.Deck+.23f);
+                        return;
+                    }
+                    // Slide along a closed side instead of tunnelling through.
+                    // From the open landing, keep clearance under the high end.
+                    if(Abs(x-sx)>2.5f)p.X=x;
+                    else if(top<3.2f)p.Z=z;
+                }
+                else
+                {
+                    p.Deck=Max(top,p.Deck-.21f);
+                    return;
+                }
+            }
             for(int i=0;i<RuinTick.Length;i++)
             {
                 if(RuinTick[i]==0)continue;
@@ -1399,13 +1446,23 @@ namespace ChudSelect.Frontend
         }
 
         void Hurt(BattlePlayer source,BattlePlayer target,float amount,bool direct=true,int slot=-1,int marks=0,DamageKind? type=null,
-            BriarImpact briar=BriarImpact.None,bool titanCounter=false)
+            BriarImpact briar=BriarImpact.None,bool titanCounter=false,bool broodSplash=false)
         {
+            if(Trial==3 && target.Id<=-201 && target.Id>=-206 && target.Hp<=0)return;
             if(Titan && JointDamage(source,target,amount,direct,slot))return;
             bool bypass=titanCounter && Titan && target==Claw;
             if(Titan && target==Claw)
             {
                 if(!bypass && !Exposed && (direct || target.FireFrom!=source))return;
+                if(BridgeDown && OnTine && direct && !bypass && source==Me)
+                {
+                    amount*=Abs(Me.X-AimX)>6?2.4f:1.3f;
+                    amount+=BroodCharge*120;BroodCharge=0;
+                }
+                if(Trial==8 && CounterUntil>HuntTick && direct && source.Build!=null)
+                {
+                    amount+=175;CounterUntil=0;
+                }
                 if(BlessingTick>0)amount*=1.35f;
             }
             if(Winner>=0 || target.Hp<=0 || (target.Protected && !bypass) || !Practice && target.Build!=null && target.Augments.Count==0) return;
@@ -1468,6 +1525,18 @@ namespace ChudSelect.Frontend
             target.Bind=default;
             if(target.Id!=0)
             {
+                if(Trial==3 && target.Id<=-201 && target.Id>=-206)
+                    broodReturns[-201-target.Id]=HuntTick+35;
+                if(Titan && target.Id<=-201 && target.Id>=-206 && source.Build!=null && source.Hp>0 && !titanCounter)
+                {
+                    Hurt(source,Claw,Trial==3?10:60,slot:0,titanCounter:true);
+                    if(Trial==3)
+                    {
+                        BroodCharge=Min(3,BroodCharge+1);
+                        if(direct && !broodSplash)CleaveBrood(source,target,slot);
+                    }
+                    if(Winner>=0)return;
+                }
                 AwardKill(source,target);
                 if(Titan && Players.TrueForAll(q=>q.Id==0 || q.Hp<=0)) Winner=1;
                 return;

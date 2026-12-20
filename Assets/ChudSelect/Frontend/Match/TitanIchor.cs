@@ -7,7 +7,16 @@ namespace ChudSelect.Frontend
     // A bounded, tick-driven batch shared by both pincers, the legs and brood.
     sealed class TitanIchor
     {
-        struct Burst { public Vector3 at; public int start; public float size; }
+        struct Burst { public Vector3 at,axis; public int start; public float size; }
+        // 0..3 walking legs, 4 free pincer, 5 embedded pincer.
+        readonly Burst[] strikes=new Burst[6];
+        float health=-1,chip;
+        int lastLoss=-1000,contact=-1000;
+        Vector3 contactPoint;
+        GUIStyle damageStyle;
+        string damageText;
+        float damage;
+        readonly List<Vector2> offsets=new List<Vector2>(8000);
         readonly Burst[] bursts=new Burst[10];
         readonly int[] broodSerial=new int[6];
         readonly float[] flash=new float[5];
@@ -35,14 +44,97 @@ namespace ChudSelect.Frontend
             surface.enabled=false;
         }
 
-        void Spray(Vector3 at,int tick,float size)
+        void Spray(Vector3 at,int tick,float size,int part=-1)
         {
-            bursts[next]=new Burst{at=at,start=tick,size=size};
+            var axis=part<0?Vector3.zero:new Vector3(Sign(at.x),0,.44f).normalized;
+            var burst=new Burst{at=at,start=tick,size=size,axis=axis};
+            if(part>=0)
+            {
+                strikes[part]=burst;
+                contactPoint=at;
+                contact=tick;
+            }
+            bursts[next]=burst;
             next=(next+1)%bursts.Length;
+        }
+
+        float Trail(int tick)=>Lerp(chip,health,SmoothStep(0,1,InverseLerp(10,39,tick-lastLoss)));
+
+        void ReadHealth(SharedBattle b)
+        {
+            // Use only confirmed boss HP. Multiple contacts between snapshots
+            // (including party damage) count once and never double-count a proc.
+            float hp=b.Claw.Hp;
+            if(health>hp)
+            {
+                int tick=b.HuntTick;
+                chip=Max(health,Trail(tick));
+                damage=(tick-lastLoss<13?damage:0)+health-hp;
+                damageText="−"+CeilToInt(damage);
+                lastLoss=tick;
+            }
+            health=hp;
+        }
+
+        public void Hud(SharedBattle b,Camera lens,float w,float h)
+        {
+            int age=b.HuntTick-lastLoss;
+            if(age<0 || age>47 || damageText==null || b.Winner>=0)return;
+            Color old=GUI.color;
+            float fade=1-SmoothStep(0,1,InverseLerp(28,47,age));
+            if(b.HuntTick>=205)
+            {
+                float left=w*.5f-190;
+                float fill=380*Clamp01(health/b.Claw.MaxHp);
+                float lost=380*Clamp01(Trail(b.HuntTick)/b.Claw.MaxHp)-fill;
+                if(lost>0)
+                {
+                    GUI.color=Color.Lerp(Color.white,new Color(1,.69f,.18f),Clamp01(age*.1f));
+                    GUI.DrawTexture(new Rect(left+fill,38,lost,8),Texture2D.whiteTexture);
+                }
+            }
+            // Bias the number to the outside shoulder, clear of the reticle,
+            // catch cue, hero and ability strip. Never attribute it to a player.
+            Vector3 point=lens.WorldToViewportPoint(contactPoint);
+            if(Abs(contact-lastLoss)<=4 && point.z>0 && point.x>.03f && point.x<.97f)
+            {
+                float x=Clamp(point.x*w+(point.x<.5f?-91:91),89,w-89);
+                float y=Clamp((1-point.y)*h-109-age*1.1f,104,h-201);
+                var rect=new Rect(x-72,y,144,49);
+                damageStyle??=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter,fontStyle=FontStyle.Bold};
+                damageStyle.fontSize=RoundToInt((damage>=140?32:26)+10*(1-SmoothStep(0,1,age/9f)));
+                GUI.color=new Color(1,1,1,fade);
+                damageStyle.normal.textColor=Color.black;
+                for(int i=0;i<4;i++)
+                {
+                    var shadow=rect;
+                    shadow.x+=i%2==0?2:-2;shadow.y+=i<2?2:-2;
+                    GUI.Label(shadow,damageText,damageStyle);
+                }
+                damageStyle.normal.textColor=Color.Lerp(Color.white,new Color(.78f,1,.29f),Clamp01(age*.083f));
+                GUI.Label(rect,damageText,damageStyle);
+            }
+            GUI.color=old;
+        }
+
+        // Applied after the current frame's authored pose, before resolving
+        // shoulder geometry. Never freeze party time or move the hurt volume.
+        public void Recoil(SharedBattle b,int part,Transform limb)
+        {
+            var hit=strikes[part];
+            int age=b.HuntTick-hit.start;
+            if(age<0 || age>=23 || hit.size==0 || b.Winner>=0 || (part==5 && !b.Exposed))return;
+            float force=(.68f+.32f*SmoothStep(0,1,age/3f))*(1-SmoothStep(0,1,InverseLerp(5,17,age)));
+            float flex=(force-.17f*Sin(PI*InverseLerp(13,23,age)))*hit.size;
+            // Short compression followed by a slower spring back. Torque
+            // around the contact so the tip stays within melee reach.
+            limb.RotateAround(hit.at,Vector3.Cross(Vector3.up,hit.axis),flex*(part<4?7:4.5f));
+            limb.position+=(hit.axis*.20f+Vector3.up*.23f)*flex;
         }
 
         void ReadHits(SharedBattle b)
         {
+            ReadHealth(b);
             bool hit=b.Claw.DamageSerial!=serial;
             serial=b.Claw.DamageSerial;
             int freshest=-1;
@@ -53,25 +145,25 @@ namespace ChudSelect.Frontend
                 // Guest impact and pose packets can arrive on separate frames.
                 if(q.Flash>flash[i] && q.Flash>0)
                 {
-                    Spray(new Vector3(q.X,q.Deck+q.Y+1,q.Z),b.HuntTick,1);
+                    Spray(new Vector3(q.X,q.Deck+q.Y+1.35f,q.Z),b.HuntTick,b.Claw.LastHeavy?1.33f:1,i);
                     hit=false;
                 }
                 if(q.Flash>0 && (freshest<0 || q.Flash>flash[freshest]))freshest=i;
                 flash[i]=q.Flash;
             }
             if(hit && b.Exposed)
-                Spray(new Vector3(b.AimX,b.AimY+1,b.AimZ),b.HuntTick,b.Claw.LastHeavy?1.55f:1.22f);
+                Spray(b.OnTine?new Vector3(b.Me.X+b.Side*.65f,b.Me.Deck+.55f,b.Me.Z):new Vector3(b.AimX+b.Side*.62f,b.AimY+1.32f,b.AimZ),b.HuntTick,b.Claw.LastHeavy?1.4f:1.07f,5);
             else if(hit && freshest>=0)
             {
                 var q=b.Limbs[freshest];
-                Spray(new Vector3(q.X,q.Deck+q.Y+1,q.Z),b.HuntTick,.82f);
+                Spray(new Vector3(q.X,q.Deck+q.Y+1.35f,q.Z),b.HuntTick,.9f,freshest);
             }
             for(int i=0;i<b.Brood.Length;i++)
             {
                 var q=b.Brood[i];
                 if(q.DamageSerial==broodSerial[i])continue;
                 broodSerial[i]=q.DamageSerial;
-                Spray(new Vector3(q.X,b.WalkingFloor(q.X,q.Z)+q.Y+.5f,q.Z),b.HuntTick,.49f);
+                Spray(new Vector3(q.X,b.WalkingFloor(q.X,q.Z)+q.Y+.5f,q.Z),b.HuntTick,b.Trial==3?.95f:.49f);
             }
         }
 
@@ -100,39 +192,67 @@ namespace ChudSelect.Frontend
             }
         }
 
+        // Billboard art uses the combat atlas, in the same draw as the shale.
+        void Glint(Vector3 at,Motif motif,float width,float height,float angle,Color tint)
+        {
+            while(offsets.Count<v.Count)offsets.Add(Vector2.zero);
+            Vector3 local=space.InverseTransformPoint(at);
+            Vector2 right=new Vector2(Cos(angle),Sin(angle)),up=new Vector2(-right.y,right.x);
+            int first=v.Count;
+            for(int j=0;j<4;j++)
+            {
+                float x=j==1 || j==2?1:0,y=j>=2?1:0;
+                v.Add(local);
+                offsets.Add(right*((x-.5f)*width)+up*((y-.5f)*height));
+                colors.Add(tint);
+                uv.Add(new Vector4(x,y,(float)motif,1));
+            }
+            indices.Add(first);indices.Add(first+1);indices.Add(first+2);
+            indices.Add(first+2);indices.Add(first+3);indices.Add(first);
+        }
+
         void Draw(Burst wound,float t,SharedBattle b)
         {
-            for(int i=0;i<48;i++)
+            if(t<.17f && wound.size>.6f)
+            {
+                float f=1-SmoothStep(0,1,t/.17f);
+                float angle=(wound.start%2==0?.67f:-.67f)+t*.7f;
+                float size=wound.size*(1+.65f*(1-f));
+                var core=wound.at+Vector3.up*.2f;
+                Glint(core,Motif.Impact,1.65f*size,1.65f*size,angle,new Color(2.25f,1.67f,.51f,f));
+                Glint(core,Motif.Silk,.17f*size,3.4f*size,angle,new Color(2.9f,2.6f,1.64f,f));
+            }
+            for(int i=0;i<33;i++)
             {
                 float a=i*2.4f+wound.start*.37f,f=Repeat(i*.741f,1),k=Repeat(i*.319f,1);
                 float u=t-f*.055f;
                 if(u<0)continue;
-                Vector3 ray=new Vector3(Cos(a),0,Sin(a));
-                Vector3 speed=(ray*(3+8*k)+Vector3.up*(1+9*f))*wound.size;
-                Vector3 point=wound.at+ray*(wound.size*.55f)+speed*u-Vector3.up*(16*u*u);
+                Vector3 ray=(new Vector3(Cos(a),0,Sin(a))+wound.axis*.88f).normalized;
+                Vector3 speed=(ray*(2+6*k)+Vector3.up*(2+7*f))*wound.size;
+                Vector3 point=wound.at+ray*(wound.size*.31f)+speed*u-Vector3.up*(16*u*u);
                 float fade=1-InverseLerp(.42f,1.03f,u);
-                float width=(.03f+.085f*f)*wound.size*fade;
+                float width=(.019f+.048f*f)*wound.size*fade;
                 if(width<=0)continue;
                 float ground=b.WalkingFloor(point.x,point.z);
                 if(point.y<ground)
                 {
                     if(ground>wound.at.y || i%3!=0)continue;
                     float land=(speed.y+Sqrt(speed.y*speed.y+64*(wound.at.y-ground)))/32;
-                    point=wound.at+ray*(wound.size*.55f)+speed*land;
+                    point=wound.at+ray*(wound.size*.31f)+speed*land;
                     point.y=b.WalkingFloor(point.x,point.z)+.027f;
                     Drop(point,Vector3.down,width*1.7f,.025f,new Color(.09f,.47f,.012f,fade));
                 }
                 else if(i%8==0)
                 {
                     var spin=Quaternion.Euler(360*k+u*530,a*37,360*f-u*300);
-                    CombatArt.Place(Relic.Shale,space,point,spin*Vector3.right*width*2,spin*Vector3.up*width,
-                        spin*Vector3.forward*width*.6f,new Color(.13f,.48f,.19f,fade),v,uv,colors,indices);
+                    CombatArt.Place(Relic.Shale,space,point,spin*Vector3.right*width*4,spin*Vector3.up*width*2,
+                        spin*Vector3.forward*width*.9f,new Color(.39f,.62f,.22f,fade),v,uv,colors,indices);
                 }
                 else
                 {
-                    float hot=1-InverseLerp(.025f,.27f,u);
-                    var color=new Color(.045f+.37f*k+.56f*hot,.57f+.88f*k+1.6f*hot,.018f+.11f*hot,fade);
-                    Drop(point,(speed-Vector3.up*(32*u)).normalized,width,width*(1.4f+hot*8),color);
+                    float hot=1-InverseLerp(.025f,.19f,u);
+                    var color=new Color(.037f+.18f*k+.19f*hot,.39f+.73f*k+.9f*hot,.030f+.12f*hot,fade);
+                    Drop(point,(speed-Vector3.up*(32*u)).normalized,width,width*(1.7f+hot*5),color);
                 }
             }
         }
@@ -140,7 +260,7 @@ namespace ChudSelect.Frontend
         public void Tick(SharedBattle b,int residual)
         {
             ReadHits(b);
-            v.Clear();uv.Clear();colors.Clear();indices.Clear();
+            v.Clear();uv.Clear();colors.Clear();indices.Clear();offsets.Clear();
             foreach(var wound in bursts)
             {
                 int age=b.HuntTick+residual-wound.start;
@@ -149,7 +269,8 @@ namespace ChudSelect.Frontend
             surface.enabled=v.Count>0;
             if(!surface.enabled)return;
             mesh.Clear();
-            mesh.SetVertices(v);mesh.SetColors(colors);mesh.SetUVs(0,uv);
+            while(offsets.Count<v.Count)offsets.Add(Vector2.zero);
+            mesh.SetVertices(v);mesh.SetColors(colors);mesh.SetUVs(0,uv);mesh.SetUVs(1,offsets);
             mesh.SetTriangles(indices,0);
         }
 

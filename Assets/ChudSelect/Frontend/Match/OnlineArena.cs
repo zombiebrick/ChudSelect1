@@ -53,6 +53,10 @@ namespace ChudSelect.Frontend
             inventory=new AramInventory(session.Me.Champion);
             frameArt=ParishAssets.Hud(session.Me.Champion);
             battle=new SharedBattle(session){CanStand=VineAim.CanStand};
+#if UNITY_EDITOR
+            int concept=UnityEditor.SessionState.GetInt("Chud.HuntTrial",0);
+            if(concept>0 && battle.Titan && session.IsHost && session.Members.Count==1 && session.Code=="")battle.ChooseHunt(concept);
+#endif
             if(battle.Titan)battle.BeginProcession(retry);
             if(retry && Application.isFocused)
             {
@@ -64,7 +68,7 @@ namespace ChudSelect.Frontend
             ArenaGrade.Attach(gameObject,lens,battle.Me.Champion,battle.Lane);
             if(battle.Titan)
             {
-                pitch=2;zoom=11;
+                pitch=6;zoom=14.5f;
                 GetComponent<ArenaGrade>()?.HuntLook();
 
             }

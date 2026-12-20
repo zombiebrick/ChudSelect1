@@ -1,0 +1,39 @@
+{
+  "TrialBell": {
+    "vertices": 5332,
+    "triangles": 10444,
+    "slots": [
+      "Obsidian",
+      "Brass",
+      "Votive",
+      "Bronze"
+    ],
+    "height": 2.6,
+    "reimport": true
+  },
+  "TrialSoul": {
+    "vertices": 2419,
+    "triangles": 4782,
+    "slots": [
+      "Kelp",
+      "Brass",
+      "Jade",
+      "Verdigris",
+      "Ivory"
+    ],
+    "height": 1.6,
+    "reimport": true
+  },
+  "TrialFault": {
+    "vertices": 1260,
+    "triangles": 2400,
+    "slots": [
+      "Slate",
+      "Votive",
+      "Obsidian",
+      "Maple"
+    ],
+    "height": 3,
+    "reimport": true
+  }
+}

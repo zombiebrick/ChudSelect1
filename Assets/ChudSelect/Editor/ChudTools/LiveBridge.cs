@@ -12,6 +12,26 @@ namespace ChudSelect.Editor
 {
     // Opt-in, local mailbox in a disposable project copy. No listener, code
     // evaluation, arbitrary file paths or type/member names in the protocol.
+    public sealed class TitanStudies : EditorWindow
+    {
+        [MenuItem("Chud Select/Tools/Titan Hunt studies")]
+        static void Open()=>GetWindow<TitanStudies>("Titan Hunt studies");
+        readonly string[] studies={"Standard encounter","01   Fault Hunter","02   The Drowned Bell",
+            "03   The Ravenous Choir","04   Thunder Keep","05   Red Guillotine","06   Crown of Winter",
+            "07   The Soul Well","08   Ash Dancer","09   The Jade Vein","10   Black Sun"};
+        void OnGUI()
+        {
+            EditorGUILayout.HelpBox("Choose before entering a solo Titan Hunt. Applies for this Editor session. Parties always use the standard encounter.",MessageType.Info);
+            int current=SessionState.GetInt("Chud.HuntTrial",0);
+            using(new EditorGUI.DisabledScope(EditorApplication.isPlayingOrWillChangePlaymode))
+            {
+                for(int i=0;i<studies.Length;i++)
+                    if(GUILayout.Toggle(i==current,studies[i],"Button") && i!=current)
+                        SessionState.SetInt("Chud.HuntTrial",i);
+            }
+        }
+    }
+
     [InitializeOnLoad]
     public static class LiveBridge
     {
@@ -38,7 +58,9 @@ namespace ChudSelect.Editor
             public bool ok;
             public string result,hero,phase;
             public int frame,hits,charge,bladeState,life,ritual,returnTicks,winner,huntTick;
-            public float hp,damage,x,y,z,deck;
+            public float hp,damage,x,y,z,deck,aimX,aimZ;
+            public int side,age,venom;
+            public bool onTine;
             public int[] ruined;
             public int eastStairs,westStairs;
             public float[] cooldown;
@@ -95,9 +117,12 @@ namespace ChudSelect.Editor
         {
             SessionState.SetBool(Key+".Titan",hero=="titan" || hero.StartsWith("titan-"));
             if(hero.StartsWith("titan-"))hero=hero.Substring(6);
+            int concept=0;
+            if(hero.StartsWith("study") && int.TryParse(hero.Substring(5),out concept) && concept>=1 && concept<=10)hero="pickle";
             if(hero=="titan")hero="rat";
             if(Array.IndexOf(Ids,hero)<0)throw new ArgumentException("Unknown champion ID");
             if(EditorApplication.isPlayingOrWillChangePlaymode)throw new InvalidOperationException("Use stop before play.");
+            SessionState.SetInt("Chud.HuntTrial",concept);
             SessionState.SetString(Hero,hero);
             EditorSceneManager.OpenScene(TrainingScene.Path);
             EditorApplication.isPlaying=true;
@@ -210,6 +235,9 @@ namespace ChudSelect.Editor
                 attempts=arena?arena.WorkshopBattle?.Attempts??0:0,defences=arena?arena.WorkshopBattle?.Defences??0:0,
                 stamina=p?.GuardStamina??0,lockout=p?.GuardCooldown??0,blocks=arena?arena.BlockCues:0,clash=p?.ClashTicks??0,guard=p?.GuardTicks??0,hero=p?.Champion,hits=p?.Hits??0,hp=p?.Hp??0,maxHp=p?.MaxHp??0,damage=p?.Damage??0,
                 x=p?.X??0,y=p?.Y??0,z=p?.Z??0,deck=p?.Deck??0,
+                aimX=arena?arena.WorkshopBattle?.AimX??0:0,aimZ=arena?arena.WorkshopBattle?.AimZ??0:0,
+                age=arena?arena.WorkshopBattle?.Age??0:0,side=arena?(int)(arena.WorkshopBattle?.Side??0):0,
+                onTine=arena && (arena.WorkshopBattle?.OnTine??false),venom=arena?arena.WorkshopBattle?.BroodCharge??0:0,
                 ruined=arena && arena.WorkshopBattle?.Titan==true?arena.WorkshopBattle.RuinTick:null,bladeState=p?.Charges??0,charge=p?.SlamTicks??0,
                 life=p?.Life??0,ritual=p?.Ritual??0,returnTicks=p?.Return??0,cooldown=p?.Cd};
             if(arena && arena.WorkshopBattle?.Titan==true && p!=null && p.X>30)

@@ -1,8 +1,24 @@
 #ifndef CHUD_TITAN_IRIS_INCLUDED
 #define CHUD_TITAN_IRIS_INCLUDED
 
-// Include after EveningSky.hlsl. The eye root stays upright during the ascent.
-// Project along the exported axes without adding translation from the flight.
+// Shared by both eyes, the spectacles and the ridge. The cloud coordinates
+// follow the viewing ray so the two Blender meshes share the same fog.
+half3 SummitVeil(float3 ray,float3 skull,float altitude,float rise,half3 sky,half3 rock,half3 surface,float visibility)
+{
+    float2 uv=ray.xy*float2(10,57)+float2(.026*_Time.y,0);
+    float bank=.63*valueNoise(uv)+.25*valueNoise(uv*2.3)+.12*valueNoise(uv*5.8);
+    float lip=skull.y+(bank-.5)*12;
+    float crown=smoothstep(-10,1,lip);
+    float wake=smoothstep(.43,.97,rise);
+    float air=smoothstep(70,145,altitude);
+    float mist=(.48+.34*bank)*(.55+.45*crown);
+    half3 under=lerp(sky,rock,visibility*(1-wake)*smoothstep(.245,.38,ray.y+.07*(bank-.5))*.78);
+    // Keep a strip of moving mist through the lenses after the eyes open.
+    float crossing=exp(-abs(skull.y+4+(bank-.5)*16)*.22);
+    return lerp(under,surface,visibility*wake*air*mist*(1-.42*crossing));
+}
+
+// Project along the exported axes.
 half3 IrisLight(half3 paint,float3 pos,float3 n,float3 v,float rim,float sheen,float flash)
 {
     float2 p=mul((float3x3)GetObjectToWorldMatrix(),pos).xy;

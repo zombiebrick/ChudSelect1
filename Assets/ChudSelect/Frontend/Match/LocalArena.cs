@@ -133,6 +133,134 @@ namespace ChudSelect.Frontend
         public const float CourtRadius=65;
         public static bool InCourt(float x,float z)=>x*x+z*z<=CourtRadius*CourtRadius+.001f;
         public int Impact {get;private set;}=360;
+        // The ten playtest rules are opt-in solo experiments. Normal hunts
+        // use the shared combat changes below without any prototype hazards.
+        public int Trial {get;private set;}
+        public float MarkX,MarkZ;
+        public int MarkAt,MarkCount;
+        public int CounterUntil,SplitUntil;
+        public int SplitJoint=-1;
+        bool lateExit;
+        public float LastBreak;
+        int echoReady;
+        public int Resonance {get;private set;}
+        public int BroodCharge;
+        public float FrostLine=>4.6f*Max(0,Min(1,TrialAge/92f))*(1-Max(0,Min(1,(TrialAge-95)/45f)));
+        public bool FrostFallback=>RuinTick[4]>0 && RuinTick[5]>0 && RuinTick[6]>0;
+        readonly int[] wounds=new int[4];
+        public void ChooseHunt(int id)
+        {
+            if(!Titan || !party.IsHost || party.Members.Count!=1 || HuntTick!=-Prelude || id<1 || id>10)
+                throw new System.InvalidOperationException("Start a new offline Titan Hunt to try a concept.");
+            Trial=id;
+            if(id==3)Claw.Hp=Claw.MaxHp=2450;
+        }
+        public float GateX=>Trial==1?-6:Trial==4?-18:Trial==5?18:Trial==6?-40:Trial==7?27:Trial==8?-9:Trial==9?9:0;
+        public float GateZ=>Trial==1?-16:Trial==2?3:Trial==3?-6:Trial==4 || Trial==5?-14:Trial==6?-28:Trial==7?-29:Trial==8 || Trial==9?-22:Trial==10?-30:-14;
+        public int TrialBeat=>Trial==1?120:Trial==2?168:Trial==3?225:Trial==4?142:Trial==5?155:
+            Trial==6?198:Trial==7?150:Trial==8?95:Trial==9?186:150;
+        public int TrialAge=>HuntTick-MarkAt;
+        public float BeaconRadius=>Trial==6?4.6f:Trial==8?2.8f:Trial==9?3.3f:4;
+        public float Tide=>Max(0,TrialAge-20)*.23f;
+        void Pulse(float amount)
+        {
+            Hurt(Me,Claw,amount,slot:0,titanCounter:true);
+            LastBreak=HuntTick;
+        }
+        void TestPattern()
+        {
+            if(Trial==0 || HuntTick<138 || Winner>=0)return;
+            var p=Me;
+            if((HuntTick-138)%TrialBeat==0)
+            {
+                MarkAt=HuntTick;MarkCount++;Resonance=0;lateExit=false;
+                int sign=(MarkCount&1)==1?1:-1;
+                MarkX=p.X;MarkZ=p.Z;
+                switch(Trial)
+                {
+                    case 1: // Let Chuddle spear his own supporting foot.
+                        MarkX+=Clamp(p.RunX*21,4);MarkZ+=Clamp(p.RunZ*21,4);break;
+                    case 2: // Race a travelling bell wave back to its source.
+                        MarkX=sign*5;MarkZ=10;break;
+                    case 3:Swarm(p,sign);break;
+                    case 4:MarkX=-18;MarkZ=-14;break;
+                    case 5:MarkX=18;MarkZ=-14;break;
+                    case 6:
+                        MarkX=-40;MarkZ=RuinTick[4]==0?-14:RuinTick[5]==0?6:24;
+                        if(FrostFallback){MarkX=p.X;MarkZ=p.Z+3;}
+                        break;
+                    case 7:
+                        MarkX=p.X+sign*4;MarkZ=p.Z+4;
+                        if(Abs(WalkingFloor(MarkX,MarkZ)-p.Deck)>2 || !InCourt(MarkX,MarkZ))
+                        {MarkX=p.X;MarkZ=p.Z;}
+                        break;
+                    case 8:MarkX+=Clamp(p.RunX*12,2);MarkZ+=Clamp(p.RunZ*12,2);break;
+                    case 9:MarkX=sign*11.85f;MarkZ=-19.6f;break;
+                    case 10:Hatch(2,p.X+sign*5,p.Z+6);break;
+                }
+                if((Trial==4 || Trial==5 || Trial==7 || Trial==10) && (HookAt==0 || HookAge>76))
+                {
+                    hookTarget=p.Id;HookSide=sign;HookMode=Trial==4?3:Trial==5?1:Trial==7?2:1+MarkCount%3;
+                    HookAt=HuntTick+62;hookMask=HookVictim=0;nextHunt=HookAt+100;
+                }
+            }
+            float d=Length(p.X-MarkX,p.Z-MarkZ);
+            if(Trial==1 || Trial==8 || Trial==10)
+            {
+                if(TrialAge>=32 && TrialAge<54 && d<BeaconRadius)lateExit=true;
+                if(TrialAge!=54)return;
+                Crater(MarkX,MarkZ,BeaconRadius);
+                bool bait=false;
+                for(int i=0;i<4;i++)
+                    if(Limbs[i].Y<.5f && Length(Limbs[i].X-MarkX,Limbs[i].Z-MarkZ)<BeaconRadius+1)
+                    {
+                        bait=true;SplitJoint=i;SplitUntil=HuntTick+115;
+                        soreness[i]=0;break;
+                    }
+                if(Trial==10)
+                {
+                    foreach(var add in Brood)
+                        if(add.Hp>0 && Length(add.X-MarkX,add.Z-MarkZ)<=BeaconRadius)
+                            Hurt(p,add,add.MaxHp*2,slot:0);
+                    if(Winner>=0)return;
+                }
+                if(Trial==8)
+                {
+                    if(lateExit && d>BeaconRadius && d<BeaconRadius+2.7f)CounterUntil=HuntTick+110;
+                }
+                else if(bait)Pulse(190);
+                if(d<=BeaconRadius && p.Y<1.2f && p.GuardTicks<=0 && Winner<0)Hurt(Claw,p,170);
+            }
+            else if(Trial==6)
+            {
+                if(TrialAge==92)
+                {
+                    if(FrostFallback?p.Y>.6f:p.Deck+p.Y>=FrostLine)
+                    {
+                        if(d<BeaconRadius || FrostFallback)Pulse(265);
+                    }
+                    else Hurt(Claw,p,180);
+                }
+            }
+            else if(Trial==2)
+            {
+                if(Resonance>0 && d<BeaconRadius)
+                {
+                    Resonance=-1;Pulse(225);return;
+                }
+                if(Tide>0 && Abs(d-Tide)<.55f && echoReady<MarkAt)
+                {
+                    echoReady=HuntTick;
+                    if(p.Y>.55f || p.GuardTicks>0){Resonance=1;Pulse(95);}
+                    else Hurt(Claw,p,110);
+                }
+            }
+            else if(Trial==7 && TrialAge==54 && d<BeaconRadius && Abs(p.Deck-WalkingFloor(MarkX,MarkZ))<2)
+            {
+                p.Hp=Min(p.MaxHp,p.Hp+140);
+                Pulse(110);
+            }
+        }
         public int Strike {get;private set;}
         public int RelicTick {get;private set;}
         public int BlessingTick {get;private set;}
@@ -141,7 +269,30 @@ namespace ChudSelect.Frontend
         public bool Catching=>Catcher!=0 && Age>=0 && Age<ClashDuration;
         // Keep the opening stable if a phase change occurs during a combo.
         public int ExposureTicks=>(Catcher!=0?ClashDuration:0)+
-            (FrenzyTick>0 && FrenzyTick<=Impact?92:RelicTick>0 && RelicTick<=Impact?105:120);
+            (Trial==3?202:FrenzyTick>0 && FrenzyTick<=Impact?92:RelicTick>0 && RelicTick<=Impact?105:120);
+        // The folded upper tine in Choir is a temporary walkable ridge.
+        // Distances follow the longitudinal sections of Claw/build.py.
+        public bool BridgeDown=>Trial==3 && Exposed && Age>=(Catcher!=0?ClashDuration:0)+16;
+        public bool OnTine {get;private set;}
+        bool WalkTine(BattlePlayer p)
+        {
+            bool riding=OnTine;
+            OnTine=false;
+            if(!BridgeDown || p.Mantle>0)return false;
+            float run=(p.X-AimX)*Side;
+            float cross=Abs(p.Z-AimZ);
+            if(run<0 || run>18)return false;
+            float t=1-run/19;
+            float width=.44f+2.15f*(float)Pow(1-t,.65);
+            if(cross>width)return false;
+            float top=AimY-1.35f-.087f*run+4.45f-2.45f*t*t*t*t+
+                5.2f*(float)Pow(1-t,.66)-1.68f*(float)Pow(t,1.8)
+                -.68f*cross*cross/(width*width);
+            if(top<WalkingFloor(p.X,p.Z) || top<p.Deck-.55f || top>p.Deck+(riding?.9f:.56f))return false;
+            p.Deck=top;
+            OnTine=true;
+            return true;
+        }
         public float AimX {get;private set;}=-23;
         public float AimZ {get;private set;}=13;
         public int Age=>HuntTick-Impact;
@@ -254,6 +405,9 @@ namespace ChudSelect.Frontend
                 SweepWidth=(float)Round(Min(5,3.35f+.32f*cross+.5f*force)*20)/20;
                 SlamRadius=(float)Round(Min(7.5f,5.85f+.24f*Length(leadX,leadZ)+.65f*force)*20)/20;
             }
+            if(Trial==4)Pattern=3;
+            if(Trial==5)Pattern=Strike%2==0?0:2;
+            if(Trial==10)windup=Max(55,windup-25);
             Impact=HuntTick+windup;
         }
 
@@ -384,7 +538,7 @@ namespace ChudSelect.Frontend
                 var q=Limbs[i];
                 if(q==null)q=Limbs[i]=new BattlePlayer {Id=-301-i,Team=1,Champion="joint",Name="Chuddle",MaxHp=9999};
                 q.X=hook?HookTipX:side*(i<2?11.85f+.6f*stride:40+stride);
-                q.Z=hook?HookTipZ:i<2?-19.6f+stride:-14+stride*2;
+                q.Z=hook?HookTipZ:i<2?((Trial==4 || Trial==5)?-5:-19.6f)+stride:-14+stride*2;
                 q.Deck=hook?HookDeck:WalkingFloor(q.X,q.Z);
                 q.Y=JointLift(i);
                 if(!hook && party.IsHost && soreness[i]>0 && StompIn(i)==0)
@@ -411,10 +565,27 @@ namespace ChudSelect.Frontend
             float scale=i==4?1.25f:(i>=2?.88f:.66f)*(LoadedLeg(i)?1.45f:1);
             if(i<4)
             {
-                if(soreness[i]<=HuntTick){soreness[i]=HuntTick+LiftTicks+35;strain[i]=0;}
+                if(soreness[i]<=HuntTick)
+                {
+                    // Re-engaging the foot immediately after a stomp tears the
+                    // old wound. A hunter can commit to one leg or change sides.
+                    if(soreness[i]>0 && HuntTick-soreness[i]<100)
+                    {
+                        amount+=105;
+                        source.Hp=Min(source.MaxHp,source.Hp+85);
+                    }
+                    soreness[i]=HuntTick+LiftTicks+35;strain[i]=0;
+                }
+                if(direct && ++wounds[i]%3==0)amount+=85;
+                // The outer pair already carries a higher base damage factor.
+                if(Trial==9 && Length(limb.X-MarkX,limb.Z-MarkZ)<BeaconRadius)scale*=2.5f;
+                if(Trial==1 && source.Y>.6f)scale*=1.6f;
+                if(SplitJoint==i && HuntTick<SplitUntil)scale*=2.1f;
                 strain[i]+=amount*scale;
                 if(strain[i]>160+45*(Players.Count-2))soreness[i]=Min(soreness[i],HuntTick+LiftTicks-15);
             }
+            if(i==4 && (Trial==4 || Trial==5 || Trial==7))scale*=1.65f;
+            if(Trial==3 && BroodCharge>0 && direct){amount+=65*BroodCharge;BroodCharge=0;}
             limb.Flash=.18f;
             Hurt(source,Claw,amount*scale,direct,slot,titanCounter:true);
             return true;
@@ -445,7 +616,7 @@ namespace ChudSelect.Frontend
         int hookTarget;
         void CrossHunt()
         {
-            if(Strike==0 || Winner>=0)return;
+            if((Strike==0 && Trial==0) || Winner>=0)return;
             if(HuntTick>=nextHunt && !Catching && Exposed && Age>18)
             {
                 BattlePlayer prey=null;
@@ -494,6 +665,14 @@ namespace ChudSelect.Frontend
                 }
                 else {HookDX=HookSide*9;HookDZ=4;}
                 HookY=p.Deck;
+                if(Trial==4 && RuinTick[0]==0)
+                {
+                    HookX=-18;HookZ=-14;HookY=6;
+                }
+                if(Trial==5 && RuinTick[1]==0)
+                {
+                    HookX=12;HookZ=-14;HookY=6;HookDX=19;HookDZ=0;
+                }
             }
             if(HookAge<0)return;
             float x=HookTipX,z=HookTipZ;
@@ -518,9 +697,11 @@ namespace ChudSelect.Frontend
                         ParryHook(p);
                         return;
                     }
+                bool sacrifice=Trial==4 && RuinTick[0]==0;
                 Crater(x,z,crusherRadius);
+                if(sacrifice && Length(Me.X-x,Me.Z-z)>crusherRadius)Pulse(320);
             }
-            else if(HookMode==1 && HookAge%6==0)Crater(x,z,2.65f);
+            else if(HookMode==1 && HookAge%6==0 && (Trial!=5 || HookAge>=24))Crater(x,z,2.65f);
             for(int i=0;i<Players.Count;i++)
             {
                 var p=Players[i];
@@ -549,6 +730,8 @@ namespace ChudSelect.Frontend
         {
             HuntTick++;
             Masonry();
+            if(Winner>=0)return;
+            TestPattern();
             if(Winner>=0)return;
             ObserveHunters();
             CrossHunt();
@@ -599,7 +782,13 @@ namespace ChudSelect.Frontend
             if(Age==0 && Strike>0)RememberImpact();
             if(Age==0 && !Catching)
             {
-                Crater(AimX,AimZ,Strike==0?6:SweepAttack?Max(4.6f,SweepWidth+1):SlamRadius);
+                if(Trial==3 && Strike>0)
+                {
+                    // The falling wrist punches a second bowl through the outer lip.
+                    Crater(AimX+Side*8,AimZ,5.6f);
+                    BreakRoute(AimX+Side*16,AimZ,7.2f);
+                }
+                Crater(AimX,AimZ,Strike==0?6:Trial==3?8:SweepAttack?Max(4.6f,SweepWidth+1):SlamRadius);
                 // Rake the earth under the approaching palm. A sweep up on a
                 // parapet tears down the parapet without cutting a trench in mid-air.
                 if(Strike>0 && SweepAttack && AimY<=.4f)
@@ -617,6 +806,11 @@ namespace ChudSelect.Frontend
             Claw.Deck=Exposed?AimY:0;
             Claw.X=Exposed?AimX:100;
             Claw.Z=Exposed?AimZ:100;
+            if(BridgeDown && OnTine)
+            {
+                // Move the melee contact point along the back of the claw.
+                Claw.X=Me.X+Side*.65f;Claw.Z=AimZ;Claw.Deck=Me.Deck;
+            }
             if(Age!=0 || Catching)return;
             foreach(var p in Players)
             {
@@ -664,11 +858,57 @@ namespace ChudSelect.Frontend
             }
         }
 
+        readonly int[] broodReturns=new int[6];
+        void Swarm(BattlePlayer p,int side)
+        {
+            // Two compact files. Change the angle of each reinforcement,
+            // keeping the six network slots and their death animations intact.
+            float heading=side*(MarkCount%3-1)*38;
+            if(Length(p.X,p.Z)>CourtRadius-12)
+                heading=(float)Atan2(-p.X,-p.Z)/Rad;
+            float dx=Dx(heading),dz=Dz(heading);
+            for(int i=0;i<Brood.Length;i++)
+            {
+                var old=Brood[i];
+                if(old.Hp>0 || HuntTick<broodReturns[i])continue;
+                float across=(i%3-1)*1.46f+(i<3?-1:1)*1.9f*side;
+                float ahead=(i<3?7:8.4f)+.31f*(i%3);
+                var q=Brood[i]=Hatchling(i);
+                q.Hp=q.MaxHp=48;
+                q.Born=HuntTick;q.DamageSerial=old.DamageSerial;
+                q.X=p.X+dx*ahead+dz*across;
+                q.Z=p.Z+dz*ahead-dx*across;
+                q.Yaw=heading+180;
+            }
+        }
+
+        void CleaveBrood(BattlePlayer source,BattlePlayer first,int slot)
+        {
+            // A single confirmed attack tears through a local pack. Do not
+            // chain off splash damage into a second pack across the arena.
+            float floor=WalkingFloor(first.X,first.Z)+first.Y;
+            foreach(var q in Brood)
+            {
+                if(Winner>=0)return;
+                if(q==first || q.Hp<=0 || Distance(first,q)>3.85f ||
+                    Abs(WalkingFloor(q.X,q.Z)+q.Y-floor)>1.65f)continue;
+                Hurt(source,q,q.MaxHp*2,slot:slot,broodSplash:true);
+            }
+        }
+
         void TickBrood()
         {
-            if(HuntTick==400)Hatch(Players.Count,-23,9);
-            if(RelicTick>0 && HuntTick==RelicTick+26)Hatch(Players.Count,13,9);
-            if(FrenzyTick>0 && HuntTick==FrenzyTick+19)Hatch(6,0,18);
+            if(Trial==3)
+            {
+                if(HuntTick>=138 && TrialAge>0 && TrialAge%45==0)
+                    Swarm(Me,(TrialAge/45%2==0?1:-1));
+            }
+            else
+            {
+                if(HuntTick==400)Hatch(Players.Count,-23,9);
+                if(RelicTick>0 && HuntTick==RelicTick+26)Hatch(Players.Count,13,9);
+                if(FrenzyTick>0 && HuntTick==FrenzyTick+19)Hatch(6,0,18);
+            }
             combatants.Clear();combatants.AddRange(Players);combatants.AddRange(Brood);combatants.AddRange(Limbs);
             foreach(var q in Brood)
             {
@@ -690,7 +930,7 @@ namespace ChudSelect.Frontend
                         if(p.Build==null || p.Hp<=0 || Abs(p.Deck+p.Y-WalkingFloor(q.X,q.Z))>.74f || !HitArea(p,q.X,q.Z,q.Yaw,2.15f,.48f))continue;
                         if(p.GuardTicks>0)
                         {
-                            Hurt(p,q,q.Hp);
+                            Hurt(p,q,q.Hp,titanCounter:true);
                             Hurt(p,Claw,35,slot:0,titanCounter:true);
                         }
                         else Hurt(q,p,52);
@@ -714,7 +954,7 @@ namespace ChudSelect.Frontend
                     if(q.Bite==0)q.Bite=30;
                     continue;
                 }
-                float pace=(q.Slow>0?2.2f:4.65f)*Dt;
+                float pace=(q.Slow>0?2.2f:Trial==3?6.4f:4.65f)*Dt;
                 float heading=q.Yaw+12*(float)Sin(HuntTick*.095+q.Id*2);
                 float dx=Dx(heading),dz=Dz(heading);
                 foreach(var other in Brood)
