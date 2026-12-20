@@ -96,7 +96,7 @@ namespace ChudSelect.Frontend
             if(t>=1)return;
             var matrix=GUI.matrix;
             var color=GUI.color;
-            var center=new Vector2(w*.5f,h*.4f);
+            var center=new Vector2(w*.5f,h*(me.Champion=="rat"?.5f:.4f));
             float alpha=1-SmoothStep(0,1,InverseLerp(.24f,1,t));
             float gap=9+9*Exp(-14*t)+4*t;
             for(int i=0;i<4;i++)

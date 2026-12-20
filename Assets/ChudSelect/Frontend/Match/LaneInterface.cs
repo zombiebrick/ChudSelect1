@@ -389,7 +389,7 @@ namespace ChudSelect.Frontend
             }
             if(p.Hp>0 && battle.Winner<0 && p.Champion!="rat")
             {
-                // Daniel draws the same point with his Chomp reticle.
+                // Daniel draws his own centred reticle.
                 float cx=w*.5f,cy=h*.4f;
                 var tint=p.GuardTicks>0?Gold:Color.white;
                 for(int pass=0;pass<2;pass++)

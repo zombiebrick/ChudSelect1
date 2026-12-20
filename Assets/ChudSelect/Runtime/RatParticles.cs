@@ -47,8 +47,8 @@ namespace ChudSelect
             upper=mesh.Find("TopTeeth");
             lower=mesh.Find("BottomTeeth");
             enamel=new Material(Shader.Find("Universal Render Pipeline/Lit"));
-            enamel.color=new Color(.92f,.84f,.66f);
-            enamel.SetFloat("_Smoothness",.65f);
+            enamel.color=new Color(.57f,.34f,.115f);
+            enamel.SetFloat("_Smoothness",.3f);
             enamel.EnableKeyword("_EMISSION");
             foreach(var r in mesh.GetComponentsInChildren<MeshRenderer>()) r.sharedMaterial=enamel;
             jaws.gameObject.SetActive(false);
@@ -174,20 +174,20 @@ namespace ChudSelect
             bool connected=k.ChompTarget>=0 && k.BitePending==0;
             float punch=connected?Exp(-6*after):0;
             if(!connected && k.BitePending==0) gap+=after*.36f;
-            float size=1.45f*1.12f*(1+.063f*k.ChompStacks)*(1-SmoothStep(0,1,InverseLerp(.68f,1,f)));
+            float size=.58f*(1+.04f*k.ChompStacks)*(1-SmoothStep(0,1,InverseLerp(.68f,1,f)));
             if(!connected && k.BitePending==0) size*=.77f*(1-SmoothStep(0,1,after*2));
             var cam=view.transform;
             float angle=k.Combo==1?-.27f:k.Combo==2?.28f:-.07f;
-            var seam=victim+Vector3.up*(connected?.27f:.52f)-cam.forward*(.67f+.21f*punch);
-            jaws.SetPositionAndRotation(seam,cam.rotation*Quaternion.Euler(0,0,-angle*Rad2Deg*(1-.48f*after)));
+            var seam=victim+Vector3.up*(connected?.08f:.24f)-cam.forward*(.45f+.10f*punch);
+            jaws.SetPositionAndRotation(seam,cam.rotation*Quaternion.Euler(12,22,-angle*Rad2Deg*(1-.48f*after)));
             float stretch=DanielBeat.Stretch(DanielBeat.Age(k));
             float heightScale=1+.23f*stretch-.24f*punch+.11f*Sin(PI*after);
-            jaws.localScale=size*new Vector3(1/heightScale,heightScale,1);
+            jaws.localScale=size*new Vector3(.66f/heightScale,heightScale,.83f);
             upper.position=seam+jaws.up*(size*gap);
             lower.position=seam-jaws.up*(size*gap);
             enamel.SetColor("_EmissionColor",connected?
-                new Color(1,k.Lit?.36f:.68f,.19f)*(.24f+(1.68f+.36f*k.ChompStacks)*punch):
-                new Color(.19f,.12f,.065f));
+                new Color(1,k.Lit?.28f:.54f,.09f)*(.045f+(.20f+.03f*k.ChompStacks)*punch):
+                new Color(.04f,.018f,.005f));
             if(close>=1 && !snapped && k.BitePending==0)
             {
                 snapped=true;

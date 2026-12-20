@@ -196,7 +196,7 @@ namespace ChudSelect
             previousCrouch=input.Crouch;
             if(cast!=Skill.None) input.Cast=cast;
             var facing=Quaternion.Euler(0,yaw,0);
-            input.Forward=Flat(facing*Vector3.forward);
+            if(cast!=Skill.None || input.Cast!=Skill.Chomp)input.Forward=Flat(facing*Vector3.forward);
             input.Move=Vector2.ClampMagnitude(Flat(facing*new Vector3(move.x,0,move.y)),1);
         }
 
@@ -213,10 +213,14 @@ namespace ChudSelect
                 dodge.RollCooldown=Frontend.SharedBattle.RollRecharge;
             }
             rollPressed=false;
-            if(dodge.RollTicks>0)
-                Kit.RollStep(new Vector2(dodge.RollX,dodge.RollZ),
-                    Frontend.SharedBattle.RollDelta(Frontend.SharedBattle.RollDuration-dodge.RollTicks));
-            else Kit.Step(input);
+            if(dodge.RollTicks<=0){Kit.Step(input);return;}
+            var directionHeld=new Vector2(dodge.RollX,dodge.RollZ);
+            float delta=Frontend.SharedBattle.RollDelta(Frontend.SharedBattle.RollDuration-dodge.RollTicks);
+            float weight=input.Move.sqrMagnitude>.0001f?Frontend.SharedBattle.RollRunWeight(dodge.RollTicks):0;
+            if(weight==0){Kit.RollStep(directionHeld,delta);return;}
+            var origin=Kit.Position;
+            Kit.Step(new InputFrame{Move=input.Move,Forward=input.Forward,Sprint=input.Sprint});
+            Kit.Position=Vector2.Lerp(Vector2.ClampMagnitude(origin+directionHeld*delta,Kit.Boundary),Kit.Position,weight);
         }
 
         void Update()

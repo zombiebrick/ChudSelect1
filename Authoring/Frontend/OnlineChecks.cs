@@ -450,34 +450,36 @@ static partial class OnlineChecks
         Check(host.Members[1].Name=="Guest" && guest.Members[0].Name=="Host","rename");
         Start("training","rat","pickle");
         a.Players[1].Z=a.Me.Z+2.4f;
-        Pump(1,hostSkill:1);
-        Check(a.Me.WarnGuard(a.Players[1]),"Chomp warns on the first accepted tick");
-        Pump(14,hostGuard:true);
-        Check(!a.Me.ChompWindup && a.Me.RollTicks>0 && !b.Players[0].WarnGuard(b.Me) &&
-            b.Me.Hp==b.Me.MaxHp && a.Me.Cd[1]>0,"roll interrupts early bite on both peers and preserves cooldown");
+        // Turn after pressing Q but before the next simulation tick.
+        a.Step(0,0,0,0,false,false,false,1);
+        Pump(1,hostYaw:135);
+        Check(!a.Me.ChompWindup && !a.Me.WarnGuard(a.Players[1]) && a.Players[1].Hp<a.Players[1].MaxHp &&
+            a.Me.ChompContact==1 && a.Me.Hits==1,"host Chomp hits on the accepted tick without a windup");
+        Pump(7,hostGuard:true,hostYaw:135);
+        Check(a.Me.RollTicks==0 && b.Me.Hp<b.Me.MaxHp && a.Me.Cd[1]>0 && a.Me.Hits==1 &&
+            b.Players[0].ChompContact==1,"turning and holding F during recovery cannot cancel or repeat a hit");
         End();
         Start("training","rat","pickle");
         a.Players[1].Z=a.Me.Z+2.4f;
-        Pump(8,hostSkill:1,hostYaw:135);
-        Pump(21,hostYaw:0);
-        Check(b.Me.Hp<b.Me.MaxHp && a.Me.ChompContact==1 && b.Players[0].ChompContact==1,
-            "host steers Chomp and guest receives the confirmed contact tier");
+        Pump(1,hostSkill:1,hostYaw:135);
+        Pump(27,hostYaw:0);
+        Check(b.Me.Hp==b.Me.MaxHp && a.Me.ChompContact==0 && b.Players[0].ChompContact==0,
+            "turning into range after Q cannot convert a miss");
         End();
         Start("training","pickle","rat");
         a.Players[1].Z=a.Me.Z+2.4f;
-        Pump(8,skill:1,guestYaw:0);
-        Pump(22,guestYaw:180);
+        Pump(5,skill:1,guestYaw:180);
+        Pump(3,guestYaw:0);
         Check(a.Me.Hp<a.Me.MaxHp && a.Players[1].ChompContact==1 && b.Me.ChompContact==1,
-            "guest steers Chomp and receives host confirmation");
+            "guest Chomp uses the heading at cast and receives host confirmation");
         End();
         Start("training","rat","pickle");
         a.Players[1].Z=a.Me.Z+2.4f;
-        Pump(6,hostSkill:1);
-        Check(b.Players[0].ChompWindup && b.Players[0].Skill==1,"guest sees bite windup before contact");
-        Check(b.Players[0].WarnGuard(b.Me) && !a.Me.WarnGuard(a.Me),"guest alone sees host bite alert");
-        Pump(11);
-        Pump(12,guard:true);
-        Check(!b.Players[0].ChompWindup && !a.Me.Protected && b.Me.Hp==b.Me.MaxHp,"guest evades bite without freezing host");
+        Pump(5,guard:true);
+        Check(a.Players[1].Evading,"guest is rolling before Q lands");
+        Pump(7,guard:true,hostSkill:1);
+        Check(!b.Players[0].ChompWindup && b.Players[0].Skill==1 && a.Me.ChompContact==0 &&
+            !a.Me.Protected && b.Me.Hp==b.Me.MaxHp,"guest evades instant bite without freezing host");
         Check(a.Players[1].Evading && b.Me.Evading && b.Me.RollZ<-.99f && b.Me.RollCooldown>0,"guest roll direction and recovery replicate");
         Pump(26,guard:true);
         Check(!a.Players[1].Protected && !b.Me.Protected && b.Me.RollCooldown>0,"roll ends before cooldown");

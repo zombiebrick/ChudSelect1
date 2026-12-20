@@ -66,6 +66,18 @@ namespace ChudSelect.Editor
             Require(SharedBattle.InLane(game.Me.X,game.Me.Z),"lane boundary");
         }
 
+        static void RollFlow(SharedBattle game)
+        {
+            var p=game.Me;
+            for(int i=0;i<35;i++)
+            {
+                float z=p.Z;
+                game.Step(1f/60,0,1,0,false,i>=29,false,0,guard:i==0);
+                if(i>=20)Require(p.Z>z+.01f,"roll stopped before run at tick "+i);
+            }
+            Require(p.RollTicks==0 && p.RollCooldown==26,"roll movement changed recharge");
+        }
+
         static void Controls(SharedBattle game)
         {
             var p=game.Me;
@@ -103,14 +115,11 @@ namespace ChudSelect.Editor
         {
             var p=game.Me;
             var target=game.Players.Find(q=>q.Champion=="dummy");
-            if(target!=null){target.X=p.X;target.Z=p.Z+2;}
-            game.Step(1f/60,0,0,180,false,false,false,1);
-            Require(p.ChompWindup,"Chomp onset");
-            Step(game,SharedBattle.ChompTicks-1);
-            Require(p.ChompWindup,"early Chomp");
-            Step(game,1);
-            Require(!p.ChompWindup,"Chomp recovery");
-            if(target!=null)Require(target.Hp<target.MaxHp,"Chomp ignored crosshair turn");
+            if(target!=null){target.X=p.X+2;target.Z=p.Z;}
+            game.Step(1f/60,0,0,90,false,false,false,1);
+            Require(p.Skill==1 && !p.ChompWindup && p.Cd[1]>0,"Chomp must resolve on press");
+            if(target!=null)Require(target.Hp<target.MaxHp && p.ChompContact==1,"Chomp ignored crosshair at cast");
+            Step(game,10);
             Step(game,79,3);
             Require(p.Rat.N.Drag>0 && !p.Rat.Lit,"Small Cig windup");
             game.Step(1f/60,0,0,0,true,false,false,0,click:true);
@@ -391,6 +400,7 @@ namespace ChudSelect.Editor
             Rule(report,"Ground attacks require contact",CourtPrimary);
             Rule(report,"Uncaught claw shockwave",BacklashTitan);
             Rule(report,"Move, roll, jump, land",Controls);
+            Rule(report,"Roll into run and sprint",RollFlow);
             Rule(report,"Chomp, C, E, Rush",Daniel,"rat");
             return report.ToString();
         }

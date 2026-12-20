@@ -73,11 +73,13 @@ namespace ChudSelect
 
         public static void DanielView(Camera lens,Vector3 pivot,float pitch,float yaw,float zoom,float shot,float kick,float reach=RatCombat.BiteRange)
         {
-            pivot.y+=.52f+shot*3.9f;
+            pivot.y+=Lerp(.22f,4.42f,shot);
             var right=Quaternion.Euler(0,yaw,0)*Vector3.right;
             pivot+=right*(.045f*kick*Sin(Time.time*70));
             var pos=pivot-Quaternion.Euler(Lerp(pitch,-9,shot),yaw-21*shot,0)*Vector3.forward*Lerp(zoom,14,shot);
-            var shoulder=right*(2.14f*(1-shot));
+            // Keep the player left of centre without moving the melee aim point.
+            float offset=Min(5.2f,zoom*.46f)*Min(1,lens.aspect/1.6f);
+            var shoulder=right*(offset*(1-shot));
             pos+=shoulder;
             // The shoulder ray crosses Daniel’s forward axis at the end of Chomp.
             pivot+=shoulder*(reach/(zoom*Cos(pitch*Deg2Rad)+reach));

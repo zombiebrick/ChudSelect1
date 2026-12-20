@@ -15,8 +15,12 @@ namespace ChudSelect
             // Work in HUD units even when the arena scales the GUI matrix.
             var pivot=new Vector3(x,y,0);
             GUI.matrix=saved*Matrix4x4.Translate(pivot)*Matrix4x4.Rotate(Quaternion.AngleAxis(angle,Vector3.forward))*Matrix4x4.Translate(-pivot);
-            Stamp(1,x+radius-3,y-width*.5f-2,length+6,width+4,Shade);
-            Stamp(1,x+radius,y-width*.5f,length,width,tint);
+            var color=GUI.color;
+            GUI.color=Shade;
+            GUI.DrawTexture(new Rect(x+radius-1,y-width*.5f-1,length+2,width+2),Texture2D.whiteTexture);
+            GUI.color=tint;
+            GUI.DrawTexture(new Rect(x+radius,y-width*.5f,length,width),Texture2D.whiteTexture);
+            GUI.color=color;
             GUI.matrix=saved;
         }
 
@@ -50,7 +54,7 @@ namespace ChudSelect
                 }
             }
             if(k.N.Channel>0 || k.N.Drag>0 || k.Plunge>0 || k.AirDive) return;
-            bool dig=k.Dig>0, pending=k.BitePending>0;
+            bool dig=k.Dig>0;
             int stacks=0;
             bool inRange=false;
             for(int j=0;!arena && j<k.Targets.Length;j++)
@@ -60,22 +64,14 @@ namespace ChudSelect
                     stacks=Max(stacks,k.Cheese[j].Count);
                 }
             bool ready=inRange && k.Q<=0 && !dig;
-            Color edge=dig?Gold:pending?Coral:ready?(stacks==3?Gold:Mint):White;
+            Color edge=dig?Gold:ready?(stacks==3?Gold:Mint):White;
             float recoil=Clamp01(k.AutoDelay/k.Period);
-            float radius=pending?9+12f*k.BitePending/RatCombat.BiteTicks:11+recoil*4;
-            // Opaque dark keyline plus a bright core stays visible on fog and foliage.
-            Stamp(4,x-37,y-37,74,74,new Color(.016f,.012f,.009f,.68f));
-            Stamp(5,x-7,y-7,14,14,Shade);
-            Stamp(1,x-6,y-6,12,12,White);
-            Stamp(1,x-3,y-3,6,6,ready?edge:Gold);
-            for(int side=0;side<=180;side+=180)
+            float radius=16+recoil*4;
+            // Four open corners leave the target visible at the centre of the screen.
+            for(int i=0;i<4;i++)
             {
-                TickMark(x,y,side,radius,16,6,White);
-                if(k.Feedback<=.245f || dig)
-                {
-                    TickMark(x,y,side+29,radius+5,9,3.8f,edge);
-                    TickMark(x,y,side-29,radius+5,9,3.8f,edge);
-                }
+                float a=45+90*i;
+                TickMark(x+Cos(a*Deg2Rad)*radius,y+Sin(a*Deg2Rad)*radius,a+90,-6,12,2.4f,edge);
             }
             if(dig)
             {
@@ -85,7 +81,7 @@ namespace ChudSelect
                 Label(x-58,y+22,116,k.Hyper?"RUSH":(Ceil(k.Dig*10)/10).ToString("0.0")+" s",White,13);
                 return;
             }
-            if(ready || pending && !arena)
+            if(ready)
                 for(int i=-1;i<=1;i++)
                 {
                     float px=x+i*10, py=y-25+Abs(i)*2;

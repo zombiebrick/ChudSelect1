@@ -36,7 +36,7 @@ namespace ChudSelect
             particles.Show(k,clash,biteRange,ground);
             burrow.Sample(k,k.Plunge,k.Dig,k.Hyper,k.Erupt,friendly);
             bool dig=k.Dig>0, pending=k.BitePending>0;
-            cone.Show(pending,k.BiteOrigin,k.BiteFacing,biteRange,RatCombat.BiteCos,friendly,true,ground);
+            cone.Show(pending || k.Attack>0,k.BiteOrigin,k.BiteFacing,biteRange,RatCombat.BiteCos,friendly,pending,ground);
             age+=Time.deltaTime;
             bool surge=k.N.Rush>previousRush;
             bool slam=k.SlamImpact>previousSlam;

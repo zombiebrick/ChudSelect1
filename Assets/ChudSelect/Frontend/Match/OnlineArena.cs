@@ -74,6 +74,11 @@ namespace ChudSelect.Frontend
                 GetComponent<ArenaGrade>()?.HuntLook();
 
             }
+            if(battle.Me.Champion=="rat")
+            {
+                zoom=battle.Titan?11.5f:7.6f;
+                pitch=battle.Titan?11:14;
+            }
             if(battle.Me.Champion=="pickle")swordGrade=GetComponent<ArenaGrade>();
             if(battle.Lane)
             {
@@ -242,12 +247,12 @@ namespace ChudSelect.Frontend
             if(district)district.Focus(own.Position);
             var focus=own.Position+Vector3.up*(own.SwordState!=null?1.45f:1.47f);
             kick=FrontPrefs.Shake?Max(own.MaceKick,Max(own.SlamKick,own.HitTime-.46f)):0;
-            if(battle.Titan)
+            if(battle.Titan && battle.Me.Champion!="rat")
             {
                 // Only player input changes the combat orbit. Clear the ground by
                 // lifting the whole boom, never by rotating toward the character.
                 var rotation=Quaternion.Euler(pitch,yaw,0);
-                var eye=focus+Quaternion.Euler(0,yaw,0)*Vector3.right*(battle.Me.Champion=="rat"?0:.86f)-rotation*Vector3.forward*zoom;
+                var eye=focus+Quaternion.Euler(0,yaw,0)*Vector3.right*.86f-rotation*Vector3.forward*zoom;
                 eye.y=Max(1.12f,eye.y);
                 lens.transform.SetPositionAndRotation(eye,rotation);
             }
@@ -269,7 +274,7 @@ namespace ChudSelect.Frontend
             else if(battle.Me.Rat!=null)
             {
                 var k=battle.Me.Rat;
-                channelShot=ChampionOrbit.InhaleShot(channelShot,battle.Me.Hp>0?k.N.Channel:0,PresentationDelta);
+                channelShot=battle.Titan?0:ChampionOrbit.InhaleShot(channelShot,battle.Me.Hp>0?k.N.Channel:0,PresentationDelta);
                 focus.y-=k.Plunge>0?(own.Position.y-battle.Me.Deck)*.92f:0;
                 ChampionOrbit.DanielView(lens,focus,pitch,yaw,zoom,channelShot,kick,SharedBattle.ChompRange);
             }
@@ -364,6 +369,11 @@ namespace ChudSelect.Frontend
             if(battle.Lane)LaneHud(w,h,scale);
             else if(battle.Titan)HuntHud(w,h);
             else TopStrip(w,h,scale,me);
+            // Reserve the local plate before placing targets, independent of party order.
+            var playerHead=lens.WorldToScreenPoint(own.Position+Vector3.up*own.Height);
+            float plateX=Clamp(playerHead.x/scale,100,w-100);
+            float plateY=Max(54,h-playerHead.y/scale-43)+33;
+            if(Abs(plateX-x)<120 && plateY<h*.5f+92)plateY=Min(plateY,h*.5f-66);
             foreach(var actor in actors)
             {
                 var p=actor.State;
@@ -380,10 +390,12 @@ namespace ChudSelect.Frontend
                 actor.HasPlate=true;
                 v=Round(actor.PlateY);
                 // Reserve room for the full Chomp confirmation at point-blank range.
-                if(actor!=own && me.Champion=="rat" && Abs(u-x)<120 && v<h*.4f+92)
-                    v=Min(v,h*.4f-66);
+                if(me.Champion=="rat" && Abs(u-x)<120 && v<h*.5f+92)
+                    v=Min(v,h*.5f-66);
+                if(me.Champion=="rat" && me.Hp>0 && actor!=own && Abs(u-plateX)<143 && Abs(v-plateY)<41)
+                    v=Max(54,plateY-41);
                 if(p.Hp<=0){damageBursts.DrawHero(actor,u,v);continue;}
-                if(actor!=own || (!battle.Titan && me.Champion!="rat"))HealthPlate(actor,u,v);
+                if(actor!=own || !battle.Titan || me.Champion=="rat")HealthPlate(actor,u,v);
                 if(p.Team!=me.Team && p.ChompWindup)Caption(u,v-45,160,"CHOMP  !",Enemy);
                 else if(p.Team!=me.Team && p.Champion=="kaiser" && p.MaceSwing==0 && p.MaceWindup)Caption(u,v-45,160,"SLAM  !",Enemy);
 

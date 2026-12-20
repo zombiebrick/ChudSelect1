@@ -75,7 +75,7 @@ namespace ChudSelect.Frontend
             if(cigaretteHud!=null && State.Hp>0)
             {
                 cigaretteHud.DrawArena(State.Rat.N,lightPortrait.Image,w,h,guardVisible);
-                cigaretteHud.Reticle(rat,w*.5f,h*.4f,true);
+                cigaretteHud.Reticle(rat,w*.5f,h*.5f,true);
             }
         }
         readonly RatAudio audio;
@@ -380,8 +380,11 @@ namespace ChudSelect.Frontend
                 else
                 {
                     rat.Position=new Vector2(pos.X,pos.Y);
-                    rat.Facing=State.ChompWindup || rat.BitePending>0 ? new Vector2(Sin(State.Yaw*Deg2Rad),Cos(State.Yaw*Deg2Rad)) : new Vector2(fwd.X,fwd.Y);
-                    rat.SampleMelee(auto,key==1,State.RollTicks>0 || key>=2);
+                    rat.Facing=key==1 ? new Vector2(heading.x,heading.z)
+                        : State.ChompWindup ? new Vector2(Sin(State.Yaw*Deg2Rad),Cos(State.Yaw*Deg2Rad))
+                        : new Vector2(fwd.X,fwd.Y);
+                    rat.SampleMelee(auto,key==1,State.RollTicks>0 || key>=2,State.ChompWindup);
+                    if(key==1)rat.ShowBite(State.ChompWindup,State.ChompContact,SharedBattle.ChompRange);
                 }
                 jump=false;
             }
@@ -408,7 +411,7 @@ namespace ChudSelect.Frontend
             packet?.Sample(n);
             lightPortrait?.Sample(n,smoke);
             rat.Q=State.Cd[1];
-            rat.ShowBite(State.ChompWindup,State.Skill==1?State.ChompContact:0,SharedBattle.ChompRange);
+            if(rat.BitePending>0)rat.ShowBite(State.ChompWindup,State.Skill==1?State.ChompContact:0,SharedBattle.ChompRange);
             particles.Show(rat,local,State.ClashTicks>0,SharedBattle.ChompRange,State.Deck);
             audio.Show(rat,move,actions.Stride);
         }
@@ -446,7 +449,7 @@ namespace ChudSelect.Frontend
             walking=new V(travel.x,travel.z);
             if(walking.LengthSquared()>.0001f)walking=V.Normalize(walking);
             Position=Vector3.Lerp(Position,destination,1-Exp(-(local?29:18)*dt));
-            yaw=p.ChompWindup?p.Yaw:LerpAngle(yaw,p.Yaw,1-Exp(-24*dt));
+            yaw=p.ChompWindup || rat!=null && serial!=p.Cast && p.Skill==1?p.Yaw:LerpAngle(yaw,p.Yaw,1-Exp(-24*dt));
             move=MoveTowards(move,Clamp01(p.Speed/8),dt*7);
             life=MoveTowards(life,alive?1:0,dt*(king!=null && !alive?.83f:3.8f));
             if(serial!=p.Cast)

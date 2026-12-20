@@ -59,11 +59,10 @@ namespace ChudSelect
                 if(i<3) Tick(rat,16);
             }
             Tick(rat,cast:Skill.Chomp);
-            Tick(rat,RatCombat.BiteTicks);
             Require(rat.LastDamage==278 && rat.Detonated==3 && rat.Hits==8,"three auto chomp");
-            Require(rat.Cheese[0].Count==0 && rat.Cheese[1].Count==0 && Near(rat.Q,3.5f-RatCombat.BiteTicks*RatCombat.Dt),"cleave");
+            Require(rat.Cheese[0].Count==0 && rat.Cheese[1].Count==0 && Near(rat.Q,3.5f),"cleave");
             Require(rat.Targets[2].Hp==1670 && rat.Targets[3].Hp==1670,"cone and range");
-            Tick(rat,209-RatCombat.BiteTicks);
+            Tick(rat,209);
             Require(rat.Q>0,"early reset");
             Tick(rat);
             Require(rat.Q==0,"reset");
@@ -74,46 +73,28 @@ namespace ChudSelect
                 if(lit) mixed.N.Nicotine=5;
                 for(int j=0;j<5;j++) { mixed.Cheese[j].Count=j%4; mixed.Cheese[j].Left=4; }
                 Tick(mixed,cast:Skill.Chomp);
-                Tick(mixed,RatCombat.BiteTicks);
                 for(int j=0;j<4;j++)
                     Require(mixed.Targets[j].Hp==1670-damage[j] && mixed.Cheese[j].Count==0,"Q tier "+j);
                 Require(mixed.Targets[4].Hp==1670 && mixed.Hits==4,"Q facing");
             }
             var empty=new RatCombat(At(8));
             Tick(empty,cast:Skill.Chomp);
-            Tick(empty,RatCombat.BiteTicks);
             Require(empty.Attack>0 && empty.ChompTarget<0 && empty.Q>0 && empty.Hits==0,"empty Q");
             float edge=RatCombat.AutoRange+At(0).Radius;
             var boundary=new RatCombat(At(edge),At(edge+.01f));
             Tick(boundary,attack:true);
             Require(boundary.Hits==1 && boundary.CanChomp(0) && !boundary.CanChomp(1),"auto and Q reach");
             Tick(boundary,cast:Skill.Chomp);
-            Tick(boundary,RatCombat.BiteTicks);
             Require(boundary.Hits==2 && boundary.ChompTarget==0 && boundary.Targets[1].Hp==1670,"Q edge");
-            var dodge=new RatCombat(At(edge-.4f),At(edge+1),At(2));
-            dodge.Cheese[0].Count=3;
-            dodge.Cheese[0].Left=4;
-            Tick(dodge,cast:Skill.Chomp);
-            Tick(dodge,RatCombat.BiteTicks-1);
-            Require(dodge.Hits==0,"Q anticipation");
-            dodge.Targets[0].Position=Vector2.up*(edge+.01f);
-            dodge.Targets[1].Position=Vector2.up*3;
-            dodge.Targets[2].Position=Vector2.left*3;
-            Tick(dodge);
-            Require(dodge.Hits==1 && dodge.Targets[1].Hp==1614 && dodge.Cheese[0].Count==3 &&
-                dodge.Targets[0].Poison==0 && dodge.Targets[2].Hp==1670,"Q dodge and entry");
             var steer = new RatCombat(At(2),At(0,2));
-            Tick(steer,cast:Skill.Chomp);
-            Tick(steer,RatCombat.BiteTicks-1);
-            steer.Step(new RatCombat.InputFrame {Forward=Vector2.right});
-            Require(steer.Hits==1 && steer.ChompTarget==1 && steer.Targets[0].Hp==1670,
-                "Q uses the latest crosshair heading on contact");
-            var evader = new RatCombat(At(2));
-            Tick(evader,cast:Skill.Chomp);
-            Require(evader.BeginRoll() && evader.Q>0,"roll cancels early Q without refund");
-            evader.RollStep(Vector2.right,.5f);
-            Tick(evader,RatCombat.BiteTicks);
-            Require(Near(evader.Position.x,.5f) && evader.Hits==0,"roll movement and cancelled Q");
+            steer.Step(new RatCombat.InputFrame {Forward=Vector2.right,Cast=Skill.Chomp});
+            Require(steer.BitePending==0 && steer.Hits==1 && steer.ChompTarget==1 &&
+                steer.Targets[0].Hp==1670 && steer.Targets[1].Hp==1614,"Q uses the crosshair on press");
+            Require(!steer.BeginRoll() && steer.Q>0,"roll cannot cancel a committed Q");
+            Tick(steer,10);
+            Require(steer.Hits==1 && steer.Targets[0].Hp==1670 && steer.BeginRoll(),"no delayed bite and roll after recovery");
+            steer.RollStep(Vector2.right,.5f);
+            Require(Near(steer.Position.x,.5f),"roll movement");
             var shared = At(2);
             var owner = new RatCombat(shared);
             var other = new RatCombat(shared);
@@ -143,14 +124,13 @@ namespace ChudSelect
             Require(Near(rat.Period,.295f/1.35f),"lit auto");
             rat.Cheese[0].Count=3;
             Tick(rat,cast:Skill.Chomp);
-            Tick(rat,RatCombat.BiteTicks);
             Require(rat.LastDamage==353 && target.PoisonStacks==3,"lit chomp");
             int before = target.Hp;
-            Tick(rat, 28-RatCombat.BiteTicks);
+            Tick(rat, 28);
             Require(target.Hp == before, "no early DoT");
             Tick(rat);
             Require(target.Hp == before - 9 - 13, "first burn and poison");
-            Tick(rat, 211+RatCombat.BiteTicks); // Bite refreshes poison on jaw closure.
+            Tick(rat, 211); // Bite refreshes poison on jaw closure.
             Require(target.Hp == before - 3*(9+10) - 8*13 && target.PoisonStacks == 0 && target.Burn == 0, "DoT duration");
         }
 

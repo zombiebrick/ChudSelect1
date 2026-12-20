@@ -136,7 +136,7 @@ namespace ChudSelect
             Slot(2,x+56,y,"C","SMALL CIG",n.C,"Light",n.Rush>0 || n.Channel>0,danger && n.C==0);
             Slot(3,x+168,y,"R","NICCY RUSH",n.R,"Channel",n.Rush>0,n.Channel>0);
             Veil(x,h-18,828,42);
-            Label(x-349,h-30,698,"LMB / F  Slash    SHIFT  Sprint    X / CTRL  Crouch    SPACE  Jump    RMB  Look    M  Patrol    T  Reset    ESC  Cursor",Muted,11);
+            Label(x-349,h-30,698,"LMB  Slash    F  Roll    SHIFT  Sprint    X / CTRL  Crouch    SPACE  Jump    RMB  Look    M  Patrol    T  Reset    ESC  Cursor",Muted,11);
             float force=DanielBeat.Compression(k);
             if(force>0)
             {
@@ -158,7 +158,7 @@ namespace ChudSelect
                 if(k.Feedback>0 && k.LastSkill!="Chomp") Label(tx-135,ty-72+25*k.Feedback,270,(k.Detonated>0?"CHEESE ×"+k.Detonated:k.LastSkill)+"   −"+k.LastDamage,k.Detonated>0?Gold:White,18);
             }
             statuses.Draw(camera,scale);
-            Reticle(k,x,h*.4f);
+            Reticle(k,x,h*.5f);
             if(n.Drag>0)
             {
                 DrawFlint(x,y-76,n.Drag);

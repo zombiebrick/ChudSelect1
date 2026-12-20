@@ -12,11 +12,11 @@ namespace ChudSelect
         {
             // Stretch the jaw opening only. Preserve the authored four-tick snap
             // and the existing compression and recovery after contact.
-            const float snap=4*RatCombat.Dt;
-            float age=Clamp(RatCombat.BiteDuration-k.Attack,0,RatCombat.BiteDuration);
-            float t=age<RatCombat.BiteWindup-snap
-                ?(Contact-snap)*age/(RatCombat.BiteWindup-snap)
-                :Contact+(age-RatCombat.BiteWindup);
+            const float snap=4*RatCombat.Dt, drill=RatCombat.DrillBiteTicks*RatCombat.Dt;
+            float sinceContact=RatCombat.BiteDuration-k.Attack;
+            float t=sinceContact < -snap
+                ?(Contact-snap)*Clamp01((sinceContact+drill)/(drill-snap))
+                :Contact+sinceContact;
             if(k.BitePending>0 || k.ChompTarget<0 || k.Attack<=0) return t;
             return Lerp(Contact,Duration,InverseLerp(Contact+Hold,Duration,t));
         }

@@ -41,7 +41,7 @@ namespace ChudSelect.Frontend
         internal P.BriarBind Bind;
         public int RootStacks=>Bind.Stacks;
         public int RootTicks=>Bind.Ticks;
-        internal float Chill,InputYaw;
+        internal float Chill,InputYaw,ChompYaw;
         public float Canopy,Bark;
         public int DamageSerial;
         public float LastDamage,LastMagicBonus;
@@ -165,6 +165,9 @@ namespace ChudSelect.Frontend
             Click|=click && (Champion=="rat" || Champion=="pickle" || Champion=="kaiser");
             if(skill>0 && skill<=4)
             {
+                // Keep Q's press heading even when another input packet arrives
+                // before the next simulation tick or while recovering from stun.
+                if(Champion=="rat" && skill==1)ChompYaw=yaw;
                 // Two reliable guest packets may reach the host within one tick.
                 // Consume E first, then feed the buffered Q to the combo next tick.
                 if(Champion=="pickle" && ((Command==2 && skill==1)||(Command==1 && skill==2)))
@@ -369,6 +372,17 @@ namespace ChudSelect.Frontend
                     float oldX=p.X,oldZ=p.Z;
                     if(Titan && p.Jump && p.Y<=0 && p.RootTicks==0 && p.Mantle==0)p.GripTicks=28;
                     Simulate(p);
+                    if(p.RollTicks>0 && p.Hp>0)
+                    {
+                        float weight=RunWeight(p);
+                        if(weight>0 && weight<1)
+                        {
+                            float drift=RollDelta(RollDuration-p.RollTicks)*(1-weight);
+                            p.X=Clamp(oldX+(p.X-oldX)*weight+p.RollX*drift,p.Width);
+                            p.Z=Clamp(oldZ+(p.Z-oldZ)*weight+p.RollZ*drift,p.Depth);
+                            p.Speed=Length(p.X-oldX,p.Z-oldZ)/Dt;
+                        }
+                    }
                     if(Titan && p.Build!=null){BoundCourt(p);CheckTower(p,oldX,oldZ);UpdateDeck(p,oldX,oldZ);}
                     if(Lane)BoundLane(p);
                     p.Bind.Advance();
@@ -548,7 +562,7 @@ namespace ChudSelect.Frontend
         static float Length(float x,float z)=>(float)Sqrt(x*x+z*z);
         static float Distance(BattlePlayer a,BattlePlayer b)=>Length(a.X-b.X,a.Z-b.Z);
         public const float ChompRange=3.6f;
-        public const int ChompTicks=RatCombat.BiteTicks;
+        public const int ChompTicks=RatCombat.BiteTicks, DrillBiteTicks=RatCombat.DrillBiteTicks;
         public const int MaceQContact=66,MaceQEnd=162,MaceAutoContact=32,MaceAutoEnd=66,WardContact=48,WardEnd=192,ChargeFrame=39,MogMax=1200,FlexDuration=366;
         static readonly int[] DropTicks={0,132,157,182,206,231,256,281,306};
         public static float DropSeconds(BattlePlayer p)=>(FlexDuration-p.FlexTicks)/60f;
@@ -649,10 +663,18 @@ namespace ChudSelect.Frontend
             sendTimer=0;
         }
 
+        // Crossfade the last five travel ticks into each champion's actual motor.
+        // Neutral input still completes the original roll without extra distance.
+        public static float RollRunWeight(int ticks)
+        {
+            float u=Max(0,Min(1,(RollDuration-ticks-RollTravel+6)/5f));
+            return u*u*(3-2*u);
+        }
+        static float RunWeight(BattlePlayer p)=>p.Timeout>0 && p.MoveX*p.MoveX+p.MoveZ*p.MoveZ>.0001f?
+            RollRunWeight(p.RollTicks):0;
+
         public static float RollDelta(int age)
         {
-            // Accelerate under the tuck and decelerate into six recovery ticks.
-
             float a=Min(1,age/(float)RollTravel),b=Min(1,(age+1)/(float)RollTravel);
             return RollDistance*(b*b*(3-2*b)-a*a*(3-2*a));
         }
@@ -749,7 +771,10 @@ namespace ChudSelect.Frontend
             p.Speed=0;
             p.Timeout=Down(p.Timeout);
             if(p.Id==-100)return;
-            if(p.RollTicks>0){AdvanceRoll(p);return;}
+            if(p.RollTicks>0)
+            {
+                if(p.Stun>0 || p.RootTicks>0 || p.Airborne || RunWeight(p)==0){AdvanceRoll(p);return;}
+            }
             if(p.Champion=="kaiser")
             {
                 p.Crouching=p.LowHeld && p.Timeout>0 && !p.Airborne && p.Y<=0 && !p.Jump && p.GuardTicks==0 && p.Stun<=0;
@@ -1285,12 +1310,12 @@ namespace ChudSelect.Frontend
         }
 
         // Run the same dive and nicotine clocks as Daniel's training rig. Shared
-        // melee keeps its guard contact, per-victim marks and item damage pipeline.
+        // melee keeps its per-victim marks and item damage pipeline.
         void Daniel(BattlePlayer p,bool launched)
         {
             var k=p.Rat;
             var n=k.N;
-            bool stopped=p.Stun>0 || launched || p.RollTicks>0;
+            bool stopped=p.Stun>0 || launched || p.RollTicks>0 && (RunWeight(p)==0 || p.RootTicks>0);
             bool live=!stopped && p.Timeout>0;
             int key=live?p.Command:0;
             bool channel=n.Channel+n.Drag>0;
@@ -1410,10 +1435,12 @@ namespace ChudSelect.Frontend
                 case "rat":
                     if(s==1)
                     {
-                        p.OriginX=p.X; p.OriginZ=p.Z; p.Aim=p.Yaw;
+                        p.OriginX=p.X; p.OriginZ=p.Z; p.Aim=p.Yaw=p.ChompYaw;
                         p.ChompContact=0;
-                        p.Pending=ChompTicks*Dt;
-                        p.Pose=p.Pending+.145f;
+                        // The practice partner alone telegraphs a bite for the dodge drill.
+                        p.Pending=Drill==1 && p.Id==-101 ? DrillBiteTicks*Dt : 0;
+                        p.Pose=p.Pending+RatCombat.BiteDuration;
+                        if(p.Pending==0)Bite(p);
                         p.Cd[0]=Max(p.Cd[0],p.Pose);
                         if(p.Rat.N.Rush>0) p.Cd[1]=.5f;
                     }

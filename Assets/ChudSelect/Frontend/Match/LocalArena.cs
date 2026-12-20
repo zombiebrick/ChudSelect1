@@ -92,7 +92,7 @@ namespace ChudSelect.Frontend
                 previousCast=partner.Cast;
                 previousContact=partner.Hits;
             }
-            if(DrillTick==ContactAt-(Drill==1?ChompTicks:Drill==2?MaceAutoContact:MaceQContact))
+            if(DrillTick==ContactAt-(Drill==1?DrillBiteTicks:Drill==2?MaceAutoContact:MaceQContact))
                 partner.Controls(0,0,partner.BaseYaw,Drill==2,false,false,Drill==2?0:1,0,false);
             else partner.Controls(0,0,partner.BaseYaw,false,false,false,0,0,false);
             if(DrillTick==ContactAt+1)

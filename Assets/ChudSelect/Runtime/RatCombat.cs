@@ -102,12 +102,19 @@ namespace ChudSelect
         }
 
         // Display accepted melee events without advancing the host's ability clocks.
-        internal void SampleMelee(bool slash,bool bite,bool interrupted)
+        internal void SampleMelee(bool slash,bool bite,bool interrupted,bool drillWindup)
         {
             Down(ref Whip);Down(ref Attack);Down(ref Feedback);Down(ref Miss);
             if(BitePending>0){TrackBite(Facing);BitePending=Mathf.Max(1,BitePending-1);}
             if(interrupted){Attack=Whip=0;BitePending=0;return;}
-            if(bite)Chomp();
+            if(bite)
+            {
+                Chomp();
+                // Hold the drill partner's jaw open until its scheduled contact.
+                // Player casts consume their single confirmation token this frame.
+                BitePending=drillWindup?DrillBiteTicks:1;
+                if(drillWindup)Attack+=DrillBiteTicks*Dt;
+            }
             else if(slash)
             {
                 Period=.295f/(N.Rush>0?2:N.Withdrawal?.75f:N.Nicotine>0?1.35f:1);
@@ -158,8 +165,9 @@ namespace ChudSelect
         public float Boundary=21;
         float busy,castDelay,bufferTime;
         Skill buffered;
+        Vector2 bufferedBiteAim;
         public const float AutoRange=6.4f, BiteRange=AutoRange, BiteCos=.42f;
-        public const int BiteTicks=24;
+        public const int BiteTicks=0, DrillBiteTicks=24;
         public const float BiteWindup=BiteTicks*Dt, BiteDuration=BiteWindup+.145f;
         public int BitePending { get; private set; }
         public Vector2 BiteOrigin { get; private set; }
@@ -244,14 +252,13 @@ namespace ChudSelect
             if(pending)
             {
                 TrackBite(Facing);
-                BitePending=Mathf.Max(1,BitePending);
-                Attack=Mathf.Max(Attack,.15f);
+                Attack=Mathf.Max(Attack,BiteDuration+Dt);
                 return;
             }
             if(BitePending<=0)return;
             TrackBite(Facing);
             BitePending=0;
-            Attack=.145f;
+            Attack=BiteDuration;
             if(contact<=0){Miss=.48f;return;}
             Hits++;
             LastSkill="Chomp";
@@ -283,6 +290,7 @@ namespace ChudSelect
             BitePending=BiteTicks;
             ChompTarget=-1;
             ChompStacks=0;
+            Miss=Feedback=0;
             Combo=Combo%3+1;
             Whip=0;
             Attack=BiteDuration;
@@ -458,11 +466,6 @@ namespace ChudSelect
             Down(ref JumpCd); Down(ref Whip); Down(ref Feedback);
             for(int i=0;i<Cheese.Length;i++)
                 if(!Targets[i].Alive || Down(ref Cheese[i].Left)) Cheese[i].Count=0;
-            if(BitePending>0)
-            {
-                if(input.Interrupted) { BitePending=0; Attack=0; }
-                else {TrackBite(input.Forward);if(--BitePending==0) ResolveBite();}
-            }
             bool lighting=N.Drag>0, channel=N.Channel>0;
             if(N.Step(Dt,input.Confirm || input.Cast==Skill.Light,input.Interrupted,
                 Sprinting && input.Sprint && !input.Crouch && input.Move.sqrMagnitude>0 && Dig==0,false))
@@ -496,6 +499,7 @@ namespace ChudSelect
                 return;
             }
             Facing=input.Forward;
+            if(input.Cast==Skill.Chomp)bufferedBiteAim=Facing;
             if(input.Cast!=Skill.None) { buffered=input.Cast; bufferTime=.23f; }
             if(Down(ref bufferTime)) buffered=Skill.None;
             if(buffered!=Skill.None && castDelay==0 && Cooldown(buffered)==0)
@@ -507,7 +511,9 @@ namespace ChudSelect
                 switch(skill)
                 {
                     case Skill.Chomp:
+                        Facing=bufferedBiteAim;
                         Chomp();
+                        ResolveBite();
                         busy=BiteWindup+.09f;
                         castDelay=BiteWindup+.04f;
                         break;

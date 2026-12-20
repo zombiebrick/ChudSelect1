@@ -27,7 +27,8 @@ static partial class OnlineChecks
                 Pump(28);
                 Check(remote.RollTicks==0 && b.Me.RollTicks==0 && b.Me.RollCooldown>0,label+" recovery");
                 int before=remote.Cast;
-                Pump(12,skill:1);
+                // Daniel now resolves on press. Sample before his 145 ms recovery expires.
+                Pump(hero=="rat"?7:12,skill:1);
                 bool primary=hero=="pickle"?remote.Combo==5 && b.Me.Combo==5:remote.Skill==1;
                 Check(remote.Cast>before && primary && b.Me.Cast==remote.Cast &&
                       b.Me.Skill==remote.Skill,label+" Q snapshot");

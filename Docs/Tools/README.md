@@ -92,9 +92,9 @@ Run ./Authoring/ChudTools/Shockwave.ps1 from the project root on a fresh paused 
 
 ## Roll and aim review
 
-Use a fresh offline worker with rat. Run idle for 40 ticks, Q for 8 ticks and look with -Yaw 35 -Pitch 12 for 9 ticks. Capture frame hud after each. Check the reticle clears the ears and the sector follows the turn. The look action updates both orbit and facing. Check contact after tick 24.
+Use a fresh offline worker with rat. Run idle for 40 ticks, look at yaw 0 and pitch 18, then idle with -Z 1 for 32 ticks. Capture frame hud before and after running q for one tick. Check damage, both health plates, the centred reticle and the jaws. Turning after the bite must never redirect or repeat the hit. The look action updates both orbit and facing.
 
-Run roll with -X 1 for 5, 6, 6, 8, 7 and 1 ticks consecutively and capture each pose. Check roll, evading, rollCooldown and x. Release with idle before a new roll. Repeat for pickle and kaiser. F8 cycles drills and F9 runs the mixed gauntlet. The old blocking reels and stamina tools describe archived builds only. The bridge still accepts block as a roll input alias.
+Run roll with -X 1 for 5, 6, 6, 8, 7 and 1 ticks consecutively and capture each pose. Check roll, evading, rollCooldown and x. Check x keeps moving through ticks 26–33 while holding direction, with and without -Sprint. Release with idle before a new roll. Repeat for pickle and kaiser. F8 cycles drills and F9 runs the mixed gauntlet. The old blocking reels and stamina tools describe archived builds only. The bridge still accepts block as a roll input alias.
 
 
 ## Crick motion and ground review
