@@ -111,7 +111,10 @@ namespace ChudSelect.Frontend
                 up=Vector3.Cross(axis,across);
                 float width=Mathf.Lerp(claw.localScale.z,1,Mathf.Clamp01(t*4));
                 float height=Mathf.Lerp(claw.localScale.y,1,Mathf.Clamp01(t*4));
-                if(leg){width*=.37f;height*=.37f;}
+                if(leg){
+                    float armour=Mathf.SmoothStep(.56f,1.52f,Mathf.Clamp01(t*2.8f));
+                    width*=armour; height*=armour;
+                }
                 float length=Mathf.Clamp(tangent.magnitude/80,.13f,2.3f);
                 for(int i=j*stride;i<(j+1)*stride;i++)
                 {

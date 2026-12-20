@@ -21,7 +21,9 @@ namespace ChudSelect.Frontend
         float damage;
         readonly List<Vector2> offsets=new List<Vector2>(8000);
         readonly Burst[] bursts=new Burst[10];
-        readonly int[] broodSerial=new int[6];
+        readonly int[] broodBirth=new int[6];
+        readonly float[] broodHealth=new float[6];
+        readonly bool[] broodLive=new bool[6];
         readonly int[] woundsSeen=new int[4];
         readonly float[] flash=new float[5];
         int serial,next;
@@ -61,13 +63,13 @@ namespace ChudSelect.Frontend
             }
             if(!view)view=Camera.main;
             var toward=view?(view.transform.position-at).normalized:Vector3.back;
-            float shell=part<0?.36f:part<4?1.75f:1.06f;
+            float shell=part<0?.36f:part<4?2.36f:part==5?.35f:1.06f;
             if(view)shell=Min(shell,Max(0,Vector3.Distance(view.transform.position,at)-2.6f));
             burst.at+=toward*shell;
             burst.axis=Vector3.ProjectOnPlane(toward,Vector3.up).normalized;
             burst.cut=cut;
             if(part>=0)contactPoint=burst.at;
-            if(cut)fountains[part]=burst;
+            if(cut && part>=0)fountains[part]=burst;
             stains[stainIndex]=burst;
             stainIndex=(stainIndex+1)%stains.Length;
             bursts[next]=burst;
@@ -116,7 +118,8 @@ namespace ChudSelect.Frontend
             Vector3 point=lens.WorldToViewportPoint(contactPoint);
             if(Abs(contact-lastLoss)<=4 && point.z>0 && point.x>.03f && point.x<.97f)
             {
-                float x=Clamp(point.x*w+(point.x<.5f?-91:91),89,w-89);
+                // Incoming hits already occupy the right shoulder of the local hero.
+                float x=Clamp(Min(point.x*w-65,w*.5f-106),89,w-89);
                 float y=Clamp((1-point.y)*h-109-age*1.1f,104,h-201);
                 var rect=new Rect(x-72,y,144,49);
                 damageStyle??=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter,fontStyle=FontStyle.Bold};
@@ -181,18 +184,27 @@ namespace ChudSelect.Frontend
                 flash[i]=q.Flash;
             }
             if(hit && b.Exposed)
-                Spray(b.OnTine?new Vector3(b.Me.X+b.Side*.65f,b.Me.Deck+.55f,b.Me.Z):new Vector3(b.AimX+b.Side*.62f,b.AimY+1.32f,b.AimZ),b.HuntTick,b.Claw.LastHeavy?1.4f:1.07f,5);
+            {
+                var spot=b.ContactPoint(b.Claw,b.Me.X,b.Me.Z);
+                Spray(b.OnTine?new Vector3(b.Me.X+b.Side*.65f,b.Me.Deck+.55f,b.Me.Z):new Vector3(spot.X+b.Side*.94f,b.AimY+1.8f,spot.Y),b.HuntTick,b.Claw.LastHeavy?1.4f:1.07f,5);
+            }
             else if(hit && freshest>=0)
             {
                 var q=b.Limbs[freshest];
                 Spray(new Vector3(q.X,q.Deck+q.Y+1.35f,q.Z),b.HuntTick,.9f,freshest);
             }
-            for(int i=0;i<Min(b.Brood.Length,broodSerial.Length);i++)
+            for(int i=0;i<Min(b.Brood.Length,broodBirth.Length);i++)
             {
                 var q=b.Brood[i];
-                if(q.DamageSerial==broodSerial[i])continue;
-                broodSerial[i]=q.DamageSerial;
-                Spray(new Vector3(q.X,b.WalkingFloor(q.X,q.Z)+q.Y+.5f,q.Z),b.HuntTick,b.Trial==3?.95f:.49f);
+                // HP and birth ticks are replicated, attack serials are host-local.
+                bool same=broodLive[i] && q.Born==broodBirth[i];
+                bool wounded=same && q.Hp<broodHealth[i];
+                bool killed=wounded && q.Hp<=0;
+                broodLive[i]=q.Hp>0;
+                broodBirth[i]=q.Born;broodHealth[i]=q.Hp;
+                if(!wounded)continue;
+
+                Spray(new Vector3(q.X,b.WalkingFloor(q.X,q.Z)+q.Y+.5f,q.Z),b.HuntTick,killed?1.04f:.64f,cut:killed);
             }
         }
 

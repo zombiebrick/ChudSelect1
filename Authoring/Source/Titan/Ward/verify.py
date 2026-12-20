@@ -13,6 +13,8 @@ assert len(k.data.loop_triangles)==1796 and k.data.uv_layers
 print('PASS Keystone bounds, pivot and UV')
 load('Ward')
 audit=json.loads((d/'audit.json').read_text())
+assert len(audit)==51 and sum(key.startswith('Fracture_') for key in audit)==42
+assert sum(item[1] for item in audit.values())==150996
 for key,data in audit.items():
     m=b.data.objects[key].data
     assert len(m.loop_triangles)==data[1] and len(m.uv_layers)==1

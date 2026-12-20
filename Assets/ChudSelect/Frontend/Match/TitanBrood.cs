@@ -12,9 +12,13 @@ namespace ChudSelect.Frontend
             readonly SkinnedMeshRenderer skin;
             readonly Material coat;
             readonly int roll,twist,left,right,gape;
-            int death=-1;
+            readonly int breath,coil,strike,flinch,emerge,burst;
+            int death=-1,lastTick=-1,lastBirth=-1;
+            float stride,lastX,lastZ;
+            Vector3 origin;
+            Quaternion orientation;
 
-            public Larva(Transform parent,GameObject source,Shader shader)
+            public Larva(Transform parent,GameObject source,Shader shader,Texture2D portrait)
             {
                 body=new GameObject("Chuddle • hatchling").transform;
                 body.SetParent(parent,false);
@@ -22,6 +26,7 @@ namespace ChudSelect.Frontend
                 skin=Object.Instantiate(source,body,false).GetComponentInChildren<SkinnedMeshRenderer>();
                 coat=new Material(shader);
                 coat.SetFloat("_Kind",4);
+                coat.SetTexture("_Paint",portrait);
                 skin.sharedMaterial=coat;
                 var mesh=skin.sharedMesh;
                 roll=mesh.GetBlendShapeIndex("Roll");
@@ -29,7 +34,14 @@ namespace ChudSelect.Frontend
                 left=mesh.GetBlendShapeIndex("Left");
                 right=mesh.GetBlendShapeIndex("Right");
                 gape=mesh.GetBlendShapeIndex("Gape");
-                if(Min(roll,twist,left,right,gape)<0)Debug.LogWarning("Hatchling channels incomplete");
+                breath=mesh.GetBlendShapeIndex("Breath");
+                coil=mesh.GetBlendShapeIndex("Coil");
+                strike=mesh.GetBlendShapeIndex("Strike");
+                flinch=mesh.GetBlendShapeIndex("Flinch");
+                emerge=mesh.GetBlendShapeIndex("Emerge");
+                burst=mesh.GetBlendShapeIndex("Burst");
+                skin.localBounds=new Bounds(Vector3.zero,Vector3.one*5.6f);
+                if(Min(roll,twist,left,right,gape,breath,coil,strike,flinch,emerge,burst)<0)Debug.LogWarning("Hatchling channels incomplete");
                 body.gameObject.SetActive(false);
             }
 
@@ -43,28 +55,55 @@ namespace ChudSelect.Frontend
                 if(p==null || p.Hp<=0)
                 {
                     if(!body.gameObject.activeSelf)return;
-                    if(death<0)death=tick;
-                    float fall=Clamp01((tick-death)/33f);
-                    var pos=body.position;
-                    pos.y=Sin(fall*PI)*.89f-fall*fall;
-                    body.position=pos;
-                    body.rotation=Quaternion.Euler(0,body.eulerAngles.y,178*fall);
-                    coat.SetColor("_Tint",Color.black);
+                    if(death<0)
+                    {
+                        death=tick;
+                        origin=body.position;
+                        orientation=body.rotation;
+                    }
+                    int variant=(slot+death)%3;
+                    float fall=Clamp01((tick-death)/(24f+5*variant));
+                    float side=((slot+death)&1)==0?1:-1;
+                    float split=1-Pow(1-fall,4);
+                    Pose(burst,split);
+                    Pose(gape,1-split);
+                    body.position=origin+orientation*new Vector3(side*fall*.82f,
+                        (3.5f+variant)*fall*(1-fall)-fall*fall,fall*(variant-.5f));
+                    body.rotation=orientation*Quaternion.Euler(fall*(65+110*variant),side*fall*95,side*fall*143);
+                    body.localScale=Vector3.one*1.17f*(1-SmoothStep(0,1,InverseLerp(.68f,1,fall)));
+                    coat.SetColor("_Tint",new Color(.19f,1.3f,.15f)*Clamp01(1-6*fall));
                     if(fall>=1)body.gameObject.SetActive(false);
                     return;
                 }
                 death=-1;
+                body.localScale=Vector3.one*1.17f;
                 if(!body.gameObject.activeSelf)body.gameObject.SetActive(true);
+                if(lastTick!=tick || lastBirth!=p.Born)
+                {
+                    int dt=tick-lastTick;
+                    float speed=dt>0 && lastBirth==p.Born ? Sqrt(Pow(p.X-lastX,2)+Pow(p.Z-lastZ,2))*60/dt : 0;
+                    stride=MoveTowards(stride,Clamp01(speed*.33f),.22f*Max(1,dt));
+                    lastTick=tick;lastBirth=p.Born;lastX=p.X;lastZ=p.Z;
+                }
                 float age=tick-p.Born;
                 float phase=age*.34f+slot*2.4f;
                 float wind=p.Bite>0?InverseLerp(31,1,p.Bite):0;
                 float snap=p.Bite<0?1-InverseLerp(-55,-42,p.Bite):0;
-                float walk=1-Max(wind,snap);
+                float walk=stride*(1-Max(wind,snap));
+                float air=.5f+.5f*Sin(age*.087f+slot*2.41f);
+                float start=1-SmoothStep(0,1,age/16f);
+                float recoil=Clamp01(p.Flash*6);
+                Pose(burst,0);
+                Pose(breath,air*(1-wind));
+                Pose(coil,wind*wind);
+                Pose(strike,snap*snap);
+                Pose(flinch,recoil);
+                Pose(emerge,start);
                 Pose(roll,Sin(phase)*(.4f+.56f*walk));
                 Pose(twist,Cos(phase)*(.4f+.56f*walk));
                 Pose(left,Max(0,Sin(phase))*walk);
                 Pose(right,Max(0,-Sin(phase))*walk);
-                Pose(gape,Max(wind,.12f+.1f*Sin(phase)));
+                Pose(gape,Max(SmoothStep(0,1,wind*1.4f),(.085f*air+.21f*recoil)*(1-snap)));
                 var heading=Quaternion.Euler(0,p.Yaw,0);
                 float rise=SmoothStep(-1,0,age/14);
                 body.position=new Vector3(p.X,game.WalkingFloor(p.X,p.Z)+p.Y+rise+.19f*wind+.11f*snap,p.Z)+heading*Vector3.forward*(.65f*snap-.1f*wind);
@@ -88,8 +127,9 @@ namespace ChudSelect.Frontend
         {
             var source=Resources.Load<GameObject>("Titan/Hatchling");
             var shader=Resources.Load<Shader>("Titan/Vespers");
-            if(!source || !shader){Debug.LogWarning("Missing Titan brood");return;}
-            for(int i=0;i<swarm.Length;i++)swarm[i]=new Larva(root,source,shader);
+            var portrait=Resources.Load<Texture2D>("Titan/BroodFace");
+            if(!source || !shader || !portrait){Debug.LogWarning("Missing Titan brood model, shader or portrait");return;}
+            for(int i=0;i<swarm.Length;i++)swarm[i]=new Larva(root,source,shader,portrait);
         }
 
         public void Tick(SharedBattle b)

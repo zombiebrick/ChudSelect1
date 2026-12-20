@@ -282,16 +282,18 @@ namespace ChudSelect.Frontend
         public int Catcher {get;private set;}
         public bool Catching=>Catcher!=0 && Age>=0 && Age<ClashDuration;
         // Keep the opening stable if a phase change occurs during a combo.
-        public int ExposureTicks=>(Catcher!=0?ClashDuration:0)+
-            (Trial==3?202:FrenzyTick>0 && FrenzyTick<=Impact?92:RelicTick>0 && RelicTick<=Impact?105:120);
-        // The folded upper tine in Choir is a temporary walkable ridge.
+        public bool BrokenBrace=>Trial==0 && Strike>0 && Severed(Side<0?2:3) && CutTick(Side<0?2:3)<Impact;
+        public int ExposureTicks=>(Catcher!=0?ClashDuration:0)+(BrokenBrace?42:0)+
+            (FoldsDown?202:FrenzyTick>0 && FrenzyTick<=Impact?92:RelicTick>0 && RelicTick<=Impact?105:120);
+        // A committed vertical strike creates a short ramp. Never rotate a sweep.
+        public bool FoldsDown=>Trial==3 || Trial==0 && Strike>0 && !SweepAttack;
         // Distances follow the longitudinal sections of Claw/build.py.
-        public bool BridgeDown=>Trial==3 && Exposed && Age>=(Catcher!=0?ClashDuration:0)+16;
-        public bool OnTine {get;private set;}
+        public bool BridgeDown=>FoldsDown && Exposed && Age>=(Catcher!=0?ClashDuration:0)+16;
+        public bool OnTine=>Me.RidingTine;
         bool WalkTine(BattlePlayer p)
         {
-            bool riding=OnTine;
-            OnTine=false;
+            bool riding=p.RidingTine;
+            p.RidingTine=false;
             if(!BridgeDown || p.Mantle>0)return false;
             float run=(p.X-AimX)*Side;
             float cross=Abs(p.Z-AimZ);
@@ -304,7 +306,7 @@ namespace ChudSelect.Frontend
                 -.68f*cross*cross/(width*width);
             if(top<WalkingFloor(p.X,p.Z) || top<p.Deck-.55f || top>p.Deck+(riding?.9f:.56f))return false;
             p.Deck=top;
-            OnTine=true;
+            p.RidingTine=true;
             return true;
         }
         public float AimX {get;private set;}=-23;
@@ -325,6 +327,30 @@ namespace ChudSelect.Frontend
         }
         public readonly System.Collections.Generic.List<Scar> Scars=new System.Collections.Generic.List<Scar>();
 
+        // Two eroded shoulders meet the choir at the head of the stair.
+        // Leave the underside of the crossing and the rear arcade open.
+        static float Grade(float t)
+        {
+            t=Max(0,Min(1,t));
+            return t*t*(3-2*t);
+        }
+        public static float Relief(float x,float z)
+        {
+            float a=Abs(x);
+            if(z< -28 || z>37 || a>34)return 0;
+            float u=Grade((z-(x<0?-1:4))/(x<0?21:16));
+            float spine=11-5*u+(x<0?1:-1)*u*(1-u)*5;
+            float flank=Grade((a-2.55f)/2.25f)*Grade((9-Abs(a-spine))/6);
+            float outcrop=(float)(Sin(.83*x+z*.35)+.53*Sin(1.79*z-x*.61)+.3*Sin(2.7*x+z));
+            float choir=(5.97f*u+outcrop*u*(1-u)*1.36f)*flank*Grade((23-z)/2.6f);
+            float gully=(a-9.5f-.19f*z)/6,drain=(z+3)/10;
+            float ditch=1.52f*Grade(1-gully*gully-drain*drain);
+            float bank=(a-24)/9,run=(z-4)/9;
+            float downs=(a-27)/6,brook=(z+14)/11;
+            return choir-ditch+3.5f*Grade(1-bank*bank-run*run)
+                   -1.38f*Grade(1-downs*downs-brook*brook);
+        }
+
         public float ScarHeight(float x,float z)
         {
             // Overlapping cuts keep the deepest floor. Ejecta never fills a previous cut.
@@ -339,7 +365,7 @@ namespace ChudSelect.Frontend
                 float h=(depth+.4f)*t*t*(3-2*t)-depth;
                 height=h<0 || height<0?Min(h,height):Max(h,height);
             }
-            return height;
+            return Relief(x,z)+height;
         }
 
         public float WalkingFloor(float x,float z)
@@ -419,6 +445,9 @@ namespace ChudSelect.Frontend
                 SweepWidth=(float)Round(Min(5,3.35f+.32f*cross+.5f*force)*20)/20;
                 SlamRadius=(float)Round(Min(7.5f,5.85f+.24f*Length(leadX,leadZ)+.65f*force)*20)/20;
             }
+            // The close pair stabilizes low rakes. Losing that foot forces
+            // a vertical plant on that side on subsequent attacks.
+            if(Trial==0 && SweepAttack && Severed(Side<0?0:1))Pattern=1;
             if(Trial==4)Pattern=3;
             if(Trial==5)Pattern=Strike%2==0?0:2;
             if(Trial==10)windup=Max(55,windup-25);
@@ -575,6 +604,13 @@ namespace ChudSelect.Frontend
                 q.Flash=party.IsHost?Down(q.Flash):((jointLights>>(3*i))&7)/38f;
             }
         }
+        static float SpendVenom(BattlePlayer hunter)
+        {
+            int charges=hunter.Venom;
+            hunter.Venom=0;
+            return charges*38;
+        }
+
         bool JointDamage(BattlePlayer source,BattlePlayer limb,float amount,bool direct,int slot)
         {
             int i=-301-limb.Id;
@@ -613,6 +649,7 @@ namespace ChudSelect.Frontend
             }
             if(i==4 && (Trial==4 || Trial==5 || Trial==7))scale*=1.65f;
             if(Trial==3 && BroodCharge>0 && direct){amount+=65*BroodCharge;BroodCharge=0;}
+            if(Trial==0 && direct)amount+=SpendVenom(source);
             limb.Flash=.18f;
             Hurt(source,Claw,amount*scale,direct,slot,titanCounter:true);
             return true;
@@ -809,13 +846,13 @@ namespace ChudSelect.Frontend
             if(Age==0 && Strike>0)RememberImpact();
             if(Age==0 && !Catching)
             {
-                if(Trial==3 && Strike>0)
+                if(FoldsDown && Strike>0)
                 {
                     // The falling wrist punches a second bowl through the outer lip.
                     Crater(AimX+Side*8,AimZ,5.6f);
                     BreakRoute(AimX+Side*16,AimZ,7.2f);
                 }
-                Crater(AimX,AimZ,Strike==0?6:Trial==3?8:SweepAttack?Max(4.6f,SweepWidth+1):SlamRadius);
+                Crater(AimX,AimZ,Strike==0?6:FoldsDown?8:SweepAttack?Max(4.6f,SweepWidth+1):SlamRadius);
                 // Rake the earth under the approaching palm. A sweep up on a
                 // parapet tears down the parapet without cutting a trench in mid-air.
                 if(Strike>0 && SweepAttack && AimY<=.4f)
@@ -833,7 +870,7 @@ namespace ChudSelect.Frontend
             Claw.Deck=Exposed?AimY:0;
             Claw.X=Exposed?AimX:100;
             Claw.Z=Exposed?AimZ:100;
-            if(BridgeDown && OnTine)
+            if(Trial==3 && BridgeDown && OnTine)
             {
                 // Move the melee contact point along the back of the claw.
                 Claw.X=Me.X+Side*.65f;Claw.Z=AimZ;Claw.Deck=Me.Deck;
@@ -877,8 +914,9 @@ namespace ChudSelect.Frontend
         {
             for(int i=0;i<Brood.Length && count>0;i++)
             {
-                if(Brood[i].Hp>0)continue;
+                if(Brood[i].Hp>0 || HuntTick<broodReturns[i])continue;
                 var q=Brood[i]=Hatchling(i);
+                if(Trial==0)q.MaxHp=48;
                 q.Hp=q.MaxHp;q.Born=HuntTick;
                 q.X=x+(i%2==0?-1:1)*(1+i*.44f);q.Z=z-i*.48f;
                 q.Yaw=180;count--;
@@ -932,8 +970,16 @@ namespace ChudSelect.Frontend
             }
             else
             {
-                if(HuntTick==400)Hatch(Players.Count,-23,9);
-                if(RelicTick>0 && HuntTick==RelicTick+26)Hatch(Players.Count,13,9);
+                if(Trial==0)
+                {
+                    // The first pack crosses from the broken west tower. Later
+                    // packs spill out of fresh impacts, away from the blade tip.
+                    if(HuntTick==400)Hatch(Min(6,Players.Count+2),-8,2);
+                    if(Strike>0 && Age==ExposureTicks-18 && Strike%2==1)
+                        Hatch(3,Clamp(AimX+Side*7,39),Clamp(AimZ+5,39));
+                }
+                else if(HuntTick==400)Hatch(Players.Count,-23,9);
+                if(RelicTick>0 && HuntTick==RelicTick+26)Hatch(Trial==0?4:Players.Count,13,9);
                 if(FrenzyTick>0 && HuntTick==FrenzyTick+19)Hatch(6,0,18);
             }
             combatants.Clear();combatants.AddRange(Players);combatants.AddRange(Brood);combatants.AddRange(Limbs);
@@ -978,7 +1024,9 @@ namespace ChudSelect.Frontend
                 q.Yaw=(float)Atan2(prey.X-q.X,prey.Z-q.Z)/Rad;
                 if(best<1.55f)
                 {
-                    if(q.Bite==0)q.Bite=30;
+                    // Keep the final claw tell and its first recovery frames readable.
+                    // A bite already in flight always resolves at its advertised time.
+                    if(q.Bite==0 && !(Trial==0 && Strike>0 && Age>=-44 && Age<=-15))q.Bite=30;
                     continue;
                 }
                 float pace=(q.Slow>0?2.2f:Trial==3?6.4f:4.65f)*Dt;
@@ -1022,11 +1070,19 @@ namespace ChudSelect.Frontend
             output.Write(Catcher);output.Write(BlessingTick);output.Write(Impact);output.Write(Strike);
             output.Write(RelicTick);output.Write(FrenzyTick);
             output.Write((short)Round(AimX*100));output.Write((short)Round(AimZ*100));
+            // Five hunters, six brood slots. Flash <= .18 occupies the low five bits.
+            int hunter=0;
             foreach(var q in Brood)
             {
+                int state=0;
+                if(hunter<Players.Count)
+                {
+                    var h=Players[hunter++];
+                    state=h.Venom|(h.RidingTine?4:0);
+                }
                 output.Write(q.Born);output.Write((short)Round(q.X*100));output.Write((short)Round(q.Z*100));
                 output.Write((short)Round(q.Y*100));output.Write((short)Round(q.Yaw*80));
-                output.Write((byte)Ceiling(Max(0,Min(q.MaxHp,q.Hp))));output.Write((sbyte)q.Bite);output.Write((byte)Round(q.Flash*100));
+                output.Write((byte)Ceiling(Max(0,Min(q.MaxHp,q.Hp))));output.Write((sbyte)q.Bite);output.Write((byte)(Min(31,(int)Round(q.Flash*100))|(state<<5)));
             }
         }
         void ReadHunt(System.IO.BinaryReader r)
@@ -1062,11 +1118,19 @@ namespace ChudSelect.Frontend
             RelicTick=r.ReadInt32();FrenzyTick=r.ReadInt32();
             AimX=r.ReadInt16()*.01f;AimZ=r.ReadInt16()*.01f;
             Claw.Deck=Exposed?AimY:0;
+            int hunter=0;
             foreach(var q in Brood)
             {
                 q.Born=r.ReadInt32();q.X=r.ReadInt16()*.01f;q.Z=r.ReadInt16()*.01f;
                 q.Y=r.ReadInt16()*.01f;q.Yaw=r.ReadInt16()/80f;
-                q.Hp=r.ReadByte();q.Bite=r.ReadSByte();q.Flash=r.ReadByte()*.01f;
+                q.Hp=r.ReadByte();q.Bite=r.ReadSByte();int state=r.ReadByte();
+                q.Flash=(state&31)*.01f;
+                if(hunter<Players.Count)
+                {
+                    var h=Players[hunter++];
+                    h.Venom=(state>>5)&3;
+                    h.RidingTine=(state&128)!=0;
+                }
             }
         }
     }

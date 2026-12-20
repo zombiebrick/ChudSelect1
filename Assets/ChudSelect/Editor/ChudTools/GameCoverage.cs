@@ -354,6 +354,47 @@ namespace ChudSelect.Editor
             Rule(report,"Catch sweep and overhead",CatchTitan);
             Rule(report,"Ward traversal and debris",DistrictTitan);
             Rule(report,"Climb keep and miss catch by one tick",KeepTitan);
+            Rule(report,"Escalation and walk-on pincer",b=>{
+                if(!b.Titan)return;
+                var p=b.Me;
+                for(int n=0;n<1700 && !b.BridgeDown && b.Winner<0;n++)
+                    b.Step(1f/60,0,0,-28,n>615 && n%46<12,false,false,0);
+                Require(b.BridgeDown && p.Hp>0,"no reachable overhead");
+                float x=b.Claw.X,z=b.Claw.Z;
+                for(int i=0;i<35;i++)b.Step(1f/60,b.Side,0,0,false,true,false,0);
+                Require(p.RidingTine && p.Deck-b.AimY>3,"failed to walk up the tine");
+                Require(x==b.Claw.X && z==b.Claw.Z,"one climber moved the shared claw");
+                p.Venom=3;
+                for(int i=0;i<90 && p.Venom>0;i++)
+                    b.Step(1f/60,0,0,90*b.Side,i<12,false,false,0);
+                Require(p.Venom==0,"loaded strike failed");
+            });
+            Rule(report,"Primary strike along the extended pincer",b=>{
+                if(!b.Titan)return;
+                for(int n=0;n<1800 && !(b.Exposed && b.SweepAttack && b.Age>=10);n++)Step(b,1);
+                var p=b.Me;
+                float hp=b.Claw.Hp;
+                double angle=(b.Heading-b.Side*8)*Math.PI/180;
+                p.X=b.AimX+21*b.Side*(float)Math.Cos(angle)+2*(float)Math.Sin(angle);
+                p.Z=b.AimZ+21*b.Side*(float)Math.Sin(angle)-2*(float)Math.Cos(angle);
+                p.Deck=b.WalkingFloor(p.X,p.Z);
+                for(int i=0;i<90 && b.Exposed && b.Claw.Hp==hp;i++)
+                    b.Step(1f/60,0,0,(float)(-angle*180/Math.PI),i<12,false,false,0);
+                Require(b.Claw.Hp<hp,"blade refused flank damage");
+                foreach(var limb in b.Limbs)Require(limb.Flash<=0,"flank check overlapped joint");
+            });
+            Rule(report,"Hillside, drainage and impact",game=>{
+                if(!game.Titan)return;
+                foreach(int side in new[]{-1,1})
+                {
+                    Require(game.WalkingFloor(side*9,-3)<-1,"dry ditch filled");
+                    Require(game.WalkingFloor(side*24,5)>3,"bank missing");
+                    float crest=game.WalkingFloor(side*6,20);
+                    Require(crest>5.8f && crest<=6,"choir inaccessible");
+                    game.Scars.Add(new SharedBattle.Scar{X=side*6,Z=20,Radius=6,Tick=1});
+                    Require(game.WalkingFloor(side*6,20)<crest-1,"hill immune to impact");
+                }
+            });
             Rule(report,"Hatch, evade, block bite",BiteTitan);
             Rule(report,"Early joint strike",HuntJoints);
             Rule(report,"Ground attacks require contact",CourtPrimary);

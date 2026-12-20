@@ -31,6 +31,7 @@ namespace ChudSelect.Frontend
         SharedBattle battle;
         AramDistrict district;
         TitanCourt hunt;
+        HunterRim hunterRim;
         SwordAudition audition;
         BattleActor own;
         ArenaGrade swordGrade;
@@ -68,7 +69,7 @@ namespace ChudSelect.Frontend
             ArenaGrade.Attach(gameObject,lens,battle.Me.Champion,battle.Lane);
             if(battle.Titan)
             {
-                pitch=6;zoom=14.5f;
+                pitch=11;zoom=14.5f;
                 GetComponent<ArenaGrade>()?.HuntLook();
 
             }
@@ -95,6 +96,7 @@ namespace ChudSelect.Frontend
             if(battle==null)return;
             mogInset?.Dispose();mogInset=null;
             hunt?.Dispose();hunt=null;
+            hunterRim?.Dispose();hunterRim=null;
             ReleaseStage();
             SetScoreboard(false,false);
             inventory?.Dispose();inventory=null;
@@ -286,6 +288,7 @@ namespace ChudSelect.Frontend
             ClashShot();
             hunt?.Catch(actors);
             hunt?.Procession(own.Position);
+            if(battle.Titan)(hunterRim??=new HunterRim(lens)).Follow(own.Body,battle);
         }
 
         void DrawGuard(float x,float h,BattlePlayer me)

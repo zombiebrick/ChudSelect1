@@ -19,6 +19,8 @@ static partial class OnlineChecks
         a.BeginProcession(true);b.BeginProcession(true);
         Pump(24);
         Check(a.Scars.Count==0 && b.Scars.Count==0,"retry clears host and guest craters");
+        Check(a.Players.TrueForAll(p=>p.Venom==0 && !p.RidingTine) &&
+              b.Players.TrueForAll(p=>p.Venom==0 && !p.RidingTine),"retry clears venom and riding for both peers");
         Check(b.Ready && a.Winner<0 && b.Winner<0 && a.Me.Hp==a.Me.MaxHp && b.Me.Hp==b.Me.MaxHp &&
               b.Claw.Hp==b.Claw.MaxHp && b.HuntTick>=112 && b.Me.Champion=="pickle" && a.Me.Champion=="rat",
               "retry restores both hunters and titan at the court");
@@ -101,6 +103,45 @@ static partial class OnlineChecks
         }
     }
     static void End(){a.Dispose();b.Dispose();a=null;b=null;host.ReturnToLobby();Pump(16);}
+    static void HunterState(PartySession[] party,SharedBattle[] sim)
+    {
+        // Send a real frame without advancing the motor. Otherwise it would
+        // dismount the test riders before the synthetic state hits the wire.
+        var frame=typeof(SharedBattle).GetMethod("Frame",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic);
+        var game=sim[0];
+        for(int pass=0;pass<2;pass++)
+        {
+            for(int i=0;i<game.Players.Count;i++)
+            {
+                var player=game.Players[i];
+                if(player.Build==null)continue;
+                player.Venom=(i+1+pass)&3;
+                player.RidingTine=((i+pass)&1)==0;
+            }
+            for(int i=0;i<game.Brood.Length;i++)game.Brood[i].Flash=(i*3+pass)*.01f;
+            for(int n=0;n<12;n++)
+            {
+                if(n%3==0)frame.Invoke(game,null);
+                foreach(var peer in party)peer.Tick(.0167f);
+                Thread.Sleep(2);
+            }
+            for(int guestIndex=1;guestIndex<sim.Length;guestIndex++)
+            {
+                var replica=sim[guestIndex];
+                foreach(var player in game.Players)
+                {
+                    if(player.Build==null)continue;
+                    var other=replica.Players.Find(p=>p.Id==player.Id);
+                    if(other==null || other.Venom!=player.Venom || other.RidingTine!=player.RidingTine)
+                        throw new Exception($"guest {guestIndex} mixed up hunter {player.Id} on pass {pass}");
+                }
+                for(int i=0;i<game.Brood.Length;i++)
+                    if(Math.Abs(game.Brood[i].Flash-replica.Brood[i].Flash)>.001f)
+                        throw new Exception($"guest {guestIndex} lost brood flash {i} on pass {pass}");
+            }
+        }
+        Check(true,"five hunters replicate distinct venom and riding without corrupting brood flashes");
+    }
     static void FullRoom(string mode)
     {
         var party=new PartySession[5];
@@ -138,6 +179,7 @@ static partial class OnlineChecks
         Check(sim[0].Players.TrueForAll(p=>p.Id==0 || p.Damage==0),"malformed inputs ignored");
         if(mode=="titan")
         {
+            HunterState(party,sim);
             var game=sim[0];
             var last=game.Players.Find(p=>p.Id==sim[4].Me.Id);
             foreach(var player in game.Players)

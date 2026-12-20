@@ -96,7 +96,10 @@ Shader "ChudSelect/Daniel/Brine"
                         float2 south=float2(abs(p.x),p.z+5);
                         float2 route=float2(18,-9);
                         float track=length(south-route*saturate(dot(south,route)/dot(route,route)));
-                        float edge=min(approach,min(crossStreet-1.85,track-1.23));
+                        float fork=smoothstep(1,20,p.z);
+                        float climb=abs(abs(p.x)-11+5*fork+sign(p.x)*fork*(1-fork)*5);
+                        climb+=max(0,abs(p.z-11)-9);
+                        float edge=min(climb-1.15,min(approach,min(crossStreet-1.85,track-1.23)));
                         float erosion=weather.x*3.6+(grain.b-.5)*1.55+(pits.g-.5)*.72;
                         float road=1-smoothstep(-.7,1.15,edge+erosion);
                         float2 paving=p.xz*.188+weather*.065;
@@ -209,6 +212,8 @@ Shader "ChudSelect/Daniel/Brine"
                 }
                 if(_Hunt>.5 && _Kind>3.5 && _Kind<4.5){
                     float altitude=smoothstep(8,66,_WorldSpaceCameraPos.y);
+                    half slope=smoothstep(.25,1.4,p.y);
+                    distant=lerp(distant,lit*half3(1.24,.97,.73)+half3(.028,.015,.013),slope*.88);
                     // Warm the shaded cobbles viewed from ramparts. Avoid the
                     // blue harbour horizon reading as water beneath the player.
                     float rampart=smoothstep(3,8,_WorldSpaceCameraPos.y);

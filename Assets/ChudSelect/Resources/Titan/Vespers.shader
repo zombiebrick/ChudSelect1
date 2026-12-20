@@ -7,6 +7,8 @@ Shader "ChudSelect/Vespers"
     _Paint("Chitin",2D)="white"{}
     _Glow("Incandescence",Float)=0
     [HideInInspector] _PierFade("Pier fade",Float)=0
+    [HideInInspector] _Tine("Walkable blade",Float)=0
+    _GroundCover("Ground Cover",Float)=0
     _Kind("Surface",Float)=0
     _Altitude("Eye elevation",Float)=0
  }
@@ -31,7 +33,7 @@ Shader "ChudSelect/Vespers"
  float4 _TitanSight;
  CBUFFER_START(UnityPerMaterial)
  float4 _Tint;
- float _Glow,_Kind;
+ float _Glow,_Kind,_GroundCover,_Tine;
  float _Altitude,_PierFade;
  float4x4 _FaceSpace;
  CBUFFER_END
@@ -70,6 +72,21 @@ Shader "ChudSelect/Vespers"
     if(_PierFade>0)clip(1-_PierFade-frac(52.982*frac(dot(i.pos.xy,float2(.06711,.00584)))));
     float3 v=normalize(_WorldSpaceCameraPos-i.ws);
     float3 n=normalize(i.normal);
+    if(_Kind==14){
+        // The three ridgelines share a single material. UV.x encodes depth
+        // and UV.y is the local valley-to-crest gradient from Blender.
+        float nearRidge=saturate((i.uv.x-.15)/.66);
+        float bank=SummitBank(-v);
+        float strata=valueNoise(i.ws.xy*float2(.26,.084)+i.ws.z*.11);
+        float key=saturate(dot(n,normalize(float3(-.82,.4,.21))));
+        half3 sky=EveningSky(-v).rgb;
+        half3 rock=lerp(half3(.017,.021,.036),half3(.117,.087,.067),
+            saturate(.22*strata+.32*n.y+.45*key*key));
+        rock*=1-.44*nearRidge;
+        float edge=smoothstep(.56,1,i.uv.y+.22*(bank-.5));
+        float fog=lerp(.58,.21,edge)*(.62+.65*bank)*(1-.45*nearRidge);
+        return half4(lerp(rock,sky,fog),1);
+    }
     float2 uv=i.ws.xy*.31+i.ws.z*float2(.13,.24);
     if(_Kind==1) uv=TransformWorldToObject(i.ws).xy*.44+TransformWorldToObject(i.ws).z*float2(.15,.26);
     half3 wear=SAMPLE_TEXTURE2D(_Patina,sampler_Patina,uv).rgb;
@@ -82,6 +99,8 @@ Shader "ChudSelect/Vespers"
         base+=half3(.26,.14,.042)*smoothstep(.74,.94,fleck);
     }
     float dist=distance(i.ws,_WorldSpaceCameraPos);
+    if(_GroundCover>.5 && _TitanExcavation>.5)
+        clip(.18-SAMPLE_TEXTURE2D(_TitanCut,sampler_TitanCut,i.ws.xz/144.375+.5).r);
     float surface=0;
     if((_Kind==3 || _Kind==10 || _Kind==11 || _Kind==1 || _Kind==8) && dist<96){
         float3 p=TransformWorldToObject(i.ws);
@@ -125,13 +144,25 @@ Shader "ChudSelect/Vespers"
     col+=l.color*(.24*sheen*s+rim*.084)*(.45+wear.b);
     col*=ao.indirectAmbientOcclusion;
     if(_Kind==11)col+=half3(.76,.37,.07)*s*pow(saturate(dot(n,normalize(l.direction+v))),12);
+    // The lowered blade crosses the view at arm's length. Clear the line
+    // from the lens to the rider, leaving surfaces beneath the boots intact.
+    if(_TitanSight.w>1.5 && _Tine<.5 && dist<25 && _Kind!=2 && _Kind!=6 && _Kind!=7){
+        float3 axis=_TitanSight.xyz-_WorldSpaceCameraPos;
+        float span=length(axis);
+        float ahead=dot(i.ws-_WorldSpaceCameraPos,axis)/max(span,.01);
+        float radius=length(i.ws-_WorldSpaceCameraPos-axis*(ahead/max(span,.01)));
+        float edge=radius/max(.4,ahead/span);
+        float cutaway=(1-smoothstep(3.15,5.35,edge))*(1-smoothstep(span-.15,span+.17,ahead));
+        cutaway*=max(smoothstep(.4,1.9,span-ahead),smoothstep(-1.1,-.91,i.ws.y-_TitanSight.y));
+        clip(1-cutaway-frac(52.982*frac(dot(i.pos.xy,float2(.06711,.00584)))));
+    }
     if(_Kind==12){
         float lamp=.74+.24*sin(i.ws.y*2.37)+.05*sin(_Time.y*4+i.ws.z);
         return half4(lerp(half3(.66,.108,.026),half3(3.46,1.38,.33),lamp*saturate(dot(n,v))*.92),1);
     }
     // Feather the narrow cone from the lens to the local player's shoulders.
     // Keep floor, targets behind the player, and the full guard shot intact.
-    if(_TitanSight.w>.5 && dist<17 && _Kind!=2 && _Kind!=6 && _Kind!=7){
+    if(_TitanSight.w>.5 && (_TitanSight.w<1.5 || _Tine<.5) && dist<17 && _Kind!=2 && _Kind!=6 && _Kind!=7){
         float3 sight=_TitanSight.xyz-_WorldSpaceCameraPos;
         float t=dot(i.ws-_WorldSpaceCameraPos,sight)/max(.001,dot(sight,sight));
         if(t>0 && t<.98 && i.ws.y>_TitanSight.y-1.02){
@@ -182,6 +213,13 @@ Shader "ChudSelect/Vespers"
     }
     if(_Kind==4){
         half3 shell=i.paint.rgb*half3(.65,.86,.89)*(.32+.84*l.color*s*saturate(dot(n,l.direction))+.14*n.y);
+        float2 edge=min(i.uv,1-i.uv);
+        half mask=smoothstep(.008,.105,min(edge.x,edge.y));
+        // Keep broad painted facets and warm slit pupils legible at swarm scale.
+        half3 portrait=SAMPLE_TEXTURE2D_BIAS(_Paint,sampler_Paint,i.uv,.65).rgb;
+        half eye=smoothstep(.34,.78,portrait.r)*smoothstep(.16,.45,portrait.g)*saturate(1-6*portrait.b)*smoothstep(.42,.53,i.uv.y);
+        half3 facets=pow(max(portrait,.0001),.86);
+        shell=lerp(shell,facets*(.65+.46*s*max(0,dot(n,l.direction)))+eye*half3(2.15,1.05,.03),mask);
         return half4(shell+rim*half3(.15,.095,.042)+sheen*.17+i.paint.rgb*_Glow+_Tint.rgb+(1-i.paint.a)*half3(2,1.32,.04),1);
     }
     if(_Kind==2){
@@ -208,10 +246,10 @@ Shader "ChudSelect/Vespers"
         // across the original spectacles, brow and both separate eyeballs.
         float bank=valueNoise(float2(i.ws.x*.018+_Time.y*.012,i.ws.y*.18));
         float fold=valueNoise(skull.xy*float2(.19,.066));
-        half3 mountain=lerp(half3(.018,.022,.042),half3(.131,.104,.113),
-            saturate(n.y*.44+.23*bank+.19*fold));
+        half3 mountain=lerp(half3(.032,.034,.048),half3(.128,.101,.085),
+            saturate(n.y*.36+.31*bank+.33*fold));
         float width=1-.64*smoothstep(33,73,abs(skull.x));
-        float ridge=smoothstep(66,112,i.ws.y+14*(billow-.5));
+        float ridge=smoothstep(41,86,i.ws.y+14*(billow-.5));
         float lip=skull.y+5*(billow-.5);
         float head=lerp(.95,smoothstep(-12,-1,lip),smoothstep(.44,.96,_Glow));
         float cover=ridge*head*width*(.83+.17*billow);
@@ -274,6 +312,8 @@ Shader "ChudSelect/Vespers"
             base*=1-air*.83;
         }
     }
+    if(_GroundCover>.5)
+        haze=max(haze,.29*smoothstep(8,34,dist)*(1-smoothstep(.2,2.8,i.ws.y)));
     return half4(lerp(col,mist,saturate(haze))+base*_Glow*(_Kind==1?0:1),1);
  }
  ENDHLSL

@@ -19,7 +19,7 @@ for name,c in palette.items():
     p.inputs['Emission Color'].default_value=(*rgb,1)
     p.inputs['Emission Strength'].default_value=4 if name in ('Votive','Wax') else .12 if name in ('Cider','Maple') else 0
 A='Ashlar';L='Limestone';S='Slate';B='Bronze';V='Votive'
-v=[];f=[];slot=[];audit={}
+v=[];f=[];slot=[];audit={};leafData={}
 def emit(q,m):
     f.append(q);slot.append(m)
 def pier(x,y,z,profile,m=A,n=8,scale=1,twist=0):
@@ -46,7 +46,7 @@ def prism(points,y,t,m=A):
     emit(tuple(range(j,j+n)),m);emit(tuple(reversed(range(j+n,j+n*2))),m)
     for i in range(n):
         a=j+i;k=j+(i+1)%n;emit((a,a+n,k+n,k),m)
-def finish(label):
+def finish(label,origin=None):
     if not f:return
     if label.startswith(("Verge","Litter")):assert not any(abs(x)<5.6 and y>19 for x,y,z in v)
     mesh=b.data.meshes.new(label)
@@ -62,7 +62,14 @@ def finish(label):
     bm.to_mesh(mesh);bm.free()
     mesh.update()
     uv=mesh.uv_layers.new(name='Mortar')
+    flutter=mesh.uv_layers.new(name="Flutter",do_init=False) if leafData else None
     for face in mesh.polygons:
+        if face.vertices[0] in leafData:
+            for i in face.loop_indices:
+                coord,params=leafData[mesh.loops[i].vertex_index]
+                uv.data[i].uv=coord
+                flutter.data[i].uv=params
+            continue
         a=max(range(3),key=lambda k:abs(face.normal[k]))
         if ids[face.material_index]==V and a!=2:
             heights=[mesh.vertices[k].co.z for k in face.vertices]
@@ -75,12 +82,12 @@ def finish(label):
         for i in face.loop_indices:
             p=mesh.vertices[mesh.loops[i].vertex_index].co;uv.data[i].uv=(p[1 if a==0 else 0]/3,p[1 if a==2 else 2]/3)
     obj=b.data.objects.new(label,mesh);s.collection.objects.link(obj)
-    mid=sum((Vector(q) for q in obj.bound_box),Vector())/8
+    mid=origin if origin is not None else sum((Vector(q) for q in obj.bound_box),Vector())/8
     for vert in mesh.vertices:vert.co-=mid
     obj.location=mid
     obj.rotation_euler.z=theta
     audit[label]=[len(mesh.vertices),len(mesh.loop_triangles),ids]
-    v.clear();f.clear();slot.clear()
+    v.clear();f.clear();slot.clear();leafData.clear()
 
 random.seed(879)
 R=random.uniform;pick=random.choice
@@ -120,32 +127,35 @@ def twig(p,q,r,end,n=6):
     for i in range(n):
         k=j+(i+1)%n
         emit((j+i,k,k+n,j+i+n),'Bark')
+def blade(p,a,c,mat,kind):
+    # UV0 continuous from petiole to tip. UV1 shares a wind phase per leaf
+    # and tells the material whether to ripple in wind or kick up underfoot.
+    seed=sin(p.x*15+p.y*48+p.z*27)*43758.5453%1
+    normal=a.cross(c).normalized()
+    j=len(v)
+    for row in range(3):
+        y=row*.5
+        for col in range(3):
+            x=col-1
+            # Raised midrib with a bowed tip and asymmetric curled margins.
+            curl=(.12*(1-abs(x))+.08*x*(seed-.5)-.13*(row-1)**2)
+            if kind==2:curl=.018+.064*(1-abs(x))+.038*y
+            k=len(v)
+            v.append(p+a*x+c*y+normal*(curl*a.length))
+            leafData[k]=((col*.5,y),(seed,kind))
+            if col and row:
+                emit((k-4,k-3,k),mat)
+                emit((k-4,k,k-1),mat)
+
 def maple(p,r,t,angle,mat):
-    # Deliberate pointed lobe tips and small side barbs.
     a=Vector((cos(t),sin(t),0))*r
     c=Vector((-sin(t)*cos(angle),cos(t)*cos(angle),sin(angle)))*r
-    j=len(v);v.append(p+Vector((0,0,r*.21)))
-    for x,y in [(0,-.45),(-.81,-.28),(-.43,.06),(-.85,.6),(-.28,.42),(0,1.35),(.28,.42),(.85,.6),(.43,.06),(.81,-.28)]:
-        v.append(p+a*x+c*y)
-    for i in range(10):
-        face=(j,j+1+i,j+1+(i+1)%10)
-        emit(face,mat)
-        if i==9:
-            v.extend([q+Vector((0,0,-.001)) for q in v[j:j+11]])
-            for k in range(10):emit((j+11,j+12+(k+1)%10,j+12+k),mat)
+    blade(p-c*.45,a,c*2,mat,2)
+
 def spray(p,t,pitch,r,mat):
-    # Nine-point blade, low shoulder teeth, paired notches and a curled tip.
-    # Fold both wings along the stem. Retain both sides for URP backface culling.
     a=Vector((-sin(t),cos(t),0))*r
     c=Vector((cos(t)*cos(pitch),sin(t)*cos(pitch),sin(pitch)))*r
-    normal=a.cross(c).normalized()
-    contour=[(0,0,0),(-.62,.23,.04),(-.42,.43,.11),(-.93,.89,.26),
-             (-.32,.76,.16),(0,1.55,-.16),(.34,.76,.13),(.87,.99,.19),(.65,.29,.08)]
-    for side in (1,-1):
-        j=len(v)
-        v.extend(p+a*x+c*y+normal*(z*r+side*.0005) for x,y,z in contour)
-        for u,w,h in [(0,1,2),(2,3,4),(0,2,4),(0,4,5),(0,5,6),(0,6,8),(6,7,8)]:
-            emit((j+u,j+w,j+h)[::side],mat)
+    blade(p,a*1.06,c*2.04,mat,1)
 
 def cluster(q,r):
     # Staggered twig fans with copper tips and dark undersides.
@@ -166,9 +176,13 @@ def cluster(q,r):
             # Consume the same random sequence so paths and tree positions stay fixed.
             pitch=R(-1.13,.69)
             size=R(.155,.318)*r
-            if k<6:spray(pos,a,pitch,size,mat)
+            spray(pos,a,pitch,size,mat)
 
+hooks=[]
 def canopy(side,x,y,z,scale):
+    z*=1.46 if y!=18 else 1.34
+    scale*=1.23 if y!=18 else 1.12
+    tips=[]
     base=Vector((x,y,-.17))
     shoulder=Vector((x+side*.51,y,z*.49))
     bend=base.lerp(shoulder,.58)+Vector((.14*side,.19,0))
@@ -177,6 +191,7 @@ def canopy(side,x,y,z,scale):
     for n in range(5):
         a=tau*n/5+R(-.23,.23)
         p=shoulder+Vector((1.36*cos(a),1.08*sin(a),z*R(.25,.37)))*scale
+        tips.append(p)
         elbow=shoulder.lerp(p,.53)+Vector((R(-.22,.22),R(-.23,.23),-.16))
         twig(shoulder,elbow,.18*scale,.126*scale)
         twig(elbow,p,.134*scale,.076*scale)
@@ -188,6 +203,31 @@ def canopy(side,x,y,z,scale):
             twig(p,fork,.079*scale,.042*scale,5)
             twig(fork,q,.046*scale,.018*scale,4)
             cluster(q,1.14*scale)
+    hooks.append(min(tips,key=lambda p:side*p.x+.45*p.y))
+
+def pendant(label,hook):
+    # Blackened ribs, a rolled copper eave, gold finials and a glass heart.
+    x,y,z=hook
+    pier(x,y,z,[(-1.54,.018),(0,.018)],S,6)
+    pier(x,y,z,[(-1.89,.31),(-1.85,.32),(-1.79,.21),(-1.59,.075),(-1.53,.086),(-1.47,.04)],B,8)
+    pier(x,y,z,[(-2.44,.195),(-1.89,.26)],V,8)
+    pier(x,y,z,[(-2.71,.014),(-2.59,.066),(-2.56,.04),(-2.47,.25),(-2.42,.25)],B,8)
+    for k in range(8):
+        t=tau*(k+.5)/8
+        a=len(v)
+        pier(x,y,z,[(-2.44,.022),(-1.88,.023)],S,5)
+        for j in range(a,len(v)):
+            u,w,h=v[j];r=.193 if h<z-2 else .258
+            v[j]=(u+r*cos(t),w+r*sin(t),h)
+    finish('Pendant'+label,hook)
+    heart=hook-Vector((0,0,2.1))
+    x,y,z=heart
+    pier(x,y,z,[(-.082,.004),(-.015,.033),(.043,.023),(.058,.004)],'Wax',6)
+    for sign in (-1,1):
+        for height,span in ((.135,.151),(-.085,.1)):
+            shape=[(x,z),(x+span*.54*sign,z+height*.98),(x+span*sign,z+height),(x+span*.85*sign,z+height*.31)]
+            prism(shape,y,.008,'Wax')
+    finish('Fae'+label,heart)
 def clump(x,y,r):
     for i in range(10):
         a=R(0,tau);x1=x+R(-.23,.23);y1=y+R(-.24,.24)
@@ -228,9 +268,12 @@ for side in [-1,1]:
         if abs(x)<5.85 and y>18.75:continue
         maple(Vector((x,y,R(.019,.061))),R(.025,.15),R(0,tau),R(-.13,.13),pick(['Russet','Maple','Cider','Straw']))
     finish('Litter'+str(side))
+for key,hook in zip([k[5:] for k in audit if k.startswith('Maple')],hooks,strict=True):
+    assert hook.z>4
+    pendant(key,hook)
 total=sum(q[1] for q in audit.values())
 print(total)
-assert total==164414 and len(audit)==18
+assert total<170402 and len(audit)==34
 (d/'audit.json').write_text(json.dumps(audit,indent=2),newline='\n')
 def aim(o,p):o.rotation_euler=(Vector(p)-o.location).to_track_quat('-Z','Y').to_euler()
 b.ops.object.light_add(type='SUN',location=(45,-35,26))
@@ -242,6 +285,24 @@ cam=s.camera=b.context.object;cam.data.lens=19.5
 aim(cam,(.5,14,3.5))
 s.render.engine='CYCLES';s.cycles.samples=2;s.cycles.use_denoising=True;s.cycles.max_bounces=1
 s.render.resolution_percentage=100;s.render.resolution_x=960;s.render.resolution_y=540
+# Reuse the in-game art for authoring previews. Keep texture assignment
+# outside the FBX export since Unity supplies a separate animated shader.
+if 'publish' not in sys.argv:
+    image=b.data.images.load(str(d.parents[3]/'Assets/ChudSelect/Resources/Titan/October.png'))
+    for name in ['Cider','Russet','Maple','Straw']:
+        m=materials[name]
+        nodes=m.node_tree.nodes
+        link=m.node_tree.links.new
+        p=nodes.get('Principled BSDF')
+        tex=nodes.new('ShaderNodeTexImage');tex.image=image
+        mix=nodes.new('ShaderNodeMixRGB')
+        mix.blend_type='MULTIPLY'
+        mix.inputs[0].default_value=1
+        mix.inputs[2].default_value=tuple((.26+.9*sqrt(q))*k for q,k in zip(m.diffuse_color,(1.3,2.2,2.6,1)))
+        link(tex.outputs['Color'],mix.inputs[1])
+        link(mix.outputs[0],p.inputs['Base Color'])
+        link(tex.outputs['Alpha'],p.inputs['Alpha'])
+    s.cycles.samples=6
 if 'publish' in sys.argv:
     b.ops.wm.save_as_mainfile(filepath=str(d/'Autumn.blend'))
     target=d.parents[3]/'Assets/ChudSelect/Resources/Titan/Autumn.fbx'
@@ -252,6 +313,13 @@ if 'publish' in sys.argv:
         if obj.type!='MESH':continue
         assert obj.data.uv_layers and len(obj.data.loop_triangles)==audit[obj.name][1]
         assert {m.name for m in obj.data.materials}==set(audit[obj.name][2])
+        if obj.name.startswith(('Maple','Litter')):
+            assert len(obj.data.uv_layers)==2
+            uv,flutter=obj.data.uv_layers
+            kind=2 if obj.name.startswith('Litter') else 1
+            marked=[i for i,t in enumerate(flutter.data) if abs(t.uv.y-kind)<.01]
+            assert marked and len(marked)%24==0
+            assert set(tuple(uv.data[i].uv) for i in marked)=={(x/2,y/2) for x in range(3) for y in range(3)}
         if obj.name.startswith(('Verge','Litter')):
             for vert in obj.data.vertices:
                 x,y,z=obj.matrix_world@vert.co

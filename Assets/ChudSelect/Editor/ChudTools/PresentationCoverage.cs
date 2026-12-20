@@ -94,9 +94,12 @@ namespace ChudSelect.Editor
                 report.AppendLine("REVIEW Saved Build Settings do not start RatTraining. Use Build Windows frontend.");
             foreach(string scene in AssetDatabase.FindAssets("t:Scene",new[]{"Assets/ChudSelect"}).Select(AssetDatabase.GUIDToAssetPath))
                 if(scene!=Entry)report.AppendLine("REVIEW Unregistered scene "+scene);
+            Check(report,"Maple cutout",()=>Asset<Texture2D>("Titan/October"));
+            Check(report,"Maple shader",()=>Asset<Shader>("Titan/Maple"));
+            Check(report,"Brood face paint",()=>Asset<Texture2D>("Titan/BroodFace"));
             foreach(string key in new[]{"Hall","SkyIsles","Kacper/titan","Titan/Reach"})
                 Check(report,"Stage resource / "+key,()=>Asset<TextAsset>(key));
-            foreach(string key in new[]{"Aram/Parish","Titan/Abbey","Titan/Bell","Titan/City","Titan/Shell","Titan/Claw","Titan/Relic","Titan/Splinters","Titan/Hatchling","Titan/Oculus","Titan/Precinct","Titan/Fault","Titan/Basin","Titan/Keep","Titan/Ward","Titan/Keystone","Titan/Talon","Titan/Autumn","Titan/CastlePassage"})
+            foreach(string key in new[]{"Aram/Parish","Titan/Abbey","Titan/Escarpment","Titan/Caldera","Titan/Bell","Titan/City","Titan/Shell","Titan/Claw","Titan/Relic","Titan/Splinters","Titan/Hatchling","Titan/Oculus","Titan/Precinct","Titan/Fault","Titan/Basin","Titan/Keep","Titan/Ward","Titan/Keystone","Titan/Talon","Titan/Autumn","Titan/CastlePassage"})
                 Check(report,"Map model / "+key,()=>Asset<GameObject>(key));
             return report.ToString();
         }

@@ -445,9 +445,9 @@
       "Limestone"
     ]
   ],
-  "LadyChapel0": [
-    1715,
-    2646,
+  "LadyChapel": [
+    4550,
+    7040,
     [
       "Ashlar",
       "Limestone",
@@ -458,35 +458,9 @@
       "Slate"
     ]
   ],
-  "LadyChapel1": [
-    1626,
-    2488,
-    [
-      "Ashlar",
-      "Limestone",
-      "Slate",
-      "Bronze",
-      "Damask",
-      "Kelp",
-      "Moss"
-    ]
-  ],
-  "LadyChapel2": [
-    1209,
-    1906,
-    [
-      "Ashlar",
-      "Limestone",
-      "Bronze",
-      "Damask",
-      "Kelp",
-      "Moss",
-      "Slate"
-    ]
-  ],
-  "Rampart0": [
-    1918,
-    3032,
+  "Bailey0": [
+    6298,
+    10076,
     [
       "Slate",
       "Castle",
@@ -495,51 +469,14 @@
       "Kelp",
       "Moss",
       "Bronze",
-      "Damask"
-    ]
-  ],
-  "Cairn0": [
-    914,
-    1516,
-    [
-      "Limestone",
-      "Ashlar",
-      "Slate",
-      "Obsidian",
-      "Bronze",
-      "Votive"
-    ]
-  ],
-  "Rampart1": [
-    2034,
-    3232,
-    [
-      "Ashlar",
-      "Castle",
-      "Slate",
-      "Limestone",
-      "Kelp",
-      "Votive",
-      "Bronze",
       "Damask",
-      "Moss"
-    ]
-  ],
-  "Cairn1": [
-    920,
-    1528,
-    [
-      "Limestone",
-      "Slate",
-      "Ashlar",
       "Obsidian",
-      "Bronze",
       "Votive"
     ]
   ],
-  "Rampart2": [
-    2034,
-    3232,
+  "Bailey1": [
+    6502,
+    10424,
     [
       "Castle",
       "Slate",
@@ -549,49 +486,13 @@
       "Moss",
       "Votive",
       "Bronze",
-      "Damask"
+      "Damask",
+      "Obsidian"
     ]
   ],
-  "Cairn2": [
-    1044,
-    1752,
-    [
-      "Ashlar",
-      "Slate",
-      "Limestone",
-      "Obsidian",
-      "Bronze",
-      "Votive"
-    ]
-  ],
-  "Rampart3": [
-    1916,
-    3028,
-    [
-      "Slate",
-      "Ashlar",
-      "Limestone",
-      "Kelp",
-      "Moss",
-      "Bronze",
-      "Damask"
-    ]
-  ],
-  "Cairn3": [
-    924,
-    1536,
-    [
-      "Limestone",
-      "Ashlar",
-      "Slate",
-      "Obsidian",
-      "Bronze",
-      "Votive"
-    ]
-  ],
-  "Rampart4": [
-    2034,
-    3232,
+  "Bailey2": [
+    6314,
+    10120,
     [
       "Ashlar",
       "Castle",
@@ -601,212 +502,61 @@
       "Moss",
       "Votive",
       "Bronze",
-      "Damask"
+      "Damask",
+      "Obsidian"
     ]
   ],
-  "Cairn4": [
-    916,
-    1520,
+  "Bailey3": [
+    6124,
+    9804,
     [
       "Slate",
       "Ashlar",
-      "Obsidian",
+      "Castle",
+      "Limestone",
       "Bronze",
+      "Damask",
+      "Kelp",
+      "Moss",
+      "Obsidian",
+      "Votive"
+    ]
+  ],
+  "Bailey4": [
+    6810,
+    10864,
+    [
+      "Castle",
+      "Slate",
+      "Ashlar",
+      "Limestone",
+      "Bronze",
+      "Damask",
+      "Kelp",
+      "Moss",
       "Votive",
-      "Limestone"
+      "Obsidian"
     ]
   ],
-  "Rampart5": [
-    1904,
-    3032,
+  "Bailey5": [
+    6346,
+    10208,
     [
-      "Slate",
       "Castle",
+      "Slate",
       "Ashlar",
       "Limestone",
       "Bronze",
       "Damask",
       "Kelp",
       "Moss",
-      "Votive"
-    ]
-  ],
-  "Cairn5": [
-    916,
-    1520,
-    [
-      "Ashlar",
-      "Limestone",
-      "Slate",
-      "Obsidian",
-      "Bronze",
-      "Votive"
-    ]
-  ],
-  "Rampart6": [
-    1834,
-    2900,
-    [
-      "Slate",
-      "Ashlar",
-      "Castle",
-      "Limestone",
-      "Bronze",
-      "Damask",
-      "Kelp",
-      "Moss"
-    ]
-  ],
-  "Cairn6": [
-    914,
-    1516,
-    [
-      "Slate",
-      "Ashlar",
-      "Obsidian",
-      "Bronze",
       "Votive",
-      "Limestone"
+      "Obsidian"
     ]
   ],
-  "Rampart7": [
-    1904,
-    3032,
-    [
-      "Ashlar",
-      "Castle",
-      "Limestone",
-      "Bronze",
-      "Damask",
-      "Kelp",
-      "Moss",
-      "Slate",
-      "Votive"
-    ]
-  ],
-  "Cairn7": [
-    920,
-    1528,
-    [
-      "Limestone",
-      "Ashlar",
-      "Slate",
-      "Obsidian",
-      "Bronze",
-      "Votive"
-    ]
-  ],
-  "Rampart8": [
-    1904,
-    3032,
-    [
-      "Castle",
-      "Slate",
-      "Ashlar",
-      "Limestone",
-      "Bronze",
-      "Damask",
-      "Kelp",
-      "Moss",
-      "Votive"
-    ]
-  ],
-  "Cairn8": [
-    904,
-    1496,
-    [
-      "Ashlar",
-      "Slate",
-      "Limestone",
-      "Obsidian",
-      "Bronze",
-      "Votive"
-    ]
-  ],
-  "Rampart9": [
-    1880,
-    2968,
-    [
-      "Ashlar",
-      "Castle",
-      "Slate",
-      "Limestone",
-      "Bronze",
-      "Damask",
-      "Kelp",
-      "Moss",
-      "Votive"
-    ]
-  ],
-  "Cairn9": [
-    1042,
-    1748,
-    [
-      "Ashlar",
-      "Slate",
-      "Limestone",
-      "Obsidian",
-      "Bronze",
-      "Votive"
-    ]
-  ],
-  "Rampart10": [
-    1904,
-    3032,
-    [
-      "Castle",
-      "Slate",
-      "Ashlar",
-      "Limestone",
-      "Bronze",
-      "Damask",
-      "Kelp",
-      "Moss",
-      "Votive"
-    ]
-  ],
-  "Cairn10": [
-    1042,
-    1748,
-    [
-      "Slate",
-      "Limestone",
-      "Ashlar",
-      "Obsidian",
-      "Bronze",
-      "Votive"
-    ]
-  ],
-  "Rampart11": [
-    1986,
-    3160,
-    [
-      "Slate",
-      "Castle",
-      "Ashlar",
-      "Limestone",
-      "Kelp",
-      "Moss",
-      "Bronze",
-      "Damask",
-      "Votive"
-    ]
-  ],
-  "Cairn11": [
-    918,
-    1524,
-    [
-      "Ashlar",
-      "Slate",
-      "Limestone",
-      "Obsidian",
-      "Bronze",
-      "Votive"
-    ]
-  ],
-  "Rampart12": [
-    1962,
-    3096,
+  "Bailey6": [
+    6396,
+    10220,
     [
       "Castle",
       "Slate",
@@ -816,51 +566,13 @@
       "Moss",
       "Votive",
       "Bronze",
-      "Damask"
+      "Damask",
+      "Obsidian"
     ]
   ],
-  "Cairn12": [
-    906,
-    1500,
-    [
-      "Ashlar",
-      "Limestone",
-      "Slate",
-      "Obsidian",
-      "Bronze",
-      "Votive"
-    ]
-  ],
-  "Rampart13": [
-    2034,
-    3232,
-    [
-      "Slate",
-      "Castle",
-      "Ashlar",
-      "Limestone",
-      "Kelp",
-      "Moss",
-      "Votive",
-      "Bronze",
-      "Damask"
-    ]
-  ],
-  "Cairn13": [
-    926,
-    1540,
-    [
-      "Slate",
-      "Ashlar",
-      "Obsidian",
-      "Bronze",
-      "Votive",
-      "Limestone"
-    ]
-  ],
-  "Rampart14": [
-    1938,
-    3088,
+  "Bailey7": [
+    6250,
+    10008,
     [
       "Castle",
       "Ashlar",
@@ -869,126 +581,9 @@
       "Kelp",
       "Moss",
       "Bronze",
-      "Damask"
-    ]
-  ],
-  "Cairn14": [
-    936,
-    1560,
-    [
-      "Limestone",
-      "Slate",
-      "Ashlar",
+      "Damask",
       "Obsidian",
-      "Bronze",
       "Votive"
-    ]
-  ],
-  "Rampart15": [
-    1918,
-    3032,
-    [
-      "Slate",
-      "Ashlar",
-      "Castle",
-      "Limestone",
-      "Kelp",
-      "Moss",
-      "Bronze",
-      "Damask"
-    ]
-  ],
-  "Cairn15": [
-    906,
-    1500,
-    [
-      "Limestone",
-      "Ashlar",
-      "Slate",
-      "Obsidian",
-      "Bronze",
-      "Votive"
-    ]
-  ],
-  "Court0": [
-    512,
-    768,
-    [
-      "Slate",
-      "Limestone",
-      "Ashlar"
-    ]
-  ],
-  "Court1": [
-    584,
-    876,
-    [
-      "Slate",
-      "Ashlar",
-      "Limestone"
-    ]
-  ],
-  "Court2": [
-    544,
-    816,
-    [
-      "Slate",
-      "Ashlar",
-      "Limestone"
-    ]
-  ],
-  "Court3": [
-    552,
-    828,
-    [
-      "Ashlar",
-      "Slate",
-      "Limestone"
-    ]
-  ],
-  "Court4": [
-    520,
-    780,
-    [
-      "Slate",
-      "Limestone",
-      "Ashlar"
-    ]
-  ],
-  "Court5": [
-    560,
-    840,
-    [
-      "Ashlar",
-      "Slate",
-      "Limestone"
-    ]
-  ],
-  "Court6": [
-    496,
-    744,
-    [
-      "Ashlar",
-      "Limestone",
-      "Slate"
-    ]
-  ],
-  "Court7": [
-    568,
-    852,
-    [
-      "Ashlar",
-      "Limestone",
-      "Slate"
-    ]
-  ],
-  "Court8": [
-    552,
-    828,
-    [
-      "Ashlar",
-      "Slate",
-      "Limestone"
     ]
   ]
 }

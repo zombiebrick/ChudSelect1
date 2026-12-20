@@ -1,0 +1,13 @@
+{
+  "materials": [
+    "Slate",
+    "Ashlar",
+    "Moss",
+    "Straw",
+    "Russet",
+    "Cider"
+  ],
+  "triangles": 40663,
+  "vertices": 59091,
+  "embedded_roots": 1137
+}

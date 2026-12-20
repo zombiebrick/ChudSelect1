@@ -410,6 +410,26 @@ for j in range(9):
             if i*i+k*k>R(16,40) or R(0,1)<.24:continue
             block(x+i*1.12+.49*(k%2),y+k*.76,-.119,1.08,.71,R(.13,.18),random.choice((A,A,L,S)))
     finish(f'Court{j}')
+# Eight 22.5-degree visibility sectors. Keep the nearer Lady Chapel separate
+# and never merge the independently falling stairs, piers or gallery bays.
+def sector(label, names):
+    parts=[audit.pop(key) for key in names]
+    b.ops.object.select_all(action='DESELECT')
+    for key in names:b.data.objects[key].select_set(True)
+    b.context.view_layer.objects.active=obj=b.data.objects[names[0]]
+    b.ops.object.join()
+    obj.name=obj.data.name=label
+    ids=[mat.name for mat in obj.data.materials]
+    assert len(ids)==len(set(ids)) and set(ids)==set().union(*(part[2] for part in parts))
+    assert len(obj.data.loop_triangles)==sum(part[1] for part in parts)
+    audit[label]=[len(obj.data.vertices),len(obj.data.loop_triangles),ids]
+
+b.context.view_layer.update()
+sector('LadyChapel',[f'LadyChapel{i}' for i in range(3)])
+for k in range(8):
+    names=[f'{kind}{i}' for i in (2*k,2*k+1) for kind in ('Rampart','Cairn')]
+    names.extend(f'Court{i}' for i in range(9) if int((i+.5)*8/9)==k)
+    sector(f'Bailey{k}',names)
 total=sum(item[1] for item in audit.values())
 print('Ward mesh count',len(audit),'triangles',total)
 (d/'audit.json').write_text(json.dumps(audit,indent=2))

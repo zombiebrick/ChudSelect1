@@ -42,7 +42,10 @@ namespace ChudSelect.Frontend
             {
                 int i=z*N+x;
                 float u=x*Step-Edge,v=z*Step-Edge;
-                vertices[i]=inverse.MultiplyPoint3x4(new Vector3(u,0,v));
+                float relief=SharedBattle.Relief(u,v);
+                elevations[i]=relief;
+                mask[i]=new Color(0,0,0,(relief+2)/8);
+                vertices[i]=inverse.MultiplyPoint3x4(new Vector3(u,relief,v));
                 uv[i]=new Vector2(.5f+u/143,.5f+v/143);
                 if(x==N-1 || z==N-1 || u*u+v*v>71.2f*71.2f)continue;
                 triangles.Add(i);triangles.Add(i+N);triangles.Add(i+1);
@@ -90,7 +93,7 @@ namespace ChudSelect.Frontend
                     var delta=new Vector2(u-s.X,v-s.Z)/(s.Radius*1.32f);
                     float depth=1-delta.magnitude;
                     if(depth>mask[i].r/255f)
-                        mask[i]=new Color(depth,.5f+.5f*delta.x,.5f+.5f*delta.y,1);
+                        mask[i]=new Color(depth,.5f+.5f*delta.x,.5f+.5f*delta.y,mask[i].a/255f);
                 }
             }
             terrain.vertices=vertices;terrain.RecalculateNormals();terrain.RecalculateBounds();

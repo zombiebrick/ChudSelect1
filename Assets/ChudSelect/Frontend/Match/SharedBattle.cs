@@ -14,6 +14,8 @@ namespace ChudSelect.Frontend
     public sealed class BattlePlayer
     {
         public AramBuild Build;
+        public int Venom;
+        public bool RidingTine;
         public readonly AramAugments Augments=new AramAugments();
         public int Level=1,Xp;
         public int Born,Bite;
@@ -457,7 +459,7 @@ namespace ChudSelect.Frontend
         }
         void UpdateDeck(BattlePlayer p,float x,float z)
         {
-            if(Trial==3 && WalkTine(p))return;
+            if((Trial==3 || Trial==0) && WalkTine(p))return;
             if(MantleStep(p,x,z))return;
             // Keep/build.py: 20 half-metre treads with 30 cm risers. The
             // six-metre platform behind them has an open passage below it.
@@ -541,13 +543,41 @@ namespace ChudSelect.Frontend
         }
         public static float BeatAge(BattlePlayer p)=>(FlexDuration-p.FlexTicks-DropTicks[DropBeat(p)])/60f;
         public const float MaceReach=5,AuraRadius=4.5f,FaultLength=8f,FaultHalfWidth=1.8f,WardRadius=6.65f;
+        static float ContactRadius(BattlePlayer q,float normal=.76f)
+        {
+            if(q.Id==0 || q.Structure)return 1.8f;
+            return q.Champion!="joint"?normal:q.Id==-305?1.55f:2.32f;
+        }
+
+        // Project each attack onto the planted blade. Keep a single combatant
+        // and damage ledger even when one swing intersects the tip and shaft.
+        public V ContactPoint(BattlePlayer q,float x,float z)
+        {
+            var tip=new V(q.X,q.Z);
+            if(!Titan || q!=Claw || !Exposed || Trial==3 && BridgeDown && OnTine)return tip;
+            // Match the eight-degree settling twist and the steeper overhead.
+            float drag=Min(1,Age*.1f);
+            float arc=Pattern==3?1:Pattern==2?-1:Side;
+            float yaw=Heading-arc*8*drag;
+            var axis=Side*new V(Dz(yaw),Dx(yaw));
+            float reach=BridgeDown?18:SweepAttack?20:5;
+            if(BridgeDown)axis=new V(Side,0);
+            return tip+axis*Max(0,Min(reach,V.Dot(new V(x,z)-tip,axis)));
+        }
+
+        float ContactDistance(BattlePlayer q,float x,float z)=>V.Distance(ContactPoint(q,x,z),new V(x,z));
+
         // Closest point on the telegraphed rectangle against the target disc.
         internal static bool FaultArea(BattlePlayer p,BattlePlayer q)
         {
-            float x=q.X-p.X,z=q.Z-p.Z,dx=Dx(p.Aim),dz=Dz(p.Aim);
+            return FaultArea(p,q,new V(q.X,q.Z));
+        }
+        static bool FaultArea(BattlePlayer p,BattlePlayer q,V point)
+        {
+            float x=point.X-p.X,z=point.Y-p.Z,dx=Dx(p.Aim),dz=Dz(p.Aim);
             float along=x*dx+z*dz,side=Abs(x*dz-z*dx);
             float a=Max(0,Max(-along,along-FaultLength)),b=Max(0,side-FaultHalfWidth);
-            float radius=q.Id==0||q.Structure?1.8f:q.Champion=="joint"?1.55f:.76f;
+            float radius=ContactRadius(q);
             return a*a+b*b<=radius*radius;
         }
         public const int GuardCapacity=240, GuardDelay=120, ClashDuration=75;
@@ -666,7 +696,7 @@ namespace ChudSelect.Frontend
                     unchecked {p.Burst++;}
                     foreach(var q in Targets)
                         if(q.Team!=p.Team && q.Hp>0 && !q.Structure && !q.Protected &&
-                           Length(q.X-p.X,q.Z-p.Z)<=4.5f)Hurt(p,q,180,true,3,briar:BriarImpact.Canopy);
+                           ContactDistance(q,p.X,p.Z)<=4.5f)Hurt(p,q,180,true,3,briar:BriarImpact.Canopy);
                 }
             }
             if(p.ShieldTime<=0) p.Shield=0;
@@ -873,7 +903,7 @@ namespace ChudSelect.Frontend
             if(kit.Leap==1 || kit.Smash==23 || kit.Heavy==P.PickleCombat.HeavyImpact+1 || kit.Hurl==P.PickleCombat.HurlImpact+1)
             {
                 targets=Targets.FindAll(q=>q.Team!=p.Team && q.Hp>0 && !q.Protected)
-                    .ConvertAll(q=>new P.Enemy(q.Id,new V(q.X,q.Z)){Hp=proxyHealth,Height=q.Y,Radius=q.Id==0 || q.Structure?1.8:q.Champion=="joint"?1.55:.8,Boss=q.Id==0}).ToArray();
+                    .ConvertAll(q=>new P.Enemy(q.Id,ContactPoint(q,p.X,p.Z)){Hp=proxyHealth,Height=q.Y,Radius=ContactRadius(q,.8f),Boss=q.Id==0}).ToArray();
             }
             kit.Step(input,targets);
             p.Hp=Min(p.MaxHp,p.Hp+kit.HealTick);
@@ -956,8 +986,9 @@ namespace ChudSelect.Frontend
                 foreach(var q in Targets)
                 {
                     if(q.Team==p.Team || q.Hp<=0 || q.Protected)continue;
-                    float dx=q.X-e.Point.X,dz=q.Z-e.Point.Y;
-                    if(!P.PickleCombat.Covers(beat,kit.Combo,dx*e.Forward.X+dz*e.Forward.Y,dx*e.Forward.Y-dz*e.Forward.X,q.Id==0 || q.Structure?1.8:q.Champion=="joint"?1.55:.8,q.Y-p.Y,kit.ChargeAge))continue;
+                    var point=ContactPoint(q,e.Point.X,e.Point.Y);
+                    float dx=point.X-e.Point.X,dz=point.Y-e.Point.Y;
+                    if(!P.PickleCombat.Covers(beat,kit.Combo,dx*e.Forward.X+dz*e.Forward.Y,dx*e.Forward.Y-dz*e.Forward.X,ContactRadius(q,.8f),q.Y-p.Y,kit.ChargeAge))continue;
                     bool upheaval=beat==0 && kit.Combo==5;
                     Hurt(p,q,e.Damage,true,upheaval?1:beat==0?0:beat==4?2:1,q.Structure?0:kit.MarksFor(beat,q.Id),
                         briar:upheaval?BriarImpact.Upheaval:beat==0?BriarImpact.Cut:BriarImpact.Root);
@@ -976,7 +1007,7 @@ namespace ChudSelect.Frontend
             {
                 if(q.Team==p.Team || q.Hp<=0 || q.Protected ||
                     !Practice && q.Build!=null && q.Augments.Count==0 ||
-                    !wave.Crosses(q.Id,new V(q.X,q.Z),q.Y,q.Id==0 || q.Structure?1.8:q.Champion=="joint"?1.55:.8))continue;
+                    !wave.Crosses(q.Id,ContactPoint(q,p.X,p.Z),q.Y,ContactRadius(q,.8f)))continue;
                 Hurt(p,q,P.PickleCombat.StrokeDamage(4),true,0,q.Structure?0:P.PickleCombat.SlamMarks,briar:BriarImpact.Cut);
                 if(q.Id!=0 && q.Hp>0 && !q.Structure && q.AirTicks<P.PickleCombat.SlamAirTicks)
                     Launch(q,P.PickleCombat.SlamAirTicks,true);
@@ -991,7 +1022,7 @@ namespace ChudSelect.Frontend
             foreach(var q in Targets)
             {
                 if(q.Team==p.Team || q.Hp<=0 || q.Protected || Abs(q.Y)>4 ||
-                    Length(q.X-center.X,q.Z-center.Y)>(q.Structure?4:3) || !p.faultHits.Add(q.Id))continue;
+                    ContactDistance(q,center.X,center.Y)>(q.Structure?4:3) || !p.faultHits.Add(q.Id))continue;
                 Hurt(p,q,P.PickleCombat.StrokeDamage(6),true,1,1);
                 if(q.Hp>0 && !q.Structure)Launch(q,42,true);
             }
@@ -1179,7 +1210,7 @@ namespace ChudSelect.Frontend
             if(pulse && p.ClashTicks<=0)
                 foreach(var q in Targets)
                     if(q.Team!=p.Team && !q.Structure && q.Hp>0 && !q.Protected &&
-                        Length(q.X-p.X,q.Z-p.Z)<=AuraRadius)
+                        ContactDistance(q,p.X,p.Z)<=AuraRadius)
                         Hurt(p,q,18,false);
             if(!p.Divine && p.FullGrace==0 && p.AuraTicks%5!=0)p.MogTicks=Max(0,p.MogTicks-1);
             if(--p.AuraTicks==0 || p.MogTicks==0)p.AuraTicks=p.AuraStacks=0;
@@ -1275,7 +1306,8 @@ namespace ChudSelect.Frontend
             {
                 var q=list[i];
                 var t=k.Targets[i];
-                t.Position=new UnityEngine.Vector2(q.X,q.Z);
+                var point=ContactPoint(q,p.X,p.Z);
+                t.Position=new UnityEngine.Vector2(point.X,point.Y);
                 t.Hp=q.Team!=p.Team && q.Hp>0 && !q.Protected && !q.Structure?10000:0;
                 t.Bury=t.Air=t.Stun=0;
             }
@@ -1398,9 +1430,10 @@ namespace ChudSelect.Frontend
             }
         }
 
-        static bool HitArea(BattlePlayer q,float x,float z,float yaw,float range,float cosine)
+        bool HitArea(BattlePlayer q,float x,float z,float yaw,float range,float cosine)
         {
-            float dx=q.X-x, dz=q.Z-z, dist=Length(dx,dz), radius=q.Id==0 || q.Structure?1.8f:q.Champion=="joint"?1.55f:.76f;
+            var point=ContactPoint(q,x,z);
+            float dx=point.X-x, dz=point.Y-z, dist=Length(dx,dz), radius=ContactRadius(q);
             return dist<=range+radius && dx*Dx(yaw)+dz*Dz(yaw)>=cosine*dist-radius;
         }
 
@@ -1425,7 +1458,7 @@ namespace ChudSelect.Frontend
         {
             foreach(var q in Targets)
             {
-                if(q.Team==p.Team || q.Hp<=0 || q.Protected || !(fault?FaultArea(p,q):HitArea(q,p.X,p.Z,p.Yaw,range,cosine))) continue;
+                if(q.Team==p.Team || q.Hp<=0 || q.Protected || !(fault?FaultArea(p,q,ContactPoint(q,p.X,p.Z)):HitArea(q,p.X,p.Z,p.Yaw,range,cosine))) continue;
                 if(p.BlockableMace && (p.Skill==5 || p.Skill==1) && BlockContact(p,q))continue;
                 if(p.Champion=="rat" && p.Skill==5)
                 {
@@ -1448,13 +1481,18 @@ namespace ChudSelect.Frontend
         void Hurt(BattlePlayer source,BattlePlayer target,float amount,bool direct=true,int slot=-1,int marks=0,DamageKind? type=null,
             BriarImpact briar=BriarImpact.None,bool titanCounter=false,bool broodSplash=false)
         {
-            if(Trial==3 && target.Id<=-201 && target.Id>=-206 && target.Hp<=0)return;
+            if((Trial==3 || Trial==0 && Titan) && target.Id<=-201 && target.Id>=-206 && target.Hp<=0)return;
             if(Titan && JointDamage(source,target,amount,direct,slot))return;
             bool bypass=titanCounter && Titan && target==Claw;
             if(Titan && target==Claw)
             {
                 if(!bypass && !Exposed && (direct || target.FireFrom!=source))return;
-                if(BridgeDown && OnTine && direct && !bypass && source==Me)
+                if(Trial==0 && direct && !bypass && source.Build!=null)
+                {
+                    if(BridgeDown && source.RidingTine)amount*=Abs(source.X-AimX)>6?1.75f:1.18f;
+                    amount+=SpendVenom(source);
+                }
+                if(Trial==3 && BridgeDown && OnTine && direct && !bypass && source==Me)
                 {
                     amount*=Abs(Me.X-AimX)>6?2.4f:1.3f;
                     amount+=BroodCharge*120;BroodCharge=0;
@@ -1525,11 +1563,16 @@ namespace ChudSelect.Frontend
             target.Bind=default;
             if(target.Id!=0)
             {
-                if(Trial==3 && target.Id<=-201 && target.Id>=-206)
+                if((Trial==3 || Trial==0 && Titan) && target.Id<=-201 && target.Id>=-206)
                     broodReturns[-201-target.Id]=HuntTick+35;
                 if(Titan && target.Id<=-201 && target.Id>=-206 && source.Build!=null && source.Hp>0 && !titanCounter)
                 {
-                    Hurt(source,Claw,Trial==3?10:60,slot:0,titanCounter:true);
+                    Hurt(source,Claw,Trial==3?10:Trial==0?18:60,slot:0,titanCounter:true);
+                    if(Trial==0)
+                    {
+                        source.Venom=Min(3,source.Venom+1);
+                        if(direct && !broodSplash)CleaveBrood(source,target,slot);
+                    }
                     if(Trial==3)
                     {
                         BroodCharge=Min(3,BroodCharge+1);

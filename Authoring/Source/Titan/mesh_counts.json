@@ -1,0 +1,193 @@
+{
+  "Abbey": {
+    "meshes": 79,
+    "material_slots": 152,
+    "triangles": 81914,
+    "breakable_pivots": 78,
+    "shape_key_meshes": 0,
+    "no_uv": []
+  },
+  "Autumn": {
+    "meshes": 34,
+    "material_slots": 110,
+    "triangles": 132142,
+    "breakable_pivots": 0,
+    "shape_key_meshes": 0,
+    "no_uv": []
+  },
+  "Basin": {
+    "meshes": 4,
+    "material_slots": 9,
+    "triangles": 141044,
+    "breakable_pivots": 0,
+    "shape_key_meshes": 0,
+    "no_uv": []
+  },
+  "Bell": {
+    "meshes": 20,
+    "material_slots": 42,
+    "triangles": 10056,
+    "breakable_pivots": 19,
+    "shape_key_meshes": 0,
+    "no_uv": []
+  },
+  "Caldera": {
+    "meshes": 1,
+    "material_slots": 1,
+    "triangles": 36880,
+    "breakable_pivots": 0,
+    "shape_key_meshes": 0,
+    "no_uv": []
+  },
+  "CastlePassage": {
+    "meshes": 5,
+    "material_slots": 21,
+    "triangles": 83200,
+    "breakable_pivots": 0,
+    "shape_key_meshes": 0,
+    "no_uv": []
+  },
+  "City": {
+    "meshes": 1,
+    "material_slots": 5,
+    "triangles": 57052,
+    "breakable_pivots": 0,
+    "shape_key_meshes": 0,
+    "no_uv": []
+  },
+  "Claw": {
+    "meshes": 1,
+    "material_slots": 1,
+    "triangles": 75546,
+    "breakable_pivots": 0,
+    "shape_key_meshes": 1,
+    "no_uv": []
+  },
+  "Escarpment": {
+    "meshes": 1,
+    "material_slots": 6,
+    "triangles": 40663,
+    "breakable_pivots": 0,
+    "shape_key_meshes": 0,
+    "no_uv": []
+  },
+  "Fault": {
+    "meshes": 2,
+    "material_slots": 2,
+    "triangles": 3696,
+    "breakable_pivots": 0,
+    "shape_key_meshes": 0,
+    "no_uv": [
+      "Ashlar",
+      "Votive"
+    ]
+  },
+  "Hatchling": {
+    "meshes": 1,
+    "material_slots": 1,
+    "triangles": 4272,
+    "breakable_pivots": 0,
+    "shape_key_meshes": 1,
+    "no_uv": []
+  },
+  "Keep": {
+    "meshes": 30,
+    "material_slots": 87,
+    "triangles": 18796,
+    "breakable_pivots": 30,
+    "shape_key_meshes": 0,
+    "no_uv": []
+  },
+  "Keystone": {
+    "meshes": 1,
+    "material_slots": 4,
+    "triangles": 1796,
+    "breakable_pivots": 0,
+    "shape_key_meshes": 0,
+    "no_uv": []
+  },
+  "Oculus": {
+    "meshes": 1,
+    "material_slots": 1,
+    "triangles": 8448,
+    "breakable_pivots": 0,
+    "shape_key_meshes": 1,
+    "no_uv": [
+      "Oculus"
+    ]
+  },
+  "Precinct": {
+    "meshes": 16,
+    "material_slots": 89,
+    "triangles": 104308,
+    "breakable_pivots": 0,
+    "shape_key_meshes": 0,
+    "no_uv": []
+  },
+  "Relic": {
+    "meshes": 1,
+    "material_slots": 6,
+    "triangles": 8796,
+    "breakable_pivots": 0,
+    "shape_key_meshes": 0,
+    "no_uv": []
+  },
+  "Shell": {
+    "meshes": 1,
+    "material_slots": 1,
+    "triangles": 24240,
+    "breakable_pivots": 0,
+    "shape_key_meshes": 1,
+    "no_uv": []
+  },
+  "Splinters": {
+    "meshes": 1,
+    "material_slots": 1,
+    "triangles": 2460,
+    "breakable_pivots": 0,
+    "shape_key_meshes": 1,
+    "no_uv": []
+  },
+  "Talon": {
+    "meshes": 1,
+    "material_slots": 7,
+    "triangles": 34752,
+    "breakable_pivots": 0,
+    "shape_key_meshes": 0,
+    "no_uv": [
+      "Walking spine"
+    ]
+  },
+  "TrialBell": {
+    "meshes": 1,
+    "material_slots": 4,
+    "triangles": 10444,
+    "breakable_pivots": 0,
+    "shape_key_meshes": 0,
+    "no_uv": []
+  },
+  "TrialFault": {
+    "meshes": 1,
+    "material_slots": 4,
+    "triangles": 2400,
+    "breakable_pivots": 0,
+    "shape_key_meshes": 0,
+    "no_uv": []
+  },
+  "TrialSoul": {
+    "meshes": 1,
+    "material_slots": 5,
+    "triangles": 4782,
+    "breakable_pivots": 0,
+    "shape_key_meshes": 0,
+    "no_uv": []
+  },
+  "Ward": {
+    "meshes": 51,
+    "material_slots": 281,
+    "triangles": 150996,
+    "breakable_pivots": 42,
+    "shape_key_meshes": 0,
+    "no_uv": []
+  }
+}

@@ -501,6 +501,21 @@ def finish():
         for vertex in mesh.vertices:vertex.co-=center
         obj.location=center
     chunks.clear()
+def consolidate_foundation():
+    # Keep independently pivoted impact chunks. Only masonry that remains in
+    # place after the fall shares a single mesh and common material slots.
+    meshes=[o for o in scene.objects if o.type=='MESH']
+    foundation=[o for o in meshes if o.name.startswith('Foundation')]
+    pivots={o.name:o.location.copy() for o in meshes if o.name.startswith('Fracture_')}
+    assert len(meshes)==len(foundation)+len(pivots) and len(foundation)>1
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in foundation:o.select_set(True)
+    bpy.context.view_layer.objects.active=base=foundation[0]
+    bpy.ops.object.join()
+    base.name=base.data.name='Foundation'
+    assert all((scene.objects[n].location-p).length<.0001 for n,p in pivots.items())
+    assert len(set(base.data.materials))==len(base.data.materials)
+
 def aim(obj,point):obj.rotation_euler=(Vector(point)-obj.location).to_track_quat('-Z','Y').to_euler()
 def preview():
     bpy.ops.object.camera_add(location=(1,49,2))
@@ -528,6 +543,7 @@ for name,build in [('Abbey',abbey),('Bell',bell)]:
     build()
     if name=='Abbey' and level>=14:shrine()
     finish()
+    if name=='Abbey' and level>=16:consolidate_foundation()
     bpy.context.view_layer.update()
     objects=[o for o in scene.objects if o.type=='MESH' and o.name not in audit.get('Abbey',{}).get('objects',[])]
     bpy.ops.object.select_all(action='DESELECT')
@@ -544,4 +560,4 @@ for name,build in [('Abbey',abbey),('Bell',bell)]:
         for o in objects:o.location.x-=21
 (here/f'Audit{level}.json').write_text(json.dumps(audit,indent=2))
 preview()
-if '--publish' in sys.argv and (name=='Abbey' or level<14):bpy.ops.wm.save_as_mainfile(filepath=str(here/'HolyCrick.blend'))
+if '--publish' in sys.argv:bpy.ops.wm.save_as_mainfile(filepath=str(here/'HolyCrick.blend'))

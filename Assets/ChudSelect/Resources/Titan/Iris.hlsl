@@ -3,16 +3,21 @@
 
 // Shared by both eyes, the spectacles and the ridge. The cloud coordinates
 // follow the viewing ray so the two Blender meshes share the same fog.
-half3 SummitVeil(float3 ray,float3 skull,float altitude,float rise,half3 sky,half3 rock,half3 surface,float visibility)
+float SummitBank(float3 ray)
 {
     float2 uv=ray.xy*float2(10,57)+float2(.026*_Time.y,0);
-    float bank=.63*valueNoise(uv)+.25*valueNoise(uv*2.3)+.12*valueNoise(uv*5.8);
+    return .63*valueNoise(uv)+.25*valueNoise(uv*2.3)+.12*valueNoise(uv*5.8);
+}
+half3 SummitVeil(float3 ray,float3 skull,float altitude,float rise,half3 sky,half3 rock,half3 surface,float visibility)
+{
+    float bank=SummitBank(ray);
     float lip=skull.y+(bank-.5)*12;
     float crown=smoothstep(-10,1,lip);
-    float wake=smoothstep(.43,.97,rise);
+    float wake=smoothstep(.41,.92,rise);
     float air=smoothstep(70,145,altitude);
     float mist=(.48+.34*bank)*(.55+.45*crown);
-    half3 under=lerp(sky,rock,visibility*(1-wake)*smoothstep(.245,.38,ray.y+.07*(bank-.5))*.78);
+    half3 under=lerp(sky,rock*half3(1.28,1.09,.78)+half3(.049,.031,.011),
+        visibility*(1-wake)*smoothstep(.16,.29,ray.y+.07*(bank-.5))*.64);
     // Keep a strip of moving mist through the lenses after the eyes open.
     float crossing=exp(-abs(skull.y+4+(bank-.5)*16)*.22);
     return lerp(under,surface,visibility*wake*air*mist*(1-.42*crossing));

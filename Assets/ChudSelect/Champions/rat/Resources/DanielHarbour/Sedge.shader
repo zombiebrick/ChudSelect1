@@ -22,6 +22,8 @@ Shader "ChudSelect/Daniel/Sedge"
             Varying Vert(float3 root:POSITION, float2 uv:TEXCOORD0, float2 eventData:TEXCOORD1, half4 paint:COLOR)
             {
                 float3 p=TransformObjectToWorld(root);
+                if(_TitanExcavation>.5)
+                    p.y+=8*SAMPLE_TEXTURE2D_LOD(_TitanCut,sampler_TitanCut,p.xz/144.375+.5,0).a-2;
                 float3 right=normalize(UNITY_MATRIX_I_V._m00_m10_m20);
                 float3 front=cross(right,float3(0,1,0));
                 float age=_Time.y-eventData.x;
