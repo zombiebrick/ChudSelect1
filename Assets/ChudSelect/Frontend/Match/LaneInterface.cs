@@ -387,9 +387,9 @@ namespace ChudSelect.Frontend
                 if(id!=0)AramMarket.Icon(new Rect(u-22,top+2,44,44),id);
                 else RatHud.Stamp(2,u-9,top+15,18,18,Brass);
             }
-            if(p.Hp>0 && battle.Winner<0)
+            if(p.Hp>0 && battle.Winner<0 && p.Champion!="rat")
             {
-                // All five use the same ray as VineAim and the shared hitmarker.
+                // Daniel draws the same point with his Chomp reticle.
                 float cx=w*.5f,cy=h*.4f;
                 var tint=p.GuardTicks>0?Gold:Color.white;
                 for(int pass=0;pass<2;pass++)

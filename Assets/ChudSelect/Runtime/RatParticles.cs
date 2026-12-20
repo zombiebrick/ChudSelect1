@@ -143,7 +143,7 @@ namespace ChudSelect
             }
         }
         // view.js gnash. Force one open and one fully snapped frame even at low FPS.
-        void Chomp(RatCombat k)
+        void Chomp(RatCombat k,float range,float ground)
         {
             if(k.Attack>prevAttack)
             {
@@ -158,13 +158,13 @@ namespace ChudSelect
             }
             float f=k.BitePending>0?.39f*Clamp01(DanielBeat.Age(k)/DanielBeat.Contact):
                 !snapped?.39f:Mathf.Lerp(.39f,1,InverseLerp(DanielBeat.Contact,DanielBeat.Duration,DanielBeat.Age(k)));
-            var aim=k.BiteOrigin+k.BiteFacing*(RatCombat.BiteRange*.79f);
-            float height=0;
+            var aim=k.BiteOrigin+k.BiteFacing*(range*.79f);
+            float height=ground;
             if(k.ChompTarget>=0)
             {
                 var target=k.Targets[k.ChompTarget];
                 aim=target.Position;
-                height=target.Height;
+                height=ground+target.Height;
             }
             var victim=new Vector3(aim.x,1.18f+height,aim.y);
             float close=f>=.38999f?1:Clamp01((f-.21f)/.18f);
@@ -188,7 +188,7 @@ namespace ChudSelect
             enamel.SetColor("_EmissionColor",connected?
                 new Color(1,k.Lit?.36f:.68f,.19f)*(.24f+(1.68f+.36f*k.ChompStacks)*punch):
                 new Color(.19f,.12f,.065f));
-            if(close>=1 && !snapped)
+            if(close>=1 && !snapped && k.BitePending==0)
             {
                 snapped=true;
                 if(k.ChompTarget<0) return;
@@ -217,7 +217,7 @@ namespace ChudSelect
             }
             if(f>=1) biteAge=Duration;
         }
-        public void Show(RatCombat k,bool clash=false)
+        public void Show(RatCombat k,bool clash=false,float range=RatCombat.BiteRange,float ground=0)
         {
             if(k!=last)
             {
@@ -233,7 +233,7 @@ namespace ChudSelect
             var t=k.Targets[0];
             var victim=new Vector3(t.Position.x,1.18f+t.Height,t.Position.y);
             if(clash)jaws.gameObject.SetActive(false);
-            else Chomp(k);
+            else Chomp(k,range,ground);
             if(k.Attack>prevAttack)
                 Burst(mouth.position+root.forward*.25f,7,k.Lit?Ember:Gold,2.7f);
             if(k.Hits>hits)

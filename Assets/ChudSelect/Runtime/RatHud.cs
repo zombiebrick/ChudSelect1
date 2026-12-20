@@ -158,7 +158,7 @@ namespace ChudSelect
                 if(k.Feedback>0 && k.LastSkill!="Chomp") Label(tx-135,ty-72+25*k.Feedback,270,(k.Detonated>0?"CHEESE ×"+k.Detonated:k.LastSkill)+"   −"+k.LastDamage,k.Detonated>0?Gold:White,18);
             }
             statuses.Draw(camera,scale);
-            Reticle(k,x,h*.5f);
+            Reticle(k,x,h*.4f);
             if(n.Drag>0)
             {
                 DrawFlint(x,y-76,n.Drag);

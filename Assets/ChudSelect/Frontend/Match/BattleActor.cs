@@ -60,11 +60,10 @@ namespace ChudSelect.Frontend
         internal readonly float KnifeAcross;
         internal bool SwordGuard=>pickle && !pickle.State.Transformed && State.EFrame<0;
         internal bool MetalGuard=>kingView || SwordGuard;
-        internal Vector3? TitanBrace=>guardPose?.TitanBrace();
+        internal Vector3? TitanBrace=>null;
         internal Vector3 GuardPoint(float slide)=>SwordGuard ?
-            Vector3.Lerp(pickle.SwordGrip,pickle.BladeTip,.45f+.035f*slide):guardPose.Contact(slide);
-        readonly GuardPose guardPose;
-        float guardProgress;
+            Vector3.Lerp(pickle.SwordGrip,pickle.BladeTip,.45f+.035f*slide):Body.position+Vector3.up*1.25f;
+        readonly RollPose roll;
         readonly RatTail tail;
         readonly SwingMotion swing;
         readonly RatSmoke smoke;
@@ -74,7 +73,10 @@ namespace ChudSelect.Frontend
         public void DrawCigaretteHud(float w,float h,bool guardVisible)
         {
             if(cigaretteHud!=null && State.Hp>0)
+            {
                 cigaretteHud.DrawArena(State.Rat.N,lightPortrait.Image,w,h,guardVisible);
+                cigaretteHud.Reticle(rat,w*.5f,h*.4f,true);
+            }
         }
         readonly RatAudio audio;
         readonly RatEffects particles;
@@ -206,7 +208,7 @@ namespace ChudSelect.Frontend
             Position=new Vector3(p.X,p.Y+p.Deck,p.Z);
             previousSwordRoot=Position;
             ClashMotion.Bind(Body,p.Champion);
-            if(p.Build!=null)guardPose=new GuardPose(Body,p.Champion);
+            if(p.Champion=="rat" || p.Champion=="pickle" || p.Champion=="kaiser")roll=new RollPose(Body,p.Champion);
         }
 
         static LineRenderer Line(string name,Transform root,Material mat)
@@ -378,8 +380,8 @@ namespace ChudSelect.Frontend
                 else
                 {
                     rat.Position=new Vector2(pos.X,pos.Y);
-                    rat.Facing=new Vector2(fwd.X,fwd.Y);
-                    rat.SampleMelee(auto,key==1,State.GuardTicks>0 || State.Defending || key>=2);
+                    rat.Facing=State.ChompWindup || rat.BitePending>0 ? new Vector2(Sin(State.Yaw*Deg2Rad),Cos(State.Yaw*Deg2Rad)) : new Vector2(fwd.X,fwd.Y);
+                    rat.SampleMelee(auto,key==1,State.RollTicks>0 || key>=2);
                 }
                 jump=false;
             }
@@ -402,18 +404,19 @@ namespace ChudSelect.Frontend
             actions.Sample(dt,move,rat);
             swing.Sample(dt,rat.SwingIndex,1-rat.Whip/rat.Period,rat.Whip>0,rat.Attack>0 || rat.Invincible || rat.AirDive || rat.Erupt>0 || n.Channel+n.Drag>0 || n.Exhale>.65f,hidden,rat.Lit,3.4f);
             tail.Simulate(dt,yaw*Deg2Rad);
-            smoke.Show(n.Drag,n.Exhale,hidden?0:n.Nicotine,hidden?0:n.Rush,n.Channel,n.Pack,hidden || State.Defending && State.ClashPartner==0,swing.Grip);
+            smoke.Show(n.Drag,n.Exhale,hidden?0:n.Nicotine,hidden?0:n.Rush,n.Channel,n.Pack,hidden || State.RollTicks>0,swing.Grip);
             packet?.Sample(n);
             lightPortrait?.Sample(n,smoke);
             rat.Q=State.Cd[1];
-            particles.Show(rat,local,State.ClashTicks>0,SharedBattle.ChompRange);
+            rat.ShowBite(State.ChompWindup,State.Skill==1?State.ChompContact:0,SharedBattle.ChompRange);
+            particles.Show(rat,local,State.ClashTicks>0,SharedBattle.ChompRange,State.Deck);
             audio.Show(rat,move,actions.Stride);
         }
 
         public void Sample(BattlePlayer p,float dt)
         {
             State=p;
-            guardPose?.Restore();
+            roll?.Restore();
             ClashMotion.Restore(Body);
             Present=true;
             if(pickle && p.Hits>previousHits && p.Skill==5 && pickle.State.QFrame<0)pickle.ConfirmHit();
@@ -424,19 +427,11 @@ namespace ChudSelect.Frontend
             if(p.Hp<health) { Damage=health-p.Hp; HitTime=.6f; }
             bool alive=p.Hp>0;
             bool respawn=health<=0&&alive;
-            if(!alive || respawn)guardProgress=0;
-            float beat=p.Defending?Clamp01(1-p.ClashTicks/(float)SharedBattle.ClashDuration):-1;
-            bool holding=alive && (p.GuardTicks>0 || p.Defending);
-            if(holding && p.Skill==0)
+            if(p.RollTicks>0)
             {
                 pending=slot=0;
                 if(pickle && pickle.State.Action!=P.ActionId.Idle)pickle.State.CancelForGuard();
             }
-            guardProgress=MoveTowards(guardProgress,holding?1:0,dt/(holding?.16f:p.MaceWindup?.095f:.21f));
-            if(beat>=.77f)guardProgress=Min(guardProgress,(1-beat)/.23f);
-            float guardWeight=SmoothStep(0,1,guardProgress);
-            if(kingView)kingView.GuardAmount=guardWeight;
-            guardPose?.Advance(guardWeight,beat,phase);
             health=p.Hp;
             Vector3 destination=new Vector3(p.X,p.Y+p.Deck,p.Z);
             if(respawn||(Position-destination).sqrMagnitude>36)
@@ -451,7 +446,7 @@ namespace ChudSelect.Frontend
             walking=new V(travel.x,travel.z);
             if(walking.LengthSquared()>.0001f)walking=V.Normalize(walking);
             Position=Vector3.Lerp(Position,destination,1-Exp(-(local?29:18)*dt));
-            yaw=p.GuardTicks>0?p.Yaw:LerpAngle(yaw,p.Yaw,1-Exp(-24*dt));
+            yaw=p.ChompWindup?p.Yaw:LerpAngle(yaw,p.Yaw,1-Exp(-24*dt));
             move=MoveTowards(move,Clamp01(p.Speed/8),dt*7);
             life=MoveTowards(life,alive?1:0,dt*(king!=null && !alive?.83f:3.8f));
             if(serial!=p.Cast)
@@ -479,8 +474,8 @@ namespace ChudSelect.Frontend
             {
                 if(pickle)
                 {
-                    pickle.BlockBeat=beat;
-                    pickle.BlockWeight=guardWeight;
+                    pickle.BlockBeat=-1;
+                    pickle.BlockWeight=0;
                 }
                 if(kingView)MacePose(p,dt);
                 if(!frozen)Pose(dt);
@@ -494,10 +489,10 @@ namespace ChudSelect.Frontend
         }
 
         // IronWarden samples in LateUpdate, after BattleActor.Sample. Apply the
-        // guard once the normal pose is complete and before the camera stages it.
-        internal void FinishGuard()
+        // tuck after the authored gait and before weapon effects.
+        internal void FinishRoll()
         {
-            guardPose?.Apply(SwordGuard);
+            roll?.Apply(State);
             if(kingView)
             {
                 wake.Sample(State,kingView.ImpactPoint,kingView.Shaft,wakeDelta);
@@ -597,9 +592,9 @@ namespace ChudSelect.Frontend
         {
             halo.enabled=State.ClashTicks==0 && life>0 && !(pickle && State.Canopy>0);
             bool shielded=State.Shield+State.Bark>0;
-            bool guarding=State.GuardTicks>0;
-            halo.widthMultiplier=(guarding?.105f:shielded?.11f:.046f)*life;
-            halo.startColor=halo.endColor=HitTime>.49f?Color.white:guarding?new Color(1,.76f,.23f):State.Burn>0?new Color(1,.42f,.03f):color;
+            bool rolling=State.RollTicks>0;
+            halo.widthMultiplier=(rolling?.070f:shielded?.11f:.046f)*life;
+            halo.startColor=halo.endColor=HitTime>.49f?Color.white:rolling?new Color(.5f,.91f,1):State.Burn>0?new Color(1,.42f,.03f):color;
             float size=shielded?1.4f:1.02f;
             float t=Clamp01(age/(slot==5?.24f:.46f));
             if(pickle && local)
@@ -646,73 +641,9 @@ namespace ChudSelect.Frontend
             }
         }
 
-        GameObject tell;
-        Material amber,core;
-        AudioSource warning;
-        int warnedCast=-1;
-        float flashAge;
-
-        // Each client watches only opponents. Keep a single illustrated glint per
-        // attacker, anchored to their silhouette even when our own rig obscures it.
-        internal void ShowWarning(BattlePlayer viewer,float dt)
-        {
-            bool eligible=State.WarnGuard(viewer);
-            Vector3 at=eligible?matchCamera.WorldToViewportPoint(Position+Vector3.up*(Height+.18f)):Vector3.zero;
-            if(!eligible || at.z<=0 || at.z>46 || at.x<0 || at.x>1 || at.y<0 || at.y>1)
-            {
-                if(tell && tell.activeSelf)tell.SetActive(false);
-                return;
-            }
-            if(!tell)
-            {
-                tell=new GameObject("Guard • incoming");
-                tell.transform.SetParent(matchCamera.transform,false);
-                warning=tell.AddComponent<AudioSource>();
-                warning.playOnAwake=false;warning.spatialBlend=0;warning.priority=45;
-                warning.clip=Resources.Load<AudioClip>("Clash/Glint");
-                amber=CombatArt.Paint(Motif.Star);
-                core=CombatArt.Paint(Motif.Star);
-                GlintLayer(amber,1.9f,1,9);
-                GlintLayer(core,.70f,.54f,9);
-                core.renderQueue=amber.renderQueue+1;
-            }
-            if(!tell.activeSelf)tell.SetActive(true);
-            if(warnedCast!=State.Cast)
-            {
-                warnedCast=State.Cast;flashAge=0;
-                warning.volume=.55f*Clamp01((32-at.z)/15);
-                if(warning.clip && warning.volume>0)warning.Play();
-            }
-            float pulse=Exp(-flashAge*11);
-            flashAge+=dt;
-            amber.color=new Color(3.5f,.40f,.012f,1);
-            core.color=new Color(2.5f,1.08f+.6f*pulse,.18f+.45f*pulse,.97f);
-            at.z=matchCamera.nearClipPlane+.26f;
-            tell.transform.position=matchCamera.ViewportToWorldPoint(at);
-            float h=2*at.z*Tan(matchCamera.fieldOfView*Deg2Rad*.5f);
-            tell.transform.localScale=Vector3.one*h*(.115f+.074f*pulse);
-        }
-
-        void GlintLayer(Material material,float width,float height,float tilt)
-        {
-            var card=GameObject.CreatePrimitive(PrimitiveType.Quad);
-            var collider=card.GetComponent<Collider>();
-            collider.enabled=false;
-            UnityEngine.Object.Destroy(collider);
-            card.transform.SetParent(tell.transform,false);
-            card.transform.localScale=new Vector3(width,height,1);
-            card.transform.localRotation=Quaternion.Euler(0,0,tilt);
-            var r=card.GetComponent<MeshRenderer>();
-            r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
-            r.receiveShadows=false;r.sharedMaterial=material;
-        }
-
         public void Dispose()
         {
-            if(tell)UnityEngine.Object.Destroy(tell);
-            if(amber)UnityEngine.Object.Destroy(amber);
-            if(core)UnityEngine.Object.Destroy(core);
-            guardPose?.Restore();
+            roll?.Restore();
             wake?.Dispose();area?.Dispose();divinity?.Dispose();aura?.Dispose();burst?.Dispose();
             ClashMotion.Release(Body);
             ward?.Dispose();
@@ -725,7 +656,3 @@ namespace ChudSelect.Frontend
         }
     }
 }
-
-
-
-

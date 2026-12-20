@@ -73,9 +73,14 @@ namespace ChudSelect.Editor
             for(int i=0;i<6;i++)game.Step(1f/60,0,1,0,false,false,false,0);
             Require(p.Z>z,"forward movement");
             game.Step(1f/60,0,0,0,false,false,false,0,guard:true);
-            Require(p.GuardTicks>0,"guard");
-            Step(game,2);
-            Require(p.GuardTicks==0,"release");
+            Require(p.Evading && p.RollTicks==32 && p.RollCooldown==60,"roll onset");
+            Step(game,18);
+            Require(p.Evading,"early vulnerability");
+            Step(game,1);
+            Require(!p.Evading && p.RollTicks==13,"roll recovery");
+            Step(game,13);
+            Require(p.RollTicks==0 && p.RollCooldown==28,"recharge");
+
             game.Step(1f/60,0,0,0,false,false,true,0);
             Step(game,5);
             Require(p.Y>0,"jump");
@@ -97,12 +102,15 @@ namespace ChudSelect.Editor
         static void Daniel(SharedBattle game)
         {
             var p=game.Me;
-            Step(game,1,1);
+            var target=game.Players.Find(q=>q.Champion=="dummy");
+            if(target!=null){target.X=p.X;target.Z=p.Z+2;}
+            game.Step(1f/60,0,0,180,false,false,false,1);
             Require(p.ChompWindup,"Chomp onset");
             Step(game,SharedBattle.ChompTicks-1);
             Require(p.ChompWindup,"early Chomp");
             Step(game,1);
             Require(!p.ChompWindup,"Chomp recovery");
+            if(target!=null)Require(target.Hp<target.MaxHp,"Chomp ignored crosshair turn");
             Step(game,79,3);
             Require(p.Rat.N.Drag>0 && !p.Rat.Lit,"Small Cig windup");
             game.Step(1f/60,0,0,0,true,false,false,0,click:true);
@@ -138,8 +146,8 @@ namespace ChudSelect.Editor
             Step(game,30);
             float shell=game.Claw.Hp;
             game.Step(1f/60,0,0,0,false,false,false,0,guard:true);
-            Require(q.Hp==0 && p.Hp==hp && game.Winner<0,"guard riposte");
-            Require(shell-game.Claw.Hp==35,"bite riposte must damage Chuddle");
+            Require(q.Hp>0 && p.Evading && p.Hp==hp && game.Winner<0,"bite dodge should not counterattack");
+            Require(q.Bite==-55 && shell==game.Claw.Hp,"rolling must avoid the bite without dealing damage");
         }
 
         static void HuntJoints(SharedBattle game)
@@ -177,13 +185,13 @@ namespace ChudSelect.Editor
         {
             if(!game.Titan){Require(!game.Backlash,"ring outside Hunt");return;}
             Step(game,game.Impact+94-game.HuntTick);
-            Step(game,game.Impact-game.HuntTick-20);
+            Step(game,game.Impact-game.HuntTick-16);
             var p=game.Me;
             p.X=game.AimX+7*game.Side;p.Z=game.AimZ;
-            Require(!game.CatchCue(p),"false catch far down sweep");
+            Require(game.RollCue(p),"no dodge cue on sweep flank");
             p.X=game.AimX;
-            Require(game.CatchCue(p),"catch cue at tip");
-            Step(game,28);
+            Require(game.RollCue(p),"roll cue at tip");
+            Step(game,24);
             p.X=game.AimX+7;
             float hp=p.Hp;
             Step(game,13);
@@ -256,13 +264,13 @@ namespace ChudSelect.Editor
             Step(game,-game.Age-21);
             Require(game.AimY==6 && game.RuinTick[1]==0,"raised target lock");
             float hp=p.Hp;
-            for(int i=0;i<21;i++)game.Step(1f/60,0,0,0,false,false,false,0,guard:true);
-            Require(!game.Catching && p.Hp<hp && game.Claw.Hp==game.Claw.MaxHp,"stale guard caught claw");
+            Step(game,21);
+            Require(!game.Catching && p.Hp<hp && game.Claw.Hp==game.Claw.MaxHp,"unanswered strike missed");
             Require(game.RuinTick[1]==game.HuntTick && game.RuinTick[0]==0 && game.RuinTick[2]==0,"wrong keep collapsed");
             Require(SharedBattle.Floor(18,-14,game.RuinTick)==0,"unreachable floor after collapse");
-            Step(game,game.ExposureTicks+29-32);
+            Step(game,game.ExposureTicks+29-44);
             Require(p.Deck<-.9f && Math.Abs(p.Deck-game.ScarHeight(p.X,p.Z))<.01f,"failed to land inside ruined keep crater");
-            for(int i=0;i<32;i++)game.Step(1f/60,-1,0,0,false,true,false,0);
+            for(int i=0;i<44;i++)game.Step(1f/60,-1,0,0,false,true,false,0);
             Require(game.Pattern==3 && game.AimX<p.X-1,"dive must lead a sprint");
             Step(game,-game.Age-32);
             Require(game.SlamRadius>6 && game.Danger(game.AimX+game.SlamRadius-.02f,game.AimZ)
@@ -283,37 +291,20 @@ namespace ChudSelect.Editor
             Require(p.Deck>=5,"fell through choir stairs from crater");
         }
 
-        static void CatchTitan(SharedBattle game)
+        static void RollTitan(SharedBattle game)
         {
-            if(!game.Titan)
-            {
-                Require(game.Claw==null && !game.Catching && !game.Exposed && game.Scars.Count==0,"hunt leaked into another mode");
-                return;
-            }
+            if(!game.Titan){Require(game.Claw==null && !game.Catching,"hunt leaked");return;}
             var p=game.Me;
             Step(game,game.Impact+94-game.HuntTick);
-            Require(game.Scars.Count==1 && game.Scars[0].Tick==360 && game.ScarHeight(-23,13)<-1 &&
-                    game.ScarHeight(-18.2f,13)>.39f,"bell tower strike left no lasting crater or rim");
-            Step(game,game.Impact-game.HuntTick-20);
-            float before=p.Hp;
-            for(int i=0;i<20;i++)game.Step(1f/60,0,0,0,false,false,false,0,guard:true);
-            Require(game.Catching && game.Catcher==p.Id && p.Defending && p.ClashPartner==0,"titan bind");
-            Require(game.Scars.Count==1,"caught sweep cut the ground");
-            Require(game.Claw.MaxHp-game.Claw.Hp==70,"catch must damage Chuddle");
-            Require(p.Hp>=before && !game.Exposed && p.GuardCooldown==SharedBattle.GuardDelay,"guard cost");
-            Step(game,SharedBattle.BacklashAt);
-            Require(!game.Backlash,"catch did not cancel ring");
-            Step(game,SharedBattle.ClashDuration-SharedBattle.BacklashAt);
-            Require(game.Exposed && p.ClashTicks==0 && !p.Defending,"repel opens counter");
-            Step(game,game.ExposureTicks+29-game.Age);
-            Require(game.Age==-118,"did not delay release after caught sweep");
-            Step(game,game.Impact-game.HuntTick-1);
-            float shell=game.Claw.Hp;
-            int previousScars=game.Scars.Count;
-            game.Step(1f/60,0,0,0,false,false,false,0,guard:true);
-            Require(!game.SweepAttack && game.Catching && p.ClashTicks>0,"overhead catch");
-            Require(game.Scars.Count==previousScars,"caught overhead cut the ground");
-            Require(shell-game.Claw.Hp==70,"overhead damage");
+            Require(game.Scars.Count==1 && game.ScarHeight(-23,13)<-1 &&
+                    game.ScarHeight(-18.2f,13)>.39f,"bell tower crater and rim");
+            Step(game,-game.Age-12);
+            float hp=p.Hp, shell=game.Claw.Hp;
+            for(int i=0;i<12;i++)game.Step(1f/60,game.Side,0,0,false,false,false,0,guard:true);
+            Require(!game.Catching && p.Evading && game.Exposed && game.Scars.Count>1,"roll must let the slam land");
+            Require(p.Hp>=hp && game.Claw.Hp==shell,"roll damage or counterattack");
+            for(int i=0;i<61;i++)game.Step(1f/60,0,0,0,false,false,false,0,guard:true);
+            Require(!p.Evading && p.RollTicks==0 && p.RollCooldown==0,"held roll repeated");
         }
 
         // Add shared rules without a hero filter. Scope exceptions explicitly.
@@ -351,9 +342,9 @@ namespace ChudSelect.Editor
             Rule(report,"Q cast",Primary);
             Rule(report,"Jump beside exposed claw",JumpTitan);
             Rule(report,"Choir ascent from crater",ScarStair);
-            Rule(report,"Catch sweep and overhead",CatchTitan);
+            Rule(report,"Roll through a slam",RollTitan);
             Rule(report,"Ward traversal and debris",DistrictTitan);
-            Rule(report,"Climb keep and miss catch by one tick",KeepTitan);
+            Rule(report,"Climb keep and take a direct hit",KeepTitan);
             Rule(report,"Escalation and walk-on pincer",b=>{
                 if(!b.Titan)return;
                 var p=b.Me;
@@ -395,11 +386,11 @@ namespace ChudSelect.Editor
                     Require(game.WalkingFloor(side*6,20)<crest-1,"hill immune to impact");
                 }
             });
-            Rule(report,"Hatch, evade, block bite",BiteTitan);
+            Rule(report,"Hatch, evade, roll past bite",BiteTitan);
             Rule(report,"Early joint strike",HuntJoints);
             Rule(report,"Ground attacks require contact",CourtPrimary);
             Rule(report,"Uncaught claw shockwave",BacklashTitan);
-            Rule(report,"Move, guard, jump, land",Controls);
+            Rule(report,"Move, roll, jump, land",Controls);
             Rule(report,"Chomp, C, E, Rush",Daniel,"rat");
             return report.ToString();
         }

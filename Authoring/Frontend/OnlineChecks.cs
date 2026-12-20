@@ -227,7 +227,7 @@ static partial class OnlineChecks
         Pump(80,skill:1,guestYaw:0);
         Check(a.Winner==0 && b.Winner==0 && b.Claw.Hp==0,"guest joint finisher wins on both peers");
         End();
-        foreach(bool parry in new[]{true,false})
+        foreach(bool evade in new[]{true,false})
         {
             Start("titan","rat","pickle");
             // Keep both hunters still on opposite flanks. The first attacker
@@ -240,10 +240,10 @@ static partial class OnlineChecks
             Pump(-a.HookAge-14);
             Check(Math.Abs(b.HookX-guestHunter.X)<.1f && Math.Abs(b.HookZ-guestHunter.Z)<.1f,"guest sees locked grab point");
             float hp=guestHunter.Hp;
-            Pump(26,guard:parry);
-            if(parry)
-                Check(guestHunter.Hp==hp && a.HookVictim==0 && b.HookVictim==0 && a.Claw.MaxHp-a.Claw.Hp==70 &&
-                      b.Claw.Hp==a.Claw.Hp,"guest counters second pincer");
+            Pump(26,guard:evade);
+            if(evade)
+                Check(guestHunter.Hp==hp && a.HookVictim==0 && b.HookVictim==0 && a.Claw.MaxHp==a.Claw.Hp &&
+                      b.Claw.Hp==a.Claw.Hp,"guest evades second pincer without free counter damage");
             else
             {
                 Check(guestHunter.Hp<hp && a.HookVictim==guestHunter.Id && b.HookVictim==b.Me.Id &&
@@ -252,12 +252,13 @@ static partial class OnlineChecks
                 Check(a.HookAge<36 && a.HookVictim==0 && b.HookVictim==0 && Math.Abs(guestHunter.X-28)<7,
                       "guest jumps free before full drag");
             }
-            // Keep the same stationary prey eligible for the next pincer.
+            // Keep the same prey eligible. Run after evading to bait a rake.
             a.Me.Hp=0;a.Me.Respawn=30;
-            Pump(875-a.HuntTick);
-            Check(a.HookAt>a.HuntTick && a.HookMode==(parry?1:2) && b.HookMode==a.HookMode,
-                  parry?"rake after guest parries grab":"repeat successful grab");
-            if(parry)
+            Pump(820-a.HuntTick);
+            Pump(875-a.HuntTick,z:evade?1:0);
+            Check(a.HookAt>a.HuntTick && a.HookMode==(evade?1:2) && b.HookMode==a.HookMode,
+                  evade?"rake after guest evades grab":"repeat successful grab");
+            if(evade)
             {
                 int count=a.Scars.Count;
                 Pump(48-a.HookAge);
@@ -265,7 +266,7 @@ static partial class OnlineChecks
             }
             End();
         }
-        foreach(bool parry in new[]{true,false})
+        foreach(bool evade in new[]{true,false})
         {
             Start("titan","rat","pickle");
             Pump(565-a.HuntTick);
@@ -274,11 +275,9 @@ static partial class OnlineChecks
             Pump(30);
             Check(a.HookMode==3 && a.HookAt>a.HuntTick && a.RuinTick[10]==0,"crusher over intact rampart");
             Pump(-a.HookAge-14);
-            Pump(26,guard:parry);
-            Check((a.RuinTick[10]==0)==parry && b.RuinTick[10]==a.RuinTick[10],
-                  parry?"guest parry saves rampart":"unopposed crusher destroys rampart");
-            Check(a.Scars.Count==b.Scars.Count && (b.ScarHeight(40,24)<-.9f)==!parry,"crusher crater respects parry");
-            if(!parry)
+            Pump(26,guard:evade);
+            Check(a.RuinTick[10]>0 && b.RuinTick[10]==a.RuinTick[10],"crusher destroys rampart even through roll");
+            Check(a.Scars.Count==b.Scars.Count && b.ScarHeight(40,24)<-.9f,"crusher crater persists through roll");
             {
                 Pump(12);
                 Check(a.Limbs[4].Deck<-.9f && Math.Abs(a.Limbs[4].Deck-b.Limbs[4].Deck)<.02f,
@@ -310,7 +309,7 @@ static partial class OnlineChecks
         using(var strafe=new SharedBattle(host))
         {
             for(int i=0;i<12;i++)strafe.Step(1f/60,1,0,154,false,false,false,0,guard:true);
-            Check(strafe.Me.X>0 && strafe.Me.Yaw==154 && strafe.Me.GuardTicks>0,"Sloan guards toward crosshair while strafing");
+            Check(strafe.Me.X>0 && strafe.Me.RollX==1 && strafe.Me.RollZ==0 && strafe.Me.Evading,"Sloan rolls along movement despite conflicting aim");
         }
         using(var stamina=new SharedBattle(host))
         {
@@ -318,22 +317,20 @@ static partial class OnlineChecks
             Action<int,bool> hold=(count,pressed)=>{
                 for(int i=0;i<count;i++)stamina.Step(1f/60,0,0,0,false,false,false,0,guard:pressed);
             };
-            hold(60,true);
-            Check(hero.GuardTicks>0 && hero.GuardStamina==180,"held guard drains one point per tick");
-            hold(1,false);
-            Check(hero.GuardTicks==0 && hero.GuardStamina==182,"release drops guard immediately and recharges");
-            hold(29,false);
-            hold(240,true);
-            Check(hero.GuardTicks==1 && hero.GuardStamina==0,"last stamina point covers tick 240");
-            hold(120,true);
-            Check(hero.GuardTicks==0 && hero.GuardStamina==240,"exhaustion forces two seconds of downtime");
-            hold(1,true);
-            Check(hero.GuardTicks>0 && hero.GuardStamina==239,"held guard resumes after exhaustion");
+            float start=hero.Z;
             stamina.Step(1f/60,0,0,0,true,false,true,1,guard:true);
-            Check(hero.Cast==0 && hero.Y==0,"guard suppresses jump, attack and cast");
+            Check(hero.Cast==0 && hero.Y==0 && hero.RollTicks==32 && hero.RollCooldown==60,"roll takes priority over jump, attack and cast");
+            hold(18,true);
+            Check(hero.Evading && hero.Protected,"19th tick still evades");
+            hold(1,true);
+            Check(!hero.Evading && !hero.Protected && hero.RollTicks>0,"recovery is vulnerable");
+            hold(6,true);
+            Check(Math.Abs(hero.Z-start-6.3f)<.001f,"forward roll travels 6.3m in 26 ticks");
+            hold(45,true);
+            Check(hero.RollCooldown==0 && hero.RollTicks==0 && Math.Abs(hero.Z-start-6.3f)<.001f,"held F never repeats");
             stamina.Step(1f/60,0,0,0,false,false,false,1);
             hold(5,true);
-            Check(hero.Cast>0 && hero.GuardTicks>0 && hero.SwordKit.Action==ChudSelect.Champions.Broccosloan.ActionId.Idle,"F cancels Upheaval anticipation");
+            Check(hero.Cast>0 && hero.RollTicks>0 && hero.SwordKit.Action==ChudSelect.Champions.Broccosloan.ActionId.Idle,"F cancels Upheaval anticipation");
             hold(50,false);
             Check(hero.Hits==0 && hero.Cd[1]>0,"cancelled Upheaval cannot hit later or refund its cooldown");
         }
@@ -342,7 +339,7 @@ static partial class OnlineChecks
             blade.Step(1f/60,0,0,0,true,false,false,0);
             for(int i=0;i<8;i++)blade.Step(1f/60,0,0,0,false,false,false,0);
             blade.Step(1f/60,0,0,112,false,false,false,0,guard:true);
-            Check(blade.Me.GuardTicks>0 && blade.Me.Yaw==112 && blade.Me.SwordKit.Wind==0,"Sloan auto cancels into aimed guard");
+            Check(blade.Me.Evading && Math.Abs(blade.Me.Yaw-112)<.001f && blade.Me.SwordKit.Wind==0,"Sloan auto cancels into aimed roll");
         }
         using(var drill=new SharedBattle(host))
         {
@@ -355,35 +352,20 @@ static partial class OnlineChecks
                 int firstAlert=0;
                 for(int i=1;i<=90;i++)
                 {
-                    drill.Step(1f/60,0,0,0,false,false,false,0,guard:i>=9);
+                    drill.Step(1f/60,0,0,0,false,false,false,0,guard:i==SharedBattle.ContactTick);
                     if(foe.WarnGuard(hero) && firstAlert==0)firstAlert=i;
                     if(foe.WarnGuard(foe) || foe.WarnGuard(ally))throw new Exception("friendly glint");
                 }
                 Check(firstAlert==(index==1?66:index==2?58:64) && !foe.WarnGuard(hero),
                     "enemy alert starts on cast or Q release and ends at contact "+index);
-                Check(hero.Defending && hero.ClashTicks==SharedBattle.ClashDuration && foe.ClashPartner==hero.Id &&
-                    foe.Hits==0 && hero.Hp==hero.MaxHp && !hero.Airborne && hero.Stun==0,
-                    "sustained guard stops drill "+index+" without on-hit effects, remaining "+hero.ClashTicks);
-                var outsider=new BattlePlayer {Id=-220,Champion="burger",Team=1,MaxHp=1500,Build=new AramBuild("burger"),BaseZ=hero.Z+3,BaseYaw=180};
-                outsider.Spawn();
-                drill.Players.Add(outsider);
-                outsider.Controls(0,0,180,true,false,false,0,0,false);
                 drill.Step(1f/60,0,0,0,false,false,false,0);
-                outsider.Team=0;
-                outsider.Cd[0]=0;
-                outsider.BaseZ=outsider.Z=foe.Z+3;
-                outsider.Controls(0,0,180,true,false,false,0,0,false);
-                drill.Step(1f/60,0,0,0,false,false,false,0);
-                Check(outsider.Cast==2 && outsider.Hits==0 && foe.Hp==foe.MaxHp && hero.Hp==hero.MaxHp,"outside fire cannot hit either participant");
-                drill.Players.Remove(outsider);
-                for(int i=3;i<=SharedBattle.ClashDuration;i++)drill.Step(1f/60,0,0,0,false,false,false,0,guard:true);
-                Check(!hero.Protected && !foe.Protected && hero.GuardTicks==0 && hero.GuardCooldown==120 && drill.DrillResult=="BLOCKED","clean release and cooldown");
-                for(int i=SharedBattle.ContactTick+SharedBattle.ClashDuration+1;i<=SharedBattle.DrillDuration;i++)
-                    drill.Step(1f/60,0,0,0,false,false,false,0,guard:true);
-                Check(hero.GuardTicks>0 && hero.GuardCooldown==0,"continuous hold resumes after successful block recovery");
+                Check(hero.Evading && hero.Hp==hero.MaxHp && !foe.Protected && drill.DrillResult=="DODGED",
+                    "contact roll avoids drill without locking attacker "+index+" "+hero.Evading+" "+hero.Hp+" "+foe.Protected+" "+drill.DrillResult);
+                for(int i=SharedBattle.ContactTick+2;i<=SharedBattle.DrillDuration;i++)
+                    drill.Step(1f/60,0,0,0,false,false,false,0);
                 for(int i=1;i<=SharedBattle.DrillDuration;i++)
-                    drill.Step(1f/60,0,0,0,false,false,false,0,guard:i<SharedBattle.ContactTick);
-                Check(hero.Hp<hero.MaxHp && drill.DrillResult=="HIT","release before contact fails drill "+index);
+                    drill.Step(1f/60,0,0,0,false,false,false,0);
+                Check(hero.Hp<hero.MaxHp && drill.DrillResult=="HIT","no roll fails drill "+index);
                 for(int i=1;i<=SharedBattle.ContactTick+1;i++)drill.Step(1f/60,i>30?1:0,0,0,false,false,false,0);
                 Check(drill.DrillResult=="DODGED","move clear of drill "+index);
             }
@@ -403,12 +385,13 @@ static partial class OnlineChecks
                 bool steady=true;
                 for(int tick=1;tick<=SharedBattle.DrillDuration+1;tick++)
                 {
-                    continuity.Step(1f/60,0,0,155,false,false,false,0,guard:true);
-                    steady&=hero.X==7 && hero.Z==19 && hero.Y==0;
-                    if(tick==SharedBattle.ContactTick)
-                        Check(hero.Defending && hero.ClashTicks>0,"guard engages against reversed drill "+d);
+                    continuity.Step(1f/60,0,0,155,false,false,false,0,guard:tick==SharedBattle.ContactTick);
+                    if(tick<SharedBattle.ContactTick)steady&=hero.X==7 && hero.Z==19 && hero.Y==0;
+                    if(tick==SharedBattle.ContactTick+1)
+                        Check(continuity.DrillResult=="DODGED","roll evades reversed drill "+d);
                 }
-                Check(steady && hero.GuardTicks>0 && hero.GuardCooldown==0,"no drift during guard, replay, recovery or automatic round reset "+d);
+                Check(steady && hero.RollTicks==0,"no drift before roll and recovery by automatic reset "+d);
+                hero.X=7;hero.Z=19;hero.Yaw=hero.InputYaw=155;
             }
             continuity.ToggleGauntlet();
             for(int i=1;i<=SharedBattle.DrillDuration;i++)
@@ -426,14 +409,13 @@ static partial class OnlineChecks
             int wins=0;
             for(int round=0;round<10;round++)
             {
-                int energy=mixed.Me.GuardStamina,cooldown=mixed.Me.GuardCooldown;
+                int cooldown=mixed.Me.RollCooldown;
                 mixed.Step(1f/60,0,0,0,false,false,false,0);
                 var enemy=mixed.Players[1];
                 Check(mixed.ContactAt>=70 && mixed.ContactAt<=126 && enemy.Champion!=prior &&
                     enemy.Id==-100-mixed.Drill,"varied opponent and legal timing round "+round);
                 prior=enemy.Champion;
-                if(round>0)Check(mixed.Me.GuardCooldown==Math.Max(0,cooldown-1) &&
-                    mixed.Me.GuardStamina==Math.Min(240,energy+2),"guard economy crosses round boundary");
+                if(round>0)Check(mixed.Me.RollCooldown==Math.Max(0,cooldown-1),"roll recovery crosses round boundary");
                 int contact=mixed.ContactAt;
                 for(int i=2;i<=SharedBattle.DrillDuration;i++)
                 {
@@ -443,7 +425,7 @@ static partial class OnlineChecks
                 }
                 if(round%3!=2)wins++;
                 Check(mixed.Attempts==round+1 && mixed.Defences==wins && mixed.ContactAt==contact &&
-                    mixed.DrillResult==(round%3==0?"BLOCKED":round%3==1?"DODGED":"HIT"),"one gauntlet result per round "+round);
+                    mixed.DrillResult==(round%3!=2?"DODGED":"HIT"),"one gauntlet result per round "+round);
             }
             mixed.NextDrill();
             Check(!mixed.Gauntlet && mixed.Drill==0 && mixed.Players[1].Champion=="dummy","F8 exits mixed practice");
@@ -471,29 +453,41 @@ static partial class OnlineChecks
         Pump(1,hostSkill:1);
         Check(a.Me.WarnGuard(a.Players[1]),"Chomp warns on the first accepted tick");
         Pump(14,hostGuard:true);
-        Check(!a.Me.ChompWindup && a.Me.GuardTicks>0 && !b.Players[0].WarnGuard(b.Me) &&
-            b.Me.Hp==b.Me.MaxHp && a.Me.Cd[1]>0,"guard interrupts early bite on both peers and preserves cooldown");
+        Check(!a.Me.ChompWindup && a.Me.RollTicks>0 && !b.Players[0].WarnGuard(b.Me) &&
+            b.Me.Hp==b.Me.MaxHp && a.Me.Cd[1]>0,"roll interrupts early bite on both peers and preserves cooldown");
         End();
         Start("training","rat","pickle");
         a.Players[1].Z=a.Me.Z+2.4f;
-        Pump(30,guard:true);
-        Check(b.Me.GuardTicks>0 && b.Me.GuardStamina<220 && a.Players[1].GuardTicks>0,"remote held guard and stamina replicate");
-        Pump(6);
-        Check(b.Me.GuardTicks==0 && a.Players[1].GuardTicks==0,"guest release replicated");
-        Pump(6,hostSkill:1,guard:true);
+        Pump(8,hostSkill:1,hostYaw:135);
+        Pump(21,hostYaw:0);
+        Check(b.Me.Hp<b.Me.MaxHp && a.Me.ChompContact==1 && b.Players[0].ChompContact==1,
+            "host steers Chomp and guest receives the confirmed contact tier");
+        End();
+        Start("training","pickle","rat");
+        a.Players[1].Z=a.Me.Z+2.4f;
+        Pump(8,skill:1,guestYaw:0);
+        Pump(22,guestYaw:180);
+        Check(a.Me.Hp<a.Me.MaxHp && a.Players[1].ChompContact==1 && b.Me.ChompContact==1,
+            "guest steers Chomp and receives host confirmation");
+        End();
+        Start("training","rat","pickle");
+        a.Players[1].Z=a.Me.Z+2.4f;
+        Pump(6,hostSkill:1);
         Check(b.Players[0].ChompWindup && b.Players[0].Skill==1,"guest sees bite windup before contact");
         Check(b.Players[0].WarnGuard(b.Me) && !a.Me.WarnGuard(a.Me),"guest alone sees host bite alert");
-        Pump(16,guard:true);
-        Pump(7,guard:true,hostGuard:true);
-        Check(!b.Players[0].ChompWindup && !a.Me.Defending,"bite committed despite attacker guard input");
-        Check(a.Me.ClashTicks>0 && b.Me.Defending && b.Me.ClashPartner==a.Me.Id &&
-            b.Players[0].ClashPartner==b.Me.Id && b.Me.Hp==b.Me.MaxHp,"guest F and both clash roles replicate");
-        Pump(SharedBattle.ClashDuration);
-        Check(!a.Me.Protected && !b.Me.Protected && b.Me.GuardCooldown>0,"network guard release");
-        Pump(125,guard:true);
-        Check(a.Players[1].GuardTicks>0 && b.Me.GuardTicks>0,"guest hold resumes after block recovery");
+        Pump(11);
+        Pump(12,guard:true);
+        Check(!b.Players[0].ChompWindup && !a.Me.Protected && b.Me.Hp==b.Me.MaxHp,"guest evades bite without freezing host");
+        Check(a.Players[1].Evading && b.Me.Evading && b.Me.RollZ<-.99f && b.Me.RollCooldown>0,"guest roll direction and recovery replicate");
+        Pump(26,guard:true);
+        Check(!a.Players[1].Protected && !b.Me.Protected && b.Me.RollCooldown>0,"roll ends before cooldown");
+        Pump(80,guard:true);
+        Check(a.Players[1].RollTicks==0 && b.Me.RollTicks==0,"guest held key cannot repeat");
+        Pump(6);
+        Pump(12,guard:true);
+        Check(a.Players[1].Evading && b.Me.Evading,"guest can roll again after release");
         for(int i=0;i<26;i++)a.Step(1f/60,0,0,0,false,false,false,0);
-        Check(a.Players[1].GuardTicks==0,"lost input cannot leave a remote guard raised");
+        Check(a.Players[1].RollTicks==0,"lost input cannot leave a remote roll active");
         End();
         Start("training","rat","burger");
         Pump(79,hostSkill:3);
@@ -541,17 +535,17 @@ static partial class OnlineChecks
         Pump(13,attack:true);
         Check(a.Players[1].WarnGuard(a.Me) && !b.Me.WarnGuard(b.Me),"host alone sees guest mace warning");
         Pump(7,guard:true);
-        Check(a.Players[1].GuardTicks>0 && b.Me.GuardTicks>0 && b.Me.MaceFrame<0 && !a.Players[1].WarnGuard(a.Me),"guest guard aborts mace and clears telegraph");
+        Check(a.Players[1].RollTicks>0 && b.Me.RollTicks>0 && b.Me.MaceFrame<0 && !a.Players[1].WarnGuard(a.Me),"guest roll aborts mace and clears telegraph");
         Pump(65);
         Check(b.Me.Hits==0,"interrupted cut never lands");
         Pump(70,skill:1,guestQ:true);
         Check(b.Me.Charging && !a.Players[1].WarnGuard(a.Me),"held Q does not announce a false release");
         Pump(6,guard:true,guestQ:true);
-        Check(b.Me.GuardTicks>0 && b.Me.MaceFrame<0 && b.Me.Cd[1]>0,"charged Q converts to guard without refund");
+        Check(b.Me.RollTicks>0 && b.Me.MaceFrame<0 && b.Me.Cd[1]>0,"charged Q converts to roll without refund");
         End();
         Start("training","crab","kaiser");
         Pump(20,duck:true,z:1);
-        Check(b.Me.Crouching && a.Players[1].Crouching && b.Me.GuardTicks==0,"guest crouch independent of F");
+        Check(b.Me.Crouching && a.Players[1].Crouching && b.Me.RollTicks==0,"guest crouch independent of F");
         Pump(8);
         Check(!b.Me.Crouching && !a.Players[1].Crouching,"crouch release replicated");
         a.Me.Z=a.Players[1].Z-2.4f;
@@ -981,10 +975,10 @@ static partial class OnlineChecks
         Pump(26,skill:1);
         Check(b.Me.Heavy>0 && b.Me.Cd[1]>4 && b.Me.Cd[2]==0,"guest Earthfall windup");
         Pump(18);
-        Pump(1,hostGuard:true);
-        Check(a.Me.GuardTicks>0 && sloan.Heavy>Sloan.HeavyImpact,"guard armed during Earthfall downswing");
-        Pump(10,hostGuard:true);
-        Check(b.Me.Damage==795 && a.Me.AirTicks>0 && a.Me.ClashTicks==0,"Earthfall bypasses guard and launches once");
+        Pump(1);
+        Check(sloan.Heavy>Sloan.HeavyImpact,"Earthfall downswing precedes impact");
+        Pump(10);
+        Check(b.Me.Damage==795 && a.Me.AirTicks>0,"unavoided Earthfall launches once");
         Pump(30);
         a.Me.Z=sloan.Z-12;
         Pump(23,skill:3);
@@ -1067,11 +1061,12 @@ static partial class OnlineChecks
         Start("titan","rat","pickle");
         a.Players[1].X=0;
         Pump(521+SharedBattle.Prelude);
-        Pump(57,guard:true);
-        Check(a.Catching && b.Catching && b.Me.Defending && a.Catcher==b.Me.Id && a.Me.Hp==a.Me.MaxHp,"guest catches sweep for party");
-        Check(a.Claw.MaxHp-a.Claw.Hp==70 && b.Claw.Hp==a.Claw.Hp,"guest catch damage replicated");
-        Pump(76);
-        Check(a.Exposed && b.Exposed && !b.Me.Defending,"guest and host share counter window");
+        Pump(-a.Age-9);
+        Pump(16,guard:true);
+        Check(a.Me.Hp<a.Me.MaxHp && b.Me.Hp==b.Me.MaxHp && b.Me.Evading,"guest roll protects only guest");
+        Check(a.Claw.MaxHp==a.Claw.Hp && b.Claw.Hp==a.Claw.Hp,"rolling does not damage boss");
+        Pump(40);
+        Check(a.Exposed && b.Exposed && !b.Me.Evading,"guest and host share counter window");
         Pump(12,hop:true);
         Check(a.Players[1].Y>0 && b.Me.Y>0 && a.Exposed && b.Exposed,"guest jumps beside exposed claw on both peers");
         End();

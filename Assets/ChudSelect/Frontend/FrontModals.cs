@@ -67,7 +67,7 @@ namespace ChudSelect.Frontend
                     break;
                 case "controls":
                     string[] keys={"W A S D","MOUSE   /   RMB","SHIFT    /    CTRL","SPACE","LMB   /   F","Q   E   C   R","M    /    T","ESC"};
-                    string[] actions={"Move","Look around   /   capture cursor","Sprint   /   crouch","Jump or erupt from Sewer Dive","Basic attack   /   hold to guard","Champion abilities","Daniel’s dummy patrol   /   reset","Open game menu"};
+                    string[] actions={"Move","Look around   /   capture cursor","Sprint   /   crouch","Jump or erupt from Sewer Dive","Basic attack   /   tap to roll","Champion abilities","Daniel’s dummy patrol   /   reset","Open game menu"};
                     for(int i=0;i<keys.Length;i++)
                     {
                         Text(x,y+47*i,200,46,keys[i],16,gold,-1);

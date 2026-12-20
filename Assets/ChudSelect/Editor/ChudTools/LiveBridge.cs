@@ -53,7 +53,7 @@ namespace ChudSelect.Editor
             public float lightWeight,inhaleWeight,drag,channel,rush,exhale,dig;
             public int pack;
             public bool divine;
-            public int mog,flex,clash,guard,blocks,stamina,lockout,attempts,defences,maceFrame,maceSwing; public float facing;
+            public int roll,rollCooldown; public bool evading; public int mog,flex,clash,guard,blocks,stamina,lockout,attempts,defences,maceFrame,maceSwing; public float facing;
             public float maxHp;
             public bool ok;
             public string result,hero,phase;
@@ -219,12 +219,13 @@ namespace ChudSelect.Editor
             bool first=left==run.ticks;
             string key=run.action;
             if(first && (key=="win" || key=="lose"))b.WorkshopFinishHunt(key=="win");
+            if(first && key=="look")arena.WorkshopLook(run.yaw,run.pitch);
             if(first && key=="gauntlet")b.ToggleGauntlet();
             if(first && key=="drill")b.NextDrill();
             int cast=first && key=="charge" && b.Me.MaceFrame<0?1:first?Array.IndexOf(new[]{"idle","q","e","c","r"},key):0;
             bool attack=key=="hold" || (first && key=="tap");
             b.Step(1f/60,run.x,run.z,run.yaw,attack,run.sprint,first && key=="jump",Math.Max(0,cast),
-                run.range,first && attack && b.Me.Charges==0,null,first && key=="spin",key=="block",key=="charge",key=="crouch");
+                run.range,first && attack && b.Me.Charges==0,null,first && key=="spin",key=="block" || key=="roll",key=="charge",key=="crouch");
             frame++;
             if(--left==0){run=null;finish=true;}
         }
@@ -236,7 +237,7 @@ namespace ChudSelect.Editor
             var response=new Reply{cameraPitch=rotation.x,cameraYaw=rotation.y,cameraRoll=rotation.z,cameraFov=lens?lens.fieldOfView:0,mog=p?.MogTicks??0,flex=p?.FlexTicks??0,divine=p?.Divine??false,maceFrame=p?.MaceFrame??-1,maceSwing=p?.MaceSwing??0,facing=p?.Yaw??0,ok=ok,result=message,phase=Phase,frame=frame,
                 winner=arena?arena.WorkshopBattle?.Winner??-1:-1,huntTick=arena?arena.WorkshopBattle?.HuntTick??0:0,
                 attempts=arena?arena.WorkshopBattle?.Attempts??0:0,defences=arena?arena.WorkshopBattle?.Defences??0:0,
-                stamina=p?.GuardStamina??0,lockout=p?.GuardCooldown??0,blocks=arena?arena.BlockCues:0,clash=p?.ClashTicks??0,guard=p?.GuardTicks??0,hero=p?.Champion,hits=p?.Hits??0,hp=p?.Hp??0,maxHp=p?.MaxHp??0,damage=p?.Damage??0,
+                roll=p?.RollTicks??0,rollCooldown=p?.RollCooldown??0,evading=p?.Evading??false,stamina=p?.GuardStamina??0,lockout=p?.GuardCooldown??0,blocks=arena?arena.BlockCues:0,clash=p?.ClashTicks??0,guard=p?.GuardTicks??0,hero=p?.Champion,hits=p?.Hits??0,hp=p?.Hp??0,maxHp=p?.MaxHp??0,damage=p?.Damage??0,
                 x=p?.X??0,y=p?.Y??0,z=p?.Z??0,deck=p?.Deck??0,
                 aimX=arena?arena.WorkshopBattle?.AimX??0:0,aimZ=arena?arena.WorkshopBattle?.AimZ??0:0,
                 age=arena?arena.WorkshopBattle?.Age??0:0,side=arena?(int)(arena.WorkshopBattle?.Side??0):0,
@@ -297,7 +298,7 @@ namespace ChudSelect.Editor
             switch(q.command)
             {
                 case "run":
-                    if(!new[]{"idle","tap","hold","q","charge","e","c","r","jump","spin","drill","block","gauntlet","crouch","win","lose","retry"}.Contains(q.action) ||
+                    if(!new[]{"idle","look","tap","hold","q","charge","e","c","r","jump","spin","drill","roll","block","gauntlet","crouch","win","lose","retry"}.Contains(q.action) ||
                         q.ticks<1 || q.ticks>600 || Math.Abs(q.x)>1 || Math.Abs(q.z)>1)
                         throw new ArgumentException("Check action, ticks (1-600) and movement (-1 to 1)");
                     if((q.action=="win" || q.action=="lose") && (!arena.WorkshopBattle.Titan ||

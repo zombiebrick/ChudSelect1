@@ -102,6 +102,18 @@ namespace ChudSelect
             Tick(dodge);
             Require(dodge.Hits==1 && dodge.Targets[1].Hp==1614 && dodge.Cheese[0].Count==3 &&
                 dodge.Targets[0].Poison==0 && dodge.Targets[2].Hp==1670,"Q dodge and entry");
+            var steer = new RatCombat(At(2),At(0,2));
+            Tick(steer,cast:Skill.Chomp);
+            Tick(steer,RatCombat.BiteTicks-1);
+            steer.Step(new RatCombat.InputFrame {Forward=Vector2.right});
+            Require(steer.Hits==1 && steer.ChompTarget==1 && steer.Targets[0].Hp==1670,
+                "Q uses the latest crosshair heading on contact");
+            var evader = new RatCombat(At(2));
+            Tick(evader,cast:Skill.Chomp);
+            Require(evader.BeginRoll() && evader.Q>0,"roll cancels early Q without refund");
+            evader.RollStep(Vector2.right,.5f);
+            Tick(evader,RatCombat.BiteTicks);
+            Require(Near(evader.Position.x,.5f) && evader.Hits==0,"roll movement and cancelled Q");
             var shared = At(2);
             var owner = new RatCombat(shared);
             var other = new RatCombat(shared);

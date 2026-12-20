@@ -31,12 +31,12 @@ namespace ChudSelect
             wave.GetComponent<Renderer>().sharedMaterial=pulse;
             wave.SetActive(false);
         }
-        public void Show(RatCombat k,bool friendly,bool clash=false,float biteRange=RatCombat.BiteRange)
+        public void Show(RatCombat k,bool friendly,bool clash=false,float biteRange=RatCombat.BiteRange,float ground=0)
         {
-            particles.Show(k,clash);
+            particles.Show(k,clash,biteRange,ground);
             burrow.Sample(k,k.Plunge,k.Dig,k.Hyper,k.Erupt,friendly);
             bool dig=k.Dig>0, pending=k.BitePending>0;
-            cone.Show(pending,k.BiteOrigin,k.BiteFacing,biteRange,RatCombat.BiteCos,friendly,true);
+            cone.Show(pending,k.BiteOrigin,k.BiteFacing,biteRange,RatCombat.BiteCos,friendly,true,ground);
             age+=Time.deltaTime;
             bool surge=k.N.Rush>previousRush;
             bool slam=k.SlamImpact>previousSlam;

@@ -56,7 +56,20 @@ namespace ChudSelect.Frontend
         internal readonly HashSet<int> faultHits=new HashSet<int>();
         public byte Burst;
         public int SpinTicks,Grove,Ritual,Life,Return,Leap,Smash,Heavy,Hurl,CatchAge=-1;
-        internal bool GuardHeld;
+        internal bool GuardHeld,RollRequested;
+        public int RollTicks,RollCooldown;
+        public float RollX,RollZ;
+        public bool Evading=>RollTicks>SharedBattle.RollDuration-SharedBattle.RollSafe;
+        internal float PressX,PressZ,PressYaw;
+        internal void RollInput(bool down,float x,float z,float yaw)
+        {
+            if(down && !GuardHeld && !RollRequested)
+            {
+                RollRequested=true;
+                PressX=x;PressZ=z;PressYaw=yaw;
+            }
+            GuardHeld=down;
+        }
         // Host-only pursuit history, excluded from the replicated fighter block.
         internal int GuardAge,ParriedHook;
         internal bool LastCatch;
@@ -80,6 +93,7 @@ namespace ChudSelect.Frontend
         public bool MacePlanted=>MaceFrame>=0 && (MaceSwing==0 && MaceFrame>=SharedBattle.MaceQContact && MaceFrame<=SharedBattle.MaceQContact+60);
         public bool MaceWindup=>MaceFrame>=0 && MaceFrame<MaceContact;
         public RatCombat Rat { get; private set; }
+        public int ChompContact; // zero for miss, 1..4 for confirmed contact with 0..3 stacks
         public bool ChompWindup=>Champion=="rat" && Pending>0;
         public bool BlockableMace=>Champion=="kaiser" && MaceSwing>=0 && MaceSwing<=2;
         // Short windups show on cast. Only a full Q can pause at frame 39.
@@ -89,7 +103,7 @@ namespace ChudSelect.Frontend
                 (MaceSwing!=0 || ChainedQ || MaceFrame>SharedBattle.ChargeFrame));
         public int GuardStamina,GuardTicks,GuardCooldown,ClashTicks,ClashPartner;
         public bool Defending;
-        public bool Protected=>Rat?.Invincible==true || ClashTicks>0 || Ritual>0 || Return>0 || Id<0 && Respawn>.35f;
+        public bool Protected=>Evading || Rat?.Invincible==true || ClashTicks>0 || Ritual>0 || Return>0 || Id<0 && Respawn>.35f;
         public readonly float[] Cd = new float[5];
 
         internal float BaseX,BaseZ,BaseYaw,Vertical,MoveX,MoveZ,Timeout,Pose,ShieldTime,Pending,OriginX,OriginZ,Aim;
@@ -119,7 +133,8 @@ namespace ChudSelect.Frontend
             AuraPulse=0;Crouching=LowHeld=ChainedQ=FastCut=false;CanHits=0;CanAge=60;
             MaceFrame=-1;MaceSwing=AttackBuffer=MogTicks=FlexTicks=0;
             HoldQ=Divine=DivineStrike=SecondPair=false;
-            GuardHeld=Defending=false;
+            GuardHeld=RollRequested=Defending=false;
+            RollTicks=RollCooldown=0;RollX=RollZ=0;
             GuardStamina=SharedBattle.GuardCapacity;
             GuardTicks=GuardCooldown=ClashTicks=ClashPartner=0;
             if(Build!=null){Build.Refill();Augments.Spawn();}
@@ -277,7 +292,7 @@ namespace ChudSelect.Frontend
             LocateLimbs();
             if(Trial>0)
             {
-                Me.Attack=Me.Jump=Me.GuardHeld=Me.Click=false;
+                Me.RollRequested=Me.Attack=Me.Jump=Me.GuardHeld=Me.Click=false;
                 Me.Command=0;Me.Bind.Advance();
                 return;
             }
@@ -296,7 +311,7 @@ namespace ChudSelect.Frontend
                 p.Speed=Length(p.X-x,p.Z-z)/Dt;
                 p.Yaw=p.InputYaw=0;
                 p.Command=0;p.Jump=p.Attack=p.Click=p.Spin=p.BufferedQ=false;
-                p.GuardHeld=p.HoldQ=p.LowHeld=false;
+                p.RollRequested=p.GuardHeld=p.HoldQ=p.LowHeld=false;
                 p.ThrowPoint=null;
                 p.Bind.Advance();
             }
@@ -313,6 +328,7 @@ namespace ChudSelect.Frontend
                 var member=party.Members.Find(m=>m.Id==p.Id);
                 if(member==null)
                 {
+                    if(Titan)ForgetHunter(i);
                     Players.RemoveAt(i);
                     if(Titan && Winner<0 && party.IsHost && !Players.Exists(q=>q.Build!=null && q.Hp>0))
                         Winner=1;
@@ -321,7 +337,8 @@ namespace ChudSelect.Frontend
             }
             Me.HoldQ=Winner<0 && Me.Champion=="kaiser" && holdQ;
             Me.LowHeld=Winner<0 && (Me.Champion=="kaiser" || Me.Champion=="rat") && crouch;
-            Me.GuardHeld=Winner<0 && guard;
+            if(party.IsHost)Me.RollInput(Winner<0 && guard,x,z,yaw);
+            else Me.GuardHeld=Winner<0 && guard;
             if(Winner<0 && spin && Me.Champion=="pickle" && Me.Life==0)Me.Spin=true;
             if(Winner<0)
                 Me.Controls(Clamp(x,1),Clamp(z,1),yaw%360,attack,sprint,jump,skill,throwRange,click,point);
@@ -342,8 +359,8 @@ namespace ChudSelect.Frontend
                 time+=Dt;
                 if(EnteringCourt){WalkCourt();continue;}
                 TickDrill();
-                // Arm all guards before resolving any contacts, regardless of roster order.
-                foreach(var fighter in Players)TickGuard(fighter);
+                // Start all rolls before resolving any contacts, regardless of roster order.
+                foreach(var fighter in Players)TickRoll(fighter);
                 TickMatch();
                 if(Titan)TickTitan();
                 foreach(var p in Players)
@@ -582,7 +599,7 @@ namespace ChudSelect.Frontend
         }
         public const int GuardCapacity=240, GuardDelay=120, ClashDuration=75;
 
-        static bool ReadyGuard(BattlePlayer p)
+        static bool ReadyRoll(BattlePlayer p,bool commit)
         {
             // Match the authored transition into the live swing in KaiserView.
             bool mace=p.BlockableMace && p.MaceFrame>=0 && p.MaceFrame<(p.MaceSwing==0?61:22);
@@ -592,6 +609,7 @@ namespace ChudSelect.Frontend
                 return p.Pending<=0 && !p.MacePlanted && !p.MaceWindup && !p.Sipping && p.Pose<=0 &&
                     (p.SwordKit==null || p.SwordKit.Action==P.ActionId.Idle);
 
+            if(!commit)return true;
             // Never refund a cast or let a buffered follow-up escape after F.
             if(sword)p.SwordKit.CancelForGuard();
             if(mace)
@@ -605,49 +623,50 @@ namespace ChudSelect.Frontend
             return true;
         }
 
-        void TickGuard(BattlePlayer p)
+        public const int RollDuration=32,RollSafe=19,RollRecharge=60;
+        const int RollTravel=26;
+        public const float RollDistance=6.3f;
+        public bool CanRoll(BattlePlayer p)=>p.RollCooldown==0 && p.Timeout>0 && p.Hp>0 &&
+            p.Stun<=0 && p.RootTicks<=0 && !p.Airborne && p.Y<=.001f && p.Vertical<=0 &&
+            !p.Protected && p.Mantle<=0 && p.Build!=null && (Practice || p.Augments.Count>0) &&
+            ReadyRoll(p,false);
+
+        void TickRoll(BattlePlayer p)
         {
-            bool justReleased=p.ClashTicks>0;
-            if(justReleased)
-            {
-                if(--p.ClashTicks>0)
-                {
-                    // Simulate skips normal input ageing during the shot.
-                    p.Timeout=Down(p.Timeout);
-                    return;
-                }
-                p.ClashPartner=0;
-                if(!p.Defending && p.Champion=="kaiser"){p.MaceFrame=-1;p.Pose=0;p.Skill=0;}
-                p.Defending=false;
-            }
-            p.GuardTicks=0;
-            if(!justReleased && p.GuardCooldown>0)p.GuardCooldown--;
-            if(p.GuardStamina==0 && p.GuardCooldown==0)p.GuardCooldown=GuardDelay;
-            if(!p.GuardHeld || p.GuardCooldown>0 || p.Timeout<=0 || p.Hp<=0 ||
-               p.Stun>0 || p.Airborne || p.Y>.001f || p.Vertical>0 || p.Protected ||
-               p.Build==null || (!Practice && p.Augments.Count==0) || !ReadyGuard(p))
-            {
-                p.GuardStamina=Min(GuardCapacity,p.GuardStamina+2);
-                return;
-            }
-            // The last point buys a complete tick, including all contacts this tick.
-            p.GuardTicks=p.GuardStamina--;
-            p.Yaw=p.InputYaw;
+            if(p.RollTicks>0)p.RollTicks--;
+            if(p.RollCooldown>0)p.RollCooldown--;
+            bool pressed=p.RollRequested;
+            p.RollRequested=false;
+            if(!pressed || !CanRoll(p))return;
+            ReadyRoll(p,true);
+            float d=Length(p.PressX,p.PressZ);
+            p.RollX=d>.08f?p.PressX/d:Dx(p.PressYaw);
+            p.RollZ=d>.08f?p.PressZ/d:Dz(p.PressYaw);
+            p.RollTicks=RollDuration;p.RollCooldown=RollRecharge;
+            p.Crouching=false;
+            p.GripTicks=p.AttackBuffer=p.RecoveryTicks=p.RecoveryCast=0;
+            p.ThrowPoint=p.RecoveryPoint=null;
+            sendTimer=0;
         }
 
-        static bool BlockContact(BattlePlayer source,BattlePlayer target)
+        public static float RollDelta(int age)
         {
-            if(target.GuardTicks<=0 || target.Stun>0 || target.Airborne || source.ClashTicks>0)return false;
-            target.GuardTicks=source.GuardTicks=0;
-            target.AttackBuffer=source.AttackBuffer=0;
-            target.GuardCooldown=GuardDelay;
-            target.ClashTicks=source.ClashTicks=ClashDuration;
-            target.ClashPartner=source.Id;
-            source.ClashPartner=target.Id;
-            target.Defending=true;
-            source.Defending=false;
-            target.Speed=source.Speed=0;
-            return true;
+            // Accelerate under the tuck and decelerate into six recovery ticks.
+
+            float a=Min(1,age/(float)RollTravel),b=Min(1,(age+1)/(float)RollTravel);
+            return RollDistance*(b*b*(3-2*b)-a*a*(3-2*a));
+        }
+
+        void AdvanceRoll(BattlePlayer p)
+        {
+            float delta=RollDelta(RollDuration-p.RollTicks);
+            if(p.Rat!=null)Daniel(p,false);
+            if(p.SwordKit!=null)p.SwordKit.PauseLaneCast();
+            if(p.Stun>0 || p.RootTicks>0 || p.Airborne){p.RollTicks=0;return;}
+            p.X=Clamp(p.X+p.RollX*delta,p.Width);
+            p.Z=Clamp(p.Z+p.RollZ*delta,p.Depth);
+            p.Speed=delta/Dt;
+            p.Yaw=(float)Atan2(p.RollX,p.RollZ)/Rad;
         }
 
         void Simulate(BattlePlayer p)
@@ -669,14 +688,7 @@ namespace ChudSelect.Frontend
             }
             if(p.Champion=="kaiser")AdvanceMog(p);
             if(p.Divine && --p.MogTicks<=0){p.Divine=false;p.MogTicks=0;}
-            if(p.ClashTicks>0)
-            {
-                p.Command=0;
-                p.Attack=p.Click=p.Spin=p.Jump=p.BufferedQ=false;
-                p.ThrowPoint=null;
-                return;
-            }
-            if(p.GuardTicks>0)
+            if(p.RollTicks>0)
             {
                 p.Command=0;
                 p.Jump=p.Click=p.Spin=p.Attack=p.BufferedQ=false;
@@ -717,6 +729,11 @@ namespace ChudSelect.Frontend
             bool launched=AdvanceLaunch(p);
             if(p.Pending>0)
             {
+                if(p.ChompWindup)
+                {
+                    p.OriginX=p.X;p.OriginZ=p.Z;
+                    p.Aim=p.Yaw=p.InputYaw;
+                }
                 p.Pending=p.ChompWindup && p.Pending<=Dt+.000001f?0:Down(p.Pending);
                 if(p.Pending<=0)
                 {
@@ -732,6 +749,7 @@ namespace ChudSelect.Frontend
             p.Speed=0;
             p.Timeout=Down(p.Timeout);
             if(p.Id==-100)return;
+            if(p.RollTicks>0){AdvanceRoll(p);return;}
             if(p.Champion=="kaiser")
             {
                 p.Crouching=p.LowHeld && p.Timeout>0 && !p.Airborne && p.Y<=0 && !p.Jump && p.GuardTicks==0 && p.Stun<=0;
@@ -1272,7 +1290,7 @@ namespace ChudSelect.Frontend
         {
             var k=p.Rat;
             var n=k.N;
-            bool stopped=p.Stun>0 || launched || p.GuardTicks>0;
+            bool stopped=p.Stun>0 || launched || p.RollTicks>0;
             bool live=!stopped && p.Timeout>0;
             int key=live?p.Command:0;
             bool channel=n.Channel+n.Drag>0;
@@ -1393,6 +1411,7 @@ namespace ChudSelect.Frontend
                     if(s==1)
                     {
                         p.OriginX=p.X; p.OriginZ=p.Z; p.Aim=p.Yaw;
+                        p.ChompContact=0;
                         p.Pending=ChompTicks*Dt;
                         p.Pose=p.Pending+.145f;
                         p.Cd[0]=Max(p.Cd[0],p.Pose);
@@ -1442,10 +1461,12 @@ namespace ChudSelect.Frontend
             foreach(var q in Targets)
             {
                 if(q.Team==p.Team || q.Hp<=0 || q.Protected || !HitArea(q,p.OriginX,p.OriginZ,p.Aim,ChompRange,RatCombat.BiteCos)) continue;
-                if(BlockContact(p,q))continue;
+
                 int n=Stacks(p,q);
+                int hits=p.Hits;
                 q.Cheese.Remove(p.Id);
                 Hurt(p,q,p.Buff>0?(n==3?353:n==2?183:n==1?112:68):(n==3?278:n==2?149:n==1?90:56));
+                if(p.Hits>hits)p.ChompContact=Max(p.ChompContact,1+n);
             }
         }
 
@@ -1459,7 +1480,7 @@ namespace ChudSelect.Frontend
             foreach(var q in Targets)
             {
                 if(q.Team==p.Team || q.Hp<=0 || q.Protected || !(fault?FaultArea(p,q,ContactPoint(q,p.X,p.Z)):HitArea(q,p.X,p.Z,p.Yaw,range,cosine))) continue;
-                if(p.BlockableMace && (p.Skill==5 || p.Skill==1) && BlockContact(p,q))continue;
+
                 if(p.Champion=="rat" && p.Skill==5)
                 {
                     q.Cheese[p.Id]=Min(3,Stacks(p,q)+1);
@@ -1593,7 +1614,7 @@ namespace ChudSelect.Frontend
                     hunter.ClashTicks=hunter.ClashPartner=0;
                     hunter.Defending=false;
                 }
-                Catcher=0;
+                clearOfCrest=0;
             }
             target.Respawn=3;
             target.Deaths++; source.Kills++;
@@ -1644,7 +1665,7 @@ namespace ChudSelect.Frontend
                 if(!Titan || p!=Claw)
                 {
                 // Replicate the committed bite on the first snapshot, with no client damage prediction.
-                output.Write((byte)(p.Skill|(p.ChompWindup?128:0)));
+                output.Write((byte)(p.Skill|(p.ChompWindup?128:0)|(p.Champion=="rat" && p.Skill==1?p.ChompContact<<4:0)));
                 output.Write(p.Cast); output.Write(p.Hits); output.Write((int)p.Damage);
                 output.Write(p.Kills); output.Write(p.Deaths);
                 // Fixed-width extension keeps the chain bits independent of C/R cooldowns.
@@ -1687,10 +1708,12 @@ namespace ChudSelect.Frontend
                 // Three bits for briar marks, four for remaining spin time in eight-tick steps.
                 output.Write((byte)(p.RootStacks|(((p.SpinTicks+7)/8)<<3)|(p.Airborne?128:0)));output.Write((byte)p.RootTicks);
                 // Keep the 87-byte unit layout. Seven bits hold the cooldown.
-                output.Write((byte)p.GuardStamina);
-                output.Write((byte)(p.GuardCooldown|(p.GuardTicks>0?128:0)));
-                output.Write((byte)(p.ClashTicks|(p.Defending?128:0)));
-                output.Write(p.ClashPartner);
+                // Retain the seven-byte defence budget for reliable snapshots.
+                output.Write((byte)p.RollTicks);
+                output.Write((byte)p.RollCooldown);
+                output.Write((byte)0);
+                output.Write((short)Round(p.RollX*32000));
+                output.Write((short)Round(p.RollZ*32000));
             }
             Send();
             if(party.Members.Count>1)SendProgress();
@@ -1802,7 +1825,7 @@ namespace ChudSelect.Frontend
                     if(p==null || p.Id==0 || p.Hp<=0) return;
                     float x=r.ReadSByte()*.01f,z=r.ReadSByte()*.01f,yaw=r.ReadInt16()/80f;
                     byte buttons=r.ReadByte(),skill=r.ReadByte();
-                    if((buttons&192)!=0 && p.Champion!="kaiser" || skill>4 || Abs(x)>1 || Abs(z)>1 || Abs(yaw)>360) return;
+                    if((buttons&64)!=0 && p.Champion!="kaiser" || (buttons&128)!=0 && p.Champion!="kaiser" && p.Champion!="rat" || skill>4 || Abs(x)>1 || Abs(z)>1 || Abs(yaw)>360) return;
                     V? point=null;
                     if(bytes.Length==11)
                     {
@@ -1810,7 +1833,7 @@ namespace ChudSelect.Frontend
                         point=new V(r.ReadInt16()*.01f,r.ReadInt16()*.01f);
                     }
                     float range=point.HasValue?V.Distance(point.Value,new V(p.X,p.Z)):r.ReadUInt16()*.01f;
-                    p.GuardHeld=(buttons&32)!=0;
+                    p.RollInput((buttons&32)!=0,x,z,yaw);
                     p.HoldQ=(buttons&64)!=0;p.LowHeld=(buttons&128)!=0;
                     if((buttons&16)!=0 && p.Champion=="pickle" && p.Life==0)p.Spin=true;
                     p.Controls(x,z,yaw,(buttons&1)!=0,(buttons&2)!=0,(buttons&4)!=0,skill,range,(buttons&8)!=0,point);
@@ -1839,7 +1862,8 @@ namespace ChudSelect.Frontend
                     if(!Titan || p!=Claw)
                     {
                     int skillByte=r.ReadByte();
-                    p.Skill=skillByte&127;
+                    p.Skill=skillByte&(p.Champion=="rat"?15:127);
+                    p.ChompContact=p.Champion=="rat"?(skillByte>>4)&7:0;
                     if(p.Champion=="rat")p.Pending=(skillByte&128)!=0?Dt:0;
                     p.Cast=r.ReadInt32(); p.Hits=r.ReadInt32(); p.Damage=r.ReadInt32();
                     p.Kills=r.ReadInt32(); p.Deaths=r.ReadInt32();
@@ -1881,14 +1905,11 @@ namespace ChudSelect.Frontend
                     }
                     }
                     int marks=r.ReadByte();p.Bind.Stacks=(byte)(marks&7);p.SpinTicks=((marks>>3)&15)*8;p.AirTicks=(marks>>7);p.Bind.Ticks=r.ReadByte();
-                    p.GuardStamina=r.ReadByte();
-                    int guard=r.ReadByte();
-                    p.GuardCooldown=guard&127;
-                    p.GuardTicks=(guard&128)!=0?p.GuardStamina+1:0;
-                    int clash=r.ReadByte();
-                    p.ClashTicks=clash&127;
-                    p.Defending=(clash&128)!=0;
-                    p.ClashPartner=r.ReadInt32();
+                    p.RollTicks=r.ReadByte();
+                    p.RollCooldown=r.ReadByte();
+                    r.ReadByte();
+                    p.RollX=r.ReadInt16()/32000f;
+                    p.RollZ=r.ReadInt16()/32000f;
                     p.BriarLaunch=(flags&32768)!=0;
                     if(p.Champion=="pickle")
                     {

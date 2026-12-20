@@ -36,7 +36,6 @@ namespace ChudSelect.Frontend
         readonly TitanImpact impact;
         readonly TitanIchor ichor;
         public void HitHud(float w,float h)=>ichor.Hud(b,lens,w,h);
-        readonly TitanDeflect deflect;
         readonly Dictionary<string,string> colours=new Dictionary<string,string>{
             {"Ashlar","897365"},{"Limestone","C5AB8E"},{"Slate","463D48"},{"Bronze","BA703E"},
             {"Votive","FF9226"},{"Damask","9B1B22"},{"Jade","38695E"},{"Verdigris","49816A"},
@@ -149,7 +148,6 @@ namespace ChudSelect.Frontend
             pulse=Ring("Shock • crest",new Color(1.6f,.48f,.045f),.21f);
             impact=new TitanImpact(root,lens);
             ichor=new TitanIchor(root);
-            deflect=new TitanDeflect(root);
         }
         Transform Model(string name,Vector3 pos,int stage=0)
         {
@@ -476,11 +474,11 @@ namespace ChudSelect.Frontend
                 int side=i%2==0?-1:1;
                 if(visible)
                 {
-                    float rise=1-SmoothStep(0,1,InverseLerp(83,132,b.HuntTick));
+                    float rise=1-SmoothStep(0,1,InverseLerp(83+i*9,132+i*9,b.HuntTick));
                     ShowWound(i,foot,wound);
                     float poseTick=cut?b.CutTick(i):b.HuntTick;
                     float y=q.Deck+q.Y+rise*rise*48-(cut?0:14*death);
-                    float lean=side*(17+4*Sin(.039f*poseTick+i)+q.Y+Min(2,wound)*2.8f);
+                    float lean=side*(17+1.5f*Sin(.014f*poseTick+i)+q.Y+Min(2,wound)*2.8f);
                     var rotation=Quaternion.Euler(3,180+side*17,lean);
                     foot.SetPositionAndRotation(new Vector3(q.X,y,q.Z+rise*62),rotation);
                     if(cut)
@@ -509,10 +507,10 @@ namespace ChudSelect.Frontend
                 {
                     if(b.HookMode==1)
                     {
-                        var w=Vector3.Cross(delta.normalized,Vector3.up)*2.65f;
+                        var w=Vector3.Cross(delta.normalized,Vector3.up)*b.HookRadius;
                         Strip(hookWarning,q,delta,w);
                     }
-                    else Circle(hookWarning,q,b.HookMode==3?5.25f:2.65f);
+                    else Circle(hookWarning,q,b.HookRadius);
                 }
                 float take=Ease(-68,-19,a);
                 float lift=Ease(43,57,a);
@@ -542,8 +540,8 @@ namespace ChudSelect.Frontend
             float gather=Ease(first?-136:-79,first?-42:-29,age);
             float high=Ease(-53,-22,age);
             float cut=InverseLerp(first?-26:-21,0,age);
-            float drive=cut*cut*cut;
-            float punch=Ease(-1,4,age)-Ease(4,13,age);
+            float drive=cut*cut*cut*(first?1:cut);
+            float punch=Ease(-1,2,age)-Ease(4,17,age);
             float drag=Ease(0,10,age);
             float tear=Ease(-17,0,release)-Ease(0,7,release);
             float heave=Ease(0,11,release);
@@ -569,10 +567,10 @@ namespace ChudSelect.Frontend
             float arc=b.Pattern==3?1:b.Pattern==2?-1:side;
             float backswing=free*high;
             float lateral=sky*43+free*(sweep?11:4)+roll*9-drag*.48f+tear*.32f+heave*4;
-            float height=sky*19+free*(sweep?2:5)+backswing*(sweep?2:3.5f)
-                +(sweep?.93f:.32f)-punch*.84f-.15f*drag+.17f*recoil+heave*8;
+            float height=sky*19+free*(sweep?3:9)+backswing*(sweep?3:6.5f)
+                +(sweep?.93f:.32f)-punch*(sweep?1.28f:2.26f)-.15f*drag+.44f*recoil+heave*8;
             float pitch=(sweep?6:46)+free*(sweep?15:7)+backswing*(sweep?-8:16)
-                -12*punch-4*drag+3*wrench+13*tear-19*heave;
+                -18*punch-4*drag+3*wrench+13*tear-19*heave;
             float yaw=(side>0?180:0)-b.Heading+arc*(31*roll-20*backswing+8*drag+9*tear-28*heave);
             float twist=side*(36*roll-21*backswing+12*punch+4*wrench-18*tear+32*heave);
             var turn=Quaternion.Euler(0,yaw,-pitch)*Quaternion.AngleAxis(twist,Vector3.right);
@@ -581,7 +579,7 @@ namespace ChudSelect.Frontend
             float gape=(sweep?57:38)*backswing+15*roll+14*Ease(12,38,age)+4*wrench;
             if(b.FoldsDown)
             {
-                float fold=Ease(0,16,age-(b.Catcher!=0?SharedBattle.ClashDuration:0))*(1-Ease(0,12,release));
+                float fold=Ease(0,16,age)*(1-Ease(0,12,release));
                 turn=Quaternion.Slerp(turn,Quaternion.Euler(0,side>0?180:0,5),fold);
                 tip=Vector3.Lerp(tip,target-Vector3.up*1.35f,fold);
                 gape=Lerp(gape,0,fold);
@@ -610,8 +608,7 @@ namespace ChudSelect.Frontend
             shell.position=new Vector3(147+2*breath*Sin(time*.32f),69+86*rise+breath*Sin(time),339);
             shell.rotation=Quaternion.Euler(-50+26*chin+breath*Sin(time*.55f),
                 19+3*rise+3.5f*sweep+breath*1.8f*Sin(time*.45f),-4-sweep);
-            // A parry pulls the head back before the shell settles into the mist.
-            float flinch=b.Catcher==0?0:Sin(PI*InverseLerp(49,115,b.Age));
+            float flinch=b.Strike==0?0:Sin(PI*InverseLerp(1,54,b.Age));
             float recoil=Clamp01(b.Claw.Flash*5);
             shell.Rotate(-6*flinch-2*recoil,3*b.Side*flinch,1.5f*b.Side*recoil);
             float blink=Max(breath*Pow(Max(0,Cos(time*1.51f)),180),Pow(flinch,4));
@@ -659,7 +656,7 @@ namespace ChudSelect.Frontend
                     shards.SetBlendShapeWeight(i,100*Clamp01(1-Abs(flight-i-1)));
             float age=b.Age;
             bool first=b.Strike==0;
-            float damageAge=age-(b.Catcher!=0?SharedBattle.ClashDuration:0);
+            float damageAge=age;
             fault.gameObject.SetActive((!first && damageAge>=0 && damageAge<100 && b.Winner<0));
             if(fault.gameObject.activeSelf){
                 float burst=SmoothStep(0,1,damageAge/8);
@@ -681,17 +678,17 @@ namespace ChudSelect.Frontend
                 jaw.SetBlendShapeWeight(0,close*reach);
             if(jaw && jaw.sharedMesh.blendShapeCount>1)jaw.SetBlendShapeWeight(1,first?100:0);
             if(jaw)jaw.sharedMaterial.SetFloat("_Glow",b.Claw.Flash*3+(!first ? 2.4f*(1-SmoothStep(0,1,InverseLerp(0,24,Abs(age)))):0));
-            danger.enabled=b.Winner<0 && (age<0 && age>=-32 || b.Exposed);
-            danger.sharedMaterial.SetColor("_BaseColor",b.Exposed?new Color(1.48f,.82f,.12f):b.CatchCue(b.Me)?new Color(1.9f,.64f,.19f):new Color(3,.12f,.015f));
+            danger.enabled=b.Winner<0 && (age<0 && age>=-SharedBattle.LockLead || b.Exposed);
+            danger.sharedMaterial.SetColor("_BaseColor",b.Exposed?new Color(1.48f,.82f,.12f):b.RollCue(b.Me)?new Color(1.9f,.64f,.19f):new Color(3,.12f,.015f));
             inner.enabled=outer.enabled=false;
-            pulse.enabled=b.Backlash && b.Winner<0;
+            pulse.enabled=b.Backlash && !b.EvadedSlam(b.Me) && b.Winner<0;
             if(b.Backlash){
                 float advance=InverseLerp(9,SharedBattle.BacklashAt,age);
                 Circle(pulse,new Vector3(p.x,0,p.z),b.WaveRadius);
                 pulse.widthMultiplier=.17f+.075f*advance;
             }
-            if(b.CatchCue(b.Me) && jaw)
-                jaw.sharedMaterial.SetFloat("_Glow",2.6f+2*Exp(-(age+SharedBattle.GuardWindow)*.32f));
+            if(b.RollCue(b.Me) && jaw)
+                jaw.sharedMaterial.SetFloat("_Glow",2.6f+2*Exp(-(age+SharedBattle.RollLead)*.32f));
             if(b.Exposed)Circle(danger,p,1.85f);
             else if(danger.enabled && b.SweepAttack)
             {
@@ -713,56 +710,10 @@ namespace ChudSelect.Frontend
                 relic.rotation=Quaternion.Euler(0,70*time,0);
             }
         }
-        // The Blender distal cap is 29.98 m along +X, just above the
-        // hinge axis at full closure. Transform its tip onto the animated edge.
-        public void Catch(List<BattleActor> actors)
-        {
-            BattleActor hero=null;
-            if(b.Catching && b.Winner<0)
-                foreach(var actor in actors)if(actor.Id==b.Catcher){hero=actor;break;}
-            if(hero==null){deflect.Clear();return;}
-            float u=b.Age/(float)SharedBattle.ClashDuration;
-            float strain=Sin(u*PI*9)*Sin(u*PI);
-            float repel=SmoothStep(0,1,InverseLerp(.74f,.94f,u));
-            float release=SmoothStep(0,1,InverseLerp(.82f,1,u));
-            // Resist the initial compression, then drive up through the tip.
-            // The regular actor pass restores the root pose every frame.
-            float load=SmoothStep(0,1,InverseLerp(.125f,.24f,u))*(1-repel);
-            float dip=load*(.68f+.15f*strain+.32f*Sin(PI*InverseLerp(.46f,.78f,u)));
-            float lift=Sin(PI*InverseLerp(.74f,1,u));
-            hero.Body.position=hero.Position+Vector3.up*(.15f*lift-.105f*dip);
-            hero.Body.rotation=Quaternion.AngleAxis(11*dip-13*lift,hero.Body.right)*hero.Body.rotation;
-            var point=TitanGrip.Point(hero,strain);
-            var hand=hero.Body.forward;
-            var wrist=new Vector3(b.Side*.78f,b.SweepAttack?.82f:1.46f,.18f)+hand*.52f;
-            wrist.y+=.052f*strain+.32f*repel-.16f*dip;
-            wrist.Normalize();
-            var rot=Quaternion.LookRotation(Vector3.Cross(-wrist,Vector3.up),Vector3.ProjectOnPlane(Vector3.up,wrist));
-            float approach=1-SmoothStep(0,1,InverseLerp(0,.14f,u));
-            var tip=point+wrist*(5.6f*repel+approach*approach*4.7f);
-            // Interpolate the point of contact, never the far end of a 30 m lever.
-            var cap=new Vector3(29.98f,.14f,0);
-            var freeTip=claw.TransformPoint(cap);
-            float free=Max(release,1-SmoothStep(0,1,InverseLerp(0,.09f,u)));
-            var pose=Quaternion.Slerp(rot,claw.rotation,free);
-            claw.SetPositionAndRotation(Vector3.Lerp(tip,freeTip,free)-pose*cap,pose);
-            if(jaw && jaw.sharedMesh.blendShapeCount>0)jaw.SetBlendShapeWeight(0,100-16*release);
-            float fracture=SmoothStep(0,1,InverseLerp(.13f,.34f,u))*(1-release);
-            if(fracture>0){
-                fault.gameObject.SetActive(true);
-                fault.position=hero.Position-Vector3.up*(.29f-.18f*fracture);
-                float extent=.22f+.29f*fracture+.16f*lift;
-                fault.localScale=new Vector3(extent,.41f*fracture,extent);
-                if(finishes.TryGetValue("FaultVotive",out var cracks))cracks.SetFloat("_Glow",.36f+.8f*load+1.3f*lift);
-            }
-            if(hero.Id==b.Me.Id)
-                TitanCamera.Frame(lens,hero,point,claw.position,u,FrontPrefs.Shake);
-            deflect.Sample(u,point,wrist,TitanGrip.Ward(hero),lens,hero.Position);
-        }
         Transform beacon;
         LineRenderer boundary,surge;
         static readonly string[] studyNames={"","Fault Hunter","The Drowned Bell","The Ravenous Choir","Thunder Keep","Red Guillotine","Crown of Winter","The Soul Well","Ash Dancer","The Jade Vein","Black Sun"};
-        static readonly string[] intent={"","Lead eruptions to a foot, then get clear","Jump the tide and reach the bell","Cut down the brood to wound Chuddle","Parry to save the tower or escape to bury the claw","Sidestep the rake and cut the moving pincer","Climb into the bell circle and jump the frost wave","Stand in green to heal, then dodge the grab","Dodge late into gold, then hit Chuddle","Strike the foot marked in green","Lead the swarm into the eruption"};
+        static readonly string[] intent={"","Lead eruptions to a foot, then get clear","Jump the tide and reach the bell","Cut down the brood to wound Chuddle","Roll clear as the tower falls","Sidestep the rake and cut the moving pincer","Climb into the bell circle and jump the frost wave","Stand in green to heal, then dodge the grab","Dodge late into gold, then hit Chuddle","Strike the foot marked in green","Lead the swarm into the eruption"};
         public string StudyName=>studyNames[b.Trial];
         public string StudyHint=>b.AllLegsCut && !b.BridgeDown?"Finish Chuddle  •  Strike the pincers":b.BridgeDown?"Venom ×"+b.BroodCharge+(b.OnTine?"  •  Strike higher for more damage":"  •  Walk up the buried claw"):
             b.Trial==8 && b.CounterUntil>b.HuntTick?"Counter primed  •  Hit Chuddle now":
@@ -878,7 +829,7 @@ namespace ChudSelect.Frontend
         {
             forearm.Pose(claw,shell,b.Side,false,elbow);
             // Only materials owned by this encounter use the sightline cutout.
-            Vector4 focus=new Vector4(feet.x,feet.y+1.06f,feet.z,b.HuntTick>=112 && !b.Catching?(b.BridgeDown?2:1):0);
+            Vector4 focus=new Vector4(feet.x,feet.y+1.06f,feet.z,b.HuntTick>=112?(b.BridgeDown?2:1):0);
             Shader.SetGlobalVector("_TitanSight",focus);
             float bounce=0;
             for(int i=b.Scars.Count-1;i>=0;i--)
@@ -925,7 +876,7 @@ namespace ChudSelect.Frontend
             fracture?.Dispose();
             if(ground)ground.localScale=groundScale;
             foreach(var leg in legs)leg.Dispose();secondArm.Dispose();
-            forearm.Dispose();brood.Dispose();deflect.Dispose();impact.Dispose();
+            forearm.Dispose();brood.Dispose();impact.Dispose();
             ichor.Dispose();
             if(sky)sky.material=priorSky;
             if(lens && arriving){lens.fieldOfView=arrivalField;lens.nearClipPlane=arrivalNear;}
@@ -942,7 +893,7 @@ namespace ChudSelect.Frontend
         void JointGuide(float w,float h)
         {
             var b=battle;
-            if(b.HuntTick<112 || b.Winner>=0 || b.Me.Hp<=0 || b.Catching ||
+            if(b.HuntTick<112 || b.Winner>=0 || b.Me.Hp<=0 ||
                b.Backlash || b.Exposed || b.Strike>0 && b.Age<0 && b.Age>=-50 ||
                b.HookAt>0 && b.HookAge>=-36 && b.HookAge<12)return;
             bool jade=b.Trial==9;
@@ -974,8 +925,8 @@ namespace ChudSelect.Frontend
             Caption(x,h*.48f,148,left?"<  "+label:label+"  >",Gold,14);
         }
         // A hover hint must never mask the champion during an incoming attack.
-        bool UrgentCombatCue=>battle.Titan && (battle.Catching || battle.Backlash ||
-            battle.Strike>0 && battle.Age>=-32 && battle.Age<=8 ||
+        bool UrgentCombatCue=>battle.Titan && (battle.Backlash ||
+            battle.Strike>0 && battle.Age>=-SharedBattle.LockLead && battle.Age<=8 ||
             battle.HookAt>0 && battle.HookAge>=-28 && battle.HookAge<=8 ||
             battle.HookVictim==battle.Me.Id);
         Texture2D huntRose;
@@ -996,14 +947,13 @@ namespace ChudSelect.Frontend
                 if(b.Trial==0 && b.HuntTick>0)Caption(x,45,570,"Strike glowing joints   •   Move into a ledge + Space to climb",Parchment,16);
                 return;
             }
-            bool threatened=b.Strike>0 && b.Age<0 && b.Age>=-32 && b.Danger(b.Me.X,b.Me.Z) && (!b.SweepAttack || Abs(b.Me.Deck+b.Me.Y-b.AimY)<=1.1f);
-            bool reach=Vector2.Distance(new Vector2(b.Me.X,b.Me.Z),new Vector2(b.AimX,b.AimZ))<=6 && Abs(b.Me.Deck-b.AimY)<=2;
+            bool threatened=b.Strike>0 && b.Age<0 && b.Age>=-SharedBattle.LockLead && b.Danger(b.Me.X,b.Me.Z) && (!b.SweepAttack || Abs(b.Me.Deck+b.Me.Y-b.AimY)<=1.1f);
 
             bool hooked=b.HookVictim==b.Me.Id;
             bool hookWarning=b.HookAt>0 && b.HookAge>=-28 && b.HookAge<0;
-            bool crest=b.Backlash && (!b.BridgeDown || (b.Me.Deck+b.Me.Y<=.82f &&
+            bool crest=b.Backlash && !b.EvadedSlam(b.Me) && (!b.BridgeDown || (b.Me.Deck+b.Me.Y<=.82f &&
                 Vector2.Distance(new Vector2(b.Me.X,b.Me.Z),new Vector2(b.AimX,b.AimZ))+.22f>=b.WaveRadius));
-            bool combat=threatened || b.Catching || crest || hooked || hookWarning;
+            bool combat=threatened || crest || hooked || hookWarning;
             bool frenzy=b.FrenzyTick>0;
             Box(x,12,424,41,Brass);
             Box(x,13,422,39,HuntWine);
@@ -1024,29 +974,24 @@ namespace ChudSelect.Frontend
             hunt?.HitHud(w,h);
 
             if(b.Me.Hp<=0)return;
-            bool tower=hookWarning && b.Trial==4 && b.HookMode==3 && b.RuinTick[0]==0;
-            bool inCircle=tower && Vector2.Distance(new Vector2(b.Me.X,b.Me.Z),new Vector2(b.HookTipX,b.HookTipZ))<=5.25f;
-            bool canParry=inCircle && b.Me.Stun<=0 && !b.Me.Protected && !b.Me.Airborne &&
-                b.Me.Y<=.001f && b.Me.Vertical<=0 && b.Me.GuardCooldown==0 && b.Me.GuardTicks==0 &&
-                b.Me.GuardStamina>=-b.HookAge && b.Me.ClashTicks==0;
-            if(!hooked && (canParry && b.HookAge>=-SharedBattle.GuardWindow || !hookWarning && b.CatchCue(b.Me)))
+            bool hookThreat=hookWarning && b.HookMode!=1 && b.HookDanger(b.Me);
+            bool hookNow=hookThreat && b.HookAge>=-SharedBattle.RollLead &&
+                b.CanRoll(b.Me);
+            if(!hooked && (hookNow || b.RollCue(b.Me)))
             {
-                // Both the flash and the shrinking line follow simulation ticks on host and guest.
-                float t=Clamp01(-(tower?b.HookAge:b.Age)/(float)SharedBattle.GuardWindow);
+                float t=Clamp01(-(hookNow?b.HookAge:b.Age)/(float)SharedBattle.RollLead);
                 float y=h*.4f-67;
                 Box(x,y,156,36,Color.Lerp(Gold,Parchment,Pow(t,6)));
                 Box(x+18,y+2,116,32,HuntWine);
                 Label(x-59,y+3,36,"F",HuntWine,21);
-                Caption(x+18,y+6,114,tower?"PARRY NOW":"CATCH NOW",Parchment,16);
+                Caption(x+18,y+6,114,"ROLL NOW",Parchment,16);
                 Box(x,y+36,156*t,3,Parchment);
                 return;
             }
             string goal=hooked?"SPACE    Break free":
-                tower?(!inCircle?"Stay clear of the circle":canParry?"Wait for the parry cue":
-                    b.Me.GuardTicks>0 && b.Me.GuardAge-b.HookAge<=SharedBattle.GuardWindow && b.Me.GuardStamina>=-b.HookAge?"Hold F to parry":"Leave the circle"):
+                threatened?(b.Me.Evading?"Rolling":b.Me.RollCooldown>0?"Sprint clear":b.SweepAttack?"Cross the sweep":"Leave the impact zone"):
                 hookWarning?(b.HookMode==1?"Jump the rake":b.HookMode==2?"Evade the grab":"Clear the crushing claw"):
-                threatened?(!reach?"Move clear":b.Me.GuardCooldown>0?"Guard recovering   •   Dodge":b.Me.GuardTicks>0?"Guard raised":b.Age< -SharedBattle.GuardWindow?"Wait for the flash":"Dodge"):
-                b.Catching?"Claw caught!":crest?"Jump or guard the moving crest":
+                crest?(b.CanRoll(b.Me)?"Jump or roll through the crest":"Jump the crest"):
                 b.BridgeDown?(b.OnTine?"Push higher for a stronger hit":"Walk up the claw or strike its side"):
                 b.Me.Venom>0 && (b.Exposed || b.Age< -64)?"Venom ×"+b.Me.Venom+"   •   Strike Chuddle":
                 b.Exposed?(b.BrokenBrace?"Brace broken   •   Keep attacking":"Strike the claw or flank"):b.Strike==0?(b.HuntTick>=400?"Cleave the brood to charge venom":"Attack the legs   •   Avoid the tower"):

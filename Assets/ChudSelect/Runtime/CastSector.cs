@@ -20,14 +20,14 @@ namespace ChudSelect
             edge.enabled=false;
             edge.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
         }
-        public void Show(bool visible,Vector2 center,Vector2 forward,float radius,float cosine,bool friendly,bool windup)
+        public void Show(bool visible,Vector2 center,Vector2 forward,float radius,float cosine,bool friendly,bool windup,float ground=0)
         {
             edge.enabled=visible;
             if(!visible) return;
             edge.transform.rotation=Quaternion.Euler(90,0,0);
             material.color=friendly?(windup?new Color(.72f,1,.46f):new Color(.24f,.88f,.58f)):new Color(1,.18f,.12f);
             edge.widthMultiplier=windup?.095f:.031f;
-            var origin=new Vector3(center.x,.055f,center.y);
+            var origin=new Vector3(center.x,ground+.055f,center.y);
             float yaw=Mathf.Atan2(forward.x,forward.y);
             float half=Mathf.Acos(cosine);
             edge.SetPosition(0,origin);

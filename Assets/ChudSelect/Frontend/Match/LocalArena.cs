@@ -76,7 +76,7 @@ namespace ChudSelect.Frontend
                     ContactAt=contactTimes[Attempts%contactTimes.Length];
                 }
                 // Anchor the next attack to the player. Do not clear held input, a
-                // jump, an active ability or guard recovery at an automatic boundary.
+                // jump, an active ability or roll recovery at an automatic boundary.
                 if(Me.Hp>0)
                 {
                     Me.Hp=Me.MaxHp;
@@ -97,11 +97,11 @@ namespace ChudSelect.Frontend
             else partner.Controls(0,0,partner.BaseYaw,false,false,false,0,0,false);
             if(DrillTick==ContactAt+1)
             {
-                DrillResult=Me.ClashTicks>0?"BLOCKED":partner.Hits>previousContact?"HIT":partner.Cast==previousCast?"INTERRUPTED":"DODGED";
+                DrillResult=partner.Hits>previousContact?"HIT":partner.Cast==previousCast?"INTERRUPTED":"DODGED";
                 if(Gauntlet)
                 {
                     Attempts++;
-                    if(DrillResult=="BLOCKED" || DrillResult=="DODGED")Defences++;
+                    if(DrillResult=="DODGED")Defences++;
                 }
             }
         }
@@ -243,7 +243,7 @@ namespace ChudSelect.Frontend
                     if(lateExit && d>BeaconRadius && d<BeaconRadius+2.7f)CounterUntil=HuntTick+110;
                 }
                 else if(bait)Pulse(190);
-                if(d<=BeaconRadius && p.Y<1.2f && p.GuardTicks<=0 && Winner<0)Hurt(Claw,p,170);
+                if(d<=BeaconRadius && p.Y<1.2f && !p.Evading && Winner<0)Hurt(Claw,p,170);
             }
             else if(Trial==6)
             {
@@ -265,7 +265,7 @@ namespace ChudSelect.Frontend
                 if(Tide>0 && Abs(d-Tide)<.55f && echoReady<MarkAt)
                 {
                     echoReady=HuntTick;
-                    if(p.Y>.55f || p.GuardTicks>0){Resonance=1;Pulse(95);}
+                    if(p.Y>.55f || p.Evading){Resonance=1;Pulse(95);}
                     else Hurt(Claw,p,110);
                 }
             }
@@ -279,16 +279,31 @@ namespace ChudSelect.Frontend
         public int RelicTick {get;private set;}
         public int BlessingTick {get;private set;}
         public int FrenzyTick {get;private set;}
-        public int Catcher {get;private set;}
-        public bool Catching=>Catcher!=0 && Age>=0 && Age<ClashDuration;
+        // Reserved snapshot field for older presentation probes. A roll never arrests a strike.
+        public int Catcher=>0;
+        int clearOfCrest;
+        // Both masks use roster order on the host and replicas. Closing the slot
+        // of a disconnected ally must not transfer a dodge to another hunter.
+        void ForgetHunter(int i)
+        {
+            int lower=(1<<i)-1;
+            hookMask=(hookMask&lower)|((hookMask>>1)&~lower);
+            clearOfCrest=(clearOfCrest&lower)|((clearOfCrest>>1)&~lower);
+        }
+        public bool EvadedSlam(BattlePlayer p)
+        {
+            int index=Players.IndexOf(p);
+            return index>=0 && (clearOfCrest&(1<<index))!=0;
+        }
+        public bool Catching=>false;
         // Keep the opening stable if a phase change occurs during a combo.
         public bool BrokenBrace=>Trial==0 && Strike>0 && Severed(Side<0?2:3) && CutTick(Side<0?2:3)<Impact;
-        public int ExposureTicks=>(Catcher!=0?ClashDuration:0)+(BrokenBrace?42:0)+
+        public int ExposureTicks=>(BrokenBrace?42:0)+
             (FoldsDown?202:FrenzyTick>0 && FrenzyTick<=Impact?92:RelicTick>0 && RelicTick<=Impact?105:120);
         // A committed vertical strike creates a short ramp. Never rotate a sweep.
         public bool FoldsDown=>Trial==3 || Trial==0 && Strike>0 && !SweepAttack;
         // Distances follow the longitudinal sections of Claw/build.py.
-        public bool BridgeDown=>FoldsDown && Exposed && Age>=(Catcher!=0?ClashDuration:0)+16;
+        public bool BridgeDown=>FoldsDown && Exposed && Age>=16;
         public bool OnTine=>Me.RidingTine;
         bool WalkTine(BattlePlayer p)
         {
@@ -312,7 +327,7 @@ namespace ChudSelect.Frontend
         public float AimX {get;private set;}=-23;
         public float AimZ {get;private set;}=13;
         public int Age=>HuntTick-Impact;
-        public const int GuardWindow=20;
+        public const int LockLead=44,RollLead=16;
         public int Pattern {get;private set;}
         public float Heading {get;private set;}
         public float SweepWidth {get;private set;}=3.6f;
@@ -387,7 +402,6 @@ namespace ChudSelect.Frontend
             foreach(var p in Players)
             {
                 if(p.Build==null)continue;
-                p.GuardAge=p.GuardTicks>0?Min(GuardWindow+1,p.GuardAge+1):0;
                 p.Threat=p.Threat*.996f+Max(0,p.Damage-p.LastThreatDamage);
                 p.LastThreatDamage=p.Damage;
                 float dx=p.X-p.LastX,dz=p.Z-p.LastZ;
@@ -424,16 +438,13 @@ namespace ChudSelect.Frontend
             else if(Strike==1 && target.Threat<18 && Length(target.RunX,target.RunZ)<.09f)Pattern=0;
             else
             {
-                // Dive across a sprint or a firing position. Punish habitual
-                // guards by delaying the release rather than shortening the tell.
+                // Read sustained movement before committing. Never retarget after lock.
                 float pace=Length(target.RunX,target.RunZ);
                 bool dive=pace>.085f || target.Deck>0;
                 if(Strike==1)Pattern=dive?3:target.EvadeX>0?2:1;
-                else if(Strike==2 && target.LastCatch)Pattern=dive?3:1;
                 else if(dive && Pattern!=3)Pattern=3;
                 else if(Pattern==1 || Pattern==3)Pattern=target.EvadeX<0?2:0;
-                else Pattern=target.GuardAge>0 || pace>.045f?3:1;
-                if(target.GuardAge>0 || target.LastCatch)windup+=14;
+                else Pattern=pace>.045f?3:1;
                 // Fit the next cut to the runner's route and last evasive step.
                 // Quantize here so simulation and remote warning use the same plane.
                 float leadX=target.RunX*28+target.EvadeX;
@@ -485,7 +496,7 @@ namespace ChudSelect.Frontend
             // below a roof. Do not redirect a gable strike to the choir.
             AimY=SweepAttack || target.Deck>WalkingFloor(target.X,target.Z)+.35f
                 ?target.Deck:WalkingFloor(AimX,AimZ);
-            if(Age==-32)
+            if(Age==-LockLead)
             {
                 target.LockX=target.X;
                 target.LockZ=target.Z;
@@ -496,7 +507,6 @@ namespace ChudSelect.Frontend
             foreach(var p in Players)
             {
                 if(p.Id!=TargetId)continue;
-                p.LastCatch=Catching;
                 p.EvadeX=.5f*p.EvadeX+.5f*Clamp(p.X-p.LockX,5);
                 p.EvadeZ=.5f*p.EvadeZ+.5f*Clamp(p.Z-p.LockZ,5);
             }
@@ -520,7 +530,7 @@ namespace ChudSelect.Frontend
                     if(HuntTick-RuinTick[i]!=StoneTime(j))continue;
                     foreach(var p in Players)
                     {
-                        if(p.Build==null || p.Hp<=0 || p.GuardTicks>0 || p.Deck+p.Y>1.2f)continue;
+                        if(p.Build==null || p.Hp<=0 || p.Evading || p.Deck+p.Y>1.2f)continue;
                         if(Length(p.X-StoneX(i,j),p.Z-StoneZ(i,j))<=1.6f)Hurt(Claw,p,92);
                     }
                 }
@@ -546,7 +556,7 @@ namespace ChudSelect.Frontend
 
         public int Side=>Pattern==2?-1:Pattern==0 && Strike>0?1:Strike%2==0?-1:1;
         public bool SweepAttack=>Pattern==0 || Pattern==2;
-        public bool Exposed=>Titan && Strike>0 && Age>=0 && !Catching && Age<ExposureTicks;
+        public bool Exposed=>Titan && Strike>0 && Age>=0 && Age<ExposureTicks;
         public bool Danger(float x,float z)
         {
             float dx=x-AimX,dz=z-AimZ;
@@ -576,8 +586,9 @@ namespace ChudSelect.Frontend
             for(int i=0;i<5;i++)
             {
                 bool hook=i==4;
-                int side=(i&1)==0?-1:1;
-                float stride=(float)Sin((Severed(i)?cuts[i]:HuntTick)*.009+i*1.9);
+                // Keep planted talons anchored. The weight shift occurs only while lifted.
+                float stride=JointLift(i)*.24f*(i%2==0?-1:1);
+                int side=i%2==0?-1:1;
                 var q=Limbs[i];
                 if(q==null)q=Limbs[i]=new BattlePlayer {Id=-301-i,Team=1,Champion="joint",Name="Chuddle",MaxHp=9999};
                 q.X=hook?HookTipX:side*(i<2?11.85f+.6f*stride:40+stride);
@@ -596,11 +607,10 @@ namespace ChudSelect.Frontend
                     {
                         if(p.Build==null || p.Hp<=0 || p.Y>1 || Abs(p.Deck-q.Deck)>2 ||
                             Length(p.X-q.X,p.Z-q.Z)>3.9f)continue;
-                        if(p.GuardTicks>0 && p.GuardAge<=GuardWindow)Hurt(p,Claw,82,slot:0,titanCounter:true);
-                        else Hurt(Claw,p,p.GuardTicks>0?71:310);
+                        if(!p.Evading)Hurt(Claw,p,310);
                     }
                 }
-                q.Hp=(hook?HookAt>0 && HookAge>=-9 && HookAge<=48:HuntTick>=132 && q.Y<2 && (StompIn(i)<=0 || StompIn(i)>LiftTicks-15)) && Winner<0?9999:0;
+                q.Hp=(hook?HookAt>0 && HookAge>=-9 && HookAge<=48:HuntTick>=132+i*9 && q.Y<2 && (StompIn(i)<=0 || StompIn(i)>LiftTicks-15)) && Winner<0?9999:0;
                 q.Flash=party.IsHost?Down(q.Flash):((jointLights>>(3*i))&7)/38f;
             }
         }
@@ -635,11 +645,11 @@ namespace ChudSelect.Frontend
                 if(direct && ++wounds[i]==3)
                 {
                     // Finish a joint across multiple openings, even with different hunters.
-                    // Keep committed blows and guard windows intact. Delay the next tell.
+                    // Keep committed blows and roll windows intact. Delay the next tell.
                     cuts[i]=HuntTick;soreness[i]=0;
                     limb.Hp=limb.Y=0;
                     amount+=85;
-                    if(Strike>0 && Age< -32)Impact+=36;
+                    if(Strike>0 && Age< -LockLead)Impact+=36;
                     nextHunt=Max(nextHunt,HuntTick+88);
                 }
                 // The outer pair already carries a higher base damage factor.
@@ -676,12 +686,15 @@ namespace ChudSelect.Frontend
         }
         public float HookTipX=>HookX+HookDX*HookPath;
         public float HookTipZ=>HookZ+HookDZ*HookPath;
+        public float HookRadius=>HookMode==3?5.25f:2.65f;
+        public bool HookDanger(BattlePlayer p)=>Length(p.X-HookTipX,p.Z-HookTipZ)<=HookRadius &&
+            (HookMode==3 || Abs(p.Deck+p.Y-HookDeck)<=1.1f && !BehindStone(p.X,p.Z,HookTipX,HookTipZ));
         int nextHunt,hookMask;
         int hookTarget;
         void CrossHunt()
         {
             if((Strike==0 && Trial==0) || Winner>=0)return;
-            if(HuntTick>=nextHunt && !Catching && Exposed && Age>18)
+            if(HuntTick>=nextHunt && Exposed && Age>18)
             {
                 BattlePlayer prey=null;
                 float best=-999;
@@ -689,7 +702,7 @@ namespace ChudSelect.Frontend
                 {
                     if(p.Build==null || p.Hp<=0)continue;
                     // Early solo: reserve an uninterrupted opportunity to learn
-                    // the catch unless the hunter attacks first.
+                    // the recovery unless the hunter attacks first.
                     if(Strike==1 && Players.Count==2 && p.Threat<95)continue;
                     float score=p.Threat*.25f+(p.Deck>5?120:0)+(p.Id!=TargetId?90:0)+p.Deck*5;
                     if(score>best){prey=p;best=score;}
@@ -698,13 +711,8 @@ namespace ChudSelect.Frontend
                 {
                     hookTarget=prey.Id;HookSide=-Side;
                     HookMode=prey.Deck>2?3:
-                        Length(prey.RunX,prey.RunZ)>.048f || prey.GuardAge>0?1:2;
-                    // Remember the defender, even if another hunter drew the
-                    // pincer. Change the next read once, before showing its tell.
-                    int parried=prey.ParriedHook;
-                    prey.ParriedHook=0;
-                    if(HookMode==parried && HookMode!=3)HookMode=3-HookMode;
-                    HookAt=HuntTick+(FrenzyTick>0?53:73)+(parried==3 && HookMode==3?14:0);
+                        Length(prey.RunX,prey.RunZ)>.048f?1:2;
+                    HookAt=HuntTick+(FrenzyTick>0?53:73);
                     nextHunt=HuntTick+(FrenzyTick>0?181:RelicTick>0?219:267);
                     hookMask=0;HookVictim=0;
                 }
@@ -744,51 +752,29 @@ namespace ChudSelect.Frontend
             {
                 var p=Players.Find(a=>a.Id==HookVictim);
                 if(p==null || p.Hp<=0 || HookAge>=36){HookVictim=0;return;}
-                if(p.Jump){p.Jump=false;HookVictim=0;return;}
+                if(p.Jump || p.Evading){p.Jump=false;HookVictim=0;return;}
                 p.X=x;p.Z=z;BoundCourt(p);
                 return;
             }
             if(HookAge>(HookMode==1?40:0))return;
-            const float crusherRadius=5.25f;
             if(HookMode==3)
             {
-                // A timed counter saves the roof and everybody beneath the
-                // blow, independent of where the defender sits in party order.
-                foreach(var p in Players)
-                    if(p.Build!=null && p.Hp>0 && !p.Protected &&
-                       p.GuardTicks>0 && p.GuardAge<=GuardWindow && Length(p.X-x,p.Z-z)<=crusherRadius)
-                    {
-                        ParryHook(p);
-                        return;
-                    }
                 bool sacrifice=Trial==4 && RuinTick[0]==0;
-                Crater(x,z,crusherRadius);
-                if(sacrifice && Length(Me.X-x,Me.Z-z)>crusherRadius)Pulse(320);
+                Crater(x,z,HookRadius);
+                if(sacrifice && Length(Me.X-x,Me.Z-z)>HookRadius)Pulse(320);
             }
-            else if(HookMode==1 && HookAge%6==0 && (Trial!=5 || HookAge>=24))Crater(x,z,2.65f);
+            else if(HookMode==1 && HookAge%6==0 && (Trial!=5 || HookAge>=24))Crater(x,z,HookRadius);
             for(int i=0;i<Players.Count;i++)
             {
                 var p=Players[i];
-                if((hookMask&(1<<i))!=0 || p.Build==null || p.Hp<=0 || p.Protected)continue;
-                if(Length(p.X-x,p.Z-z)>(HookMode==3?crusherRadius:2.65f))continue;
-                if(HookMode!=3 && (Abs(p.Deck+p.Y-HookDeck)>1.1f || BehindStone(p.X,p.Z,x,z)))continue;
+                if((hookMask&(1<<i))!=0 || p.Build==null || p.Hp<=0 || (p.Protected && !p.Evading))continue;
+                if(!HookDanger(p))continue;
                 hookMask|=1<<i;
-                if(p.GuardTicks>0)
-                {
-                    if(p.GuardAge<=GuardWindow){ParryHook(p);return;}
-                    Hurt(Claw,p,55);
-                    HookAt=HuntTick-49;return;
-                }
+                if(p.Evading)continue;
                 Hurt(Claw,p,HookMode==3?280:HookMode==1?210:145);
                 if(HookMode==2 && p.Hp>0){HookVictim=p.Id;break;}
                 if(Winner>=0)return;
             }
-        }
-        void ParryHook(BattlePlayer defender)
-        {
-            defender.ParriedHook=HookMode;
-            Hurt(defender,Claw,70,slot:0,titanCounter:true);
-            HookAt=HuntTick-49;
         }
         void TickTitan()
         {
@@ -819,32 +805,12 @@ namespace ChudSelect.Frontend
             }
             if(Age>=(Strike==0?94:ExposureTicks+29))
             {
-                Strike++;Catcher=0;
+                Strike++;
                 PlanStrike();
             }
-            if(Strike>0 && Age<=-32)Predict();
-            // One physical pincer. The nearest eligible defender catches for everyone.
-            // Reuse the normal stamina, cancellation, cooldown and clash snapshots.
-            if(Age==0 && Strike>0)
-            {
-                BattlePlayer defender=null;
-                float closest=float.MaxValue;
-                foreach(var p in Players)
-                {
-                    if(p.Build==null || p.Hp<=0 || p.GuardTicks<=0 || p.GuardAge>GuardWindow || Abs(p.Deck-AimY)>2 || !Danger(p.X,p.Z))continue;
-                    float distance=Length(p.X-AimX,p.Z-AimZ);
-                    if(distance>=closest || distance>6)continue;
-                    defender=p;closest=distance;
-                }
-                if(defender!=null && BlockContact(Claw,defender))
-                {
-                    Catcher=defender.Id;
-                    AimX=defender.X;AimZ=defender.Z;AimY=defender.Deck;
-                    Hurt(defender,Claw,70,slot:0,titanCounter:true);
-                }
-            }
+            if(Strike>0 && Age<=-LockLead)Predict();
             if(Age==0 && Strike>0)RememberImpact();
-            if(Age==0 && !Catching)
+            if(Age==0)
             {
                 if(FoldsDown && Strike>0)
                 {
@@ -875,12 +841,17 @@ namespace ChudSelect.Frontend
                 // Move the melee contact point along the back of the claw.
                 Claw.X=Me.X+Side*.65f;Claw.Z=AimZ;Claw.Deck=Me.Deck;
             }
-            if(Age!=0 || Catching)return;
+            if(Age!=0)return;
+            clearOfCrest=0;
             foreach(var p in Players)
             {
-                if(p.Build==null || p.Hp<=0 || !Danger(p.X,p.Z))continue;
-                if(SweepAttack && Abs(p.Deck+p.Y-AimY)>1.1f)continue;
-                Hurt(Claw,p,p.GuardTicks>0?185:SweepAttack?430:605);
+                if(p.Build==null || p.Hp<=0)continue;
+                // An outward roll can leave the imprint before contact. Its own crest
+                // would otherwise punish the correct dodge during forced recovery.
+                bool direct=Danger(p.X,p.Z) && (!SweepAttack || Abs(p.Deck+p.Y-AimY)<=1.1f);
+                if(p.Evading && (direct || Length(p.X-AimX,p.Z-AimZ)<=OuterRadius))
+                    clearOfCrest|=1<<Players.IndexOf(p);
+                else if(direct)Hurt(Claw,p,SweepAttack?430:605);
             }
         }
 
@@ -989,24 +960,20 @@ namespace ChudSelect.Frontend
                 q.Flash=Down(q.Flash);q.Slow=Down(q.Slow);q.Stun=Down(q.Stun);q.Bind.Advance();
                 if(q.Burn>0){q.Burn=Down(q.Burn);Hurt(q.FireFrom,q,45*Dt,false);}
                 if(q.Hp<=0)continue;
-                if(AdvanceLaunch(q) || q.Stun>0 || q.RootTicks>0 || Catching)
+                if(AdvanceLaunch(q) || q.Stun>0 || q.RootTicks>0)
                 {
                     q.Bite=0;continue;
                 }
                 if(q.Bite>0)
                 {
-                    // Facing locks during the tell. Jump, sidestep, guard or interrupt.
+                    // Facing locks during the tell. Jump, sidestep, roll or interrupt.
                     if(--q.Bite!=0)continue;
                     q.Bite=-55;
                     foreach(var p in Players)
                     {
                         if(p.Build==null || p.Hp<=0 || Abs(p.Deck+p.Y-WalkingFloor(q.X,q.Z))>.74f || !HitArea(p,q.X,q.Z,q.Yaw,2.15f,.48f))continue;
-                        if(p.GuardTicks>0)
-                        {
-                            Hurt(p,q,q.Hp,titanCounter:true);
-                            Hurt(p,Claw,35,slot:0,titanCounter:true);
-                        }
-                        else Hurt(q,p,52);
+                        if(p.Evading)continue;
+                        Hurt(q,p,52);
                         break;
                     }
                     continue;
@@ -1067,7 +1034,7 @@ namespace ChudSelect.Frontend
             output.Write(HuntTick);
             foreach(var tick in RuinTick)output.Write((byte)(tick==0?0:Min(255,1+HuntTick-tick)));
             foreach(var p in Players)if(p.Build!=null)Coord(p.Deck);
-            output.Write(Catcher);output.Write(BlessingTick);output.Write(Impact);output.Write(Strike);
+            output.Write(clearOfCrest);output.Write(BlessingTick);output.Write(Impact);output.Write(Strike);
             output.Write(RelicTick);output.Write(FrenzyTick);
             output.Write((short)Round(AimX*100));output.Write((short)Round(AimZ*100));
             // Five hunters, six brood slots. Flash <= .18 occupies the low five bits.
@@ -1114,7 +1081,7 @@ namespace ChudSelect.Frontend
                 RuinTick[i]=age==0?0:HuntTick-age+1;
             }
             foreach(var p in Players)if(p.Build!=null)p.Deck=r.ReadInt16()*.01f;
-            Catcher=r.ReadInt32();BlessingTick=r.ReadInt32();Impact=r.ReadInt32();Strike=r.ReadInt32();
+            clearOfCrest=r.ReadInt32();BlessingTick=r.ReadInt32();Impact=r.ReadInt32();Strike=r.ReadInt32();
             RelicTick=r.ReadInt32();FrenzyTick=r.ReadInt32();
             AimX=r.ReadInt16()*.01f;AimZ=r.ReadInt16()*.01f;
             Claw.Deck=Exposed?AimY:0;
@@ -1140,10 +1107,10 @@ namespace ChudSelect.Frontend
 {
     public sealed partial class SharedBattle
     {
-        // A successful catch protects the entire party from the second hit.
-        // Players may also cross inside the ring, leap it or spend guard.
+        // The crest reaches the end of a roll just as its recovery ends.
+        // Crossing the hammer itself safely clears its wake for that hunter.
         public const int BacklashAt=58;
-        public bool Backlash=>Titan && Strike>0 && Catcher==0 && Age>=9 && Age<=BacklashAt;
+        public bool Backlash=>Titan && Strike>0 && Age>=9 && Age<=BacklashAt;
         public float InnerRadius=>SweepAttack?3.8f:6;
         public float OuterRadius=>SweepAttack?9:13;
         public float WaveRadius=>OuterRadius-(OuterRadius-InnerRadius)*(Age-9)/(BacklashAt-9);
@@ -1155,19 +1122,18 @@ namespace ChudSelect.Frontend
             if(Age==9){waveDistance.Clear();crossedWave.Clear();}
             foreach(var p in Players)
             {
-                if(p.Build==null || p.Hp<=0 || crossedWave.Contains(p.Id))continue;
+                if(p.Build==null || p.Hp<=0 || EvadedSlam(p) || crossedWave.Contains(p.Id))continue;
                 float delta=Length(p.X-AimX,p.Z-AimZ)-WaveRadius;
                 bool crossed=waveDistance.TryGetValue(p.Id,out float prev) && (prev<0)!=(delta<0);
                 waveDistance[p.Id]=delta;
                 if(!crossed && System.Math.Abs(delta)>.22f)continue;
                 crossedWave.Add(p.Id);
-                if(p.Deck+p.Y>.82f || p.GuardTicks>0 || BehindStone(p.X,p.Z,AimX,AimZ))continue;
+                if(p.Deck+p.Y>.82f || p.Evading || BehindStone(p.X,p.Z,AimX,AimZ))continue;
                 Hurt(Claw,p,SweepAttack?110:155);
             }
         }
-        public bool CatchCue(BattlePlayer p)=>Strike>0 && Winner<0 && Age<0 && Age>=-GuardWindow &&
-            p.Hp>0 && p.Stun<=0 && !p.Protected && !p.Airborne && p.Y<=.001f && p.Vertical<=0 &&
-            p.GuardCooldown==0 && p.GuardStamina>0 && p.GuardTicks==0 && p.ClashTicks==0 &&
-            Danger(p.X,p.Z) && System.Math.Abs(p.Deck-AimY)<=2 && Length(p.X-AimX,p.Z-AimZ)<=6;
+        public bool RollCue(BattlePlayer p)=>Strike>0 && Winner<0 && Age<0 && Age>=-RollLead &&
+            CanRoll(p) && Danger(p.X,p.Z) &&
+            (!SweepAttack || System.Math.Abs(p.Deck-AimY)<=1.1f);
     }
 }

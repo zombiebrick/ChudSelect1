@@ -104,8 +104,8 @@ namespace ChudSelect
         // Display accepted melee events without advancing the host's ability clocks.
         internal void SampleMelee(bool slash,bool bite,bool interrupted)
         {
-            Down(ref Whip);Down(ref Attack);
-            if(BitePending>0)BitePending--;
+            Down(ref Whip);Down(ref Attack);Down(ref Feedback);Down(ref Miss);
+            if(BitePending>0){TrackBite(Facing);BitePending=Mathf.Max(1,BitePending-1);}
             if(interrupted){Attack=Whip=0;BitePending=0;return;}
             if(bite)Chomp();
             else if(slash)
@@ -230,6 +230,37 @@ namespace ChudSelect
                 t.Infect(this,tip?2:1);
             }
         }
+        void TrackBite(Vector2 direction)
+        {
+            BiteOrigin=Position;
+            if(direction.sqrMagnitude>.0001f)BiteFacing=direction.normalized;
+        }
+
+        // The display copy has one presentation target. Only the host may
+        // confirm a hit and its stack count. No damage simulation here.
+        internal void ShowBite(bool pending,int contact,float range)
+        {
+            if(Attack<=0 || Targets.Length==0)return;
+            if(pending)
+            {
+                TrackBite(Facing);
+                BitePending=Mathf.Max(1,BitePending);
+                Attack=Mathf.Max(Attack,.15f);
+                return;
+            }
+            if(BitePending<=0)return;
+            TrackBite(Facing);
+            BitePending=0;
+            Attack=.145f;
+            if(contact<=0){Miss=.48f;return;}
+            Hits++;
+            LastSkill="Chomp";
+            Feedback=.46f;
+            ChompTarget=0;
+            ChompStacks=Mathf.Clamp(contact-1,0,3);
+            Targets[0].Position=BiteOrigin+BiteFacing*(range*.79f);
+        }
+
         void ResolveBite()
         {
             for(int i=0;i<Targets.Length;i++)
@@ -258,6 +289,22 @@ namespace ChudSelect
             AutoDelay=Max(AutoDelay,Attack);
             Q=N.Rush>0?.5f:3.5f;
         }
+        public bool BeginRoll()
+        {
+            if(Jump>0 || Invincible || AirDive || Slamming || Erupt>0 || N.Channel+N.Drag>0 ||
+                Whip>0 || Attack>0 && BitePending<=3)return false;
+            buffered=Skill.None;
+            BitePending=0;
+            Attack=0;
+            return true;
+        }
+
+        public void RollStep(Vector2 facing,float distance)
+        {
+            Step(new InputFrame{Forward=facing});
+            Move(facing*distance);
+        }
+
         void Move(Vector2 delta) => Position=Vector2.ClampMagnitude(Position+delta,Boundary);
         void BeginAirDive(InputFrame input)
         {
@@ -414,7 +461,7 @@ namespace ChudSelect
             if(BitePending>0)
             {
                 if(input.Interrupted) { BitePending=0; Attack=0; }
-                else if(--BitePending==0) ResolveBite();
+                else {TrackBite(input.Forward);if(--BitePending==0) ResolveBite();}
             }
             bool lighting=N.Drag>0, channel=N.Channel>0;
             if(N.Step(Dt,input.Confirm || input.Cast==Skill.Light,input.Interrupted,

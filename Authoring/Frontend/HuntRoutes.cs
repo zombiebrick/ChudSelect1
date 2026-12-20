@@ -15,7 +15,7 @@ class HuntRoutes
         }
         if(args.Length==1 && args[0]=="studies")
         {
-            Console.WriteLine("study hero result seconds hp bossHp marks scars counters peakBrood kills maxKillsInTick maxCharge spent");
+            Console.WriteLine("study hero result seconds hp bossHp marks scars slamDodges peakBrood kills maxKillsInTick maxCharge spent");
             foreach(string hero in PartySession.Heroes)ClawRun(hero);
             for(int trial=1;trial<=10;trial++)
                 foreach(string id in PartySession.Heroes)Study(id,trial);
@@ -25,14 +25,14 @@ class HuntRoutes
         {
             // Pair the same champion, route origin and defensive timing. Only
             // the decision to switch away from an unavailable leg differs.
-            Console.WriteLine("hero route result seconds firstHitTick preTowerDamage hp bossHp rakes grabs crushers counters maxDeck startLeg guardLead");
+            Console.WriteLine("hero route result seconds firstHitTick preTowerDamage hp bossHp rakes grabs crushers slamDodges maxDeck startLeg rollLead");
             foreach(string id in PartySession.Heroes)
                 foreach(int start in new[]{0,1})
                     foreach(int lead in new[]{4,8,11,16,20})
                         foreach(string route in new[]{"duel","switch"})Run(id,route,start,lead,true);
             return;
         }
-        Console.WriteLine("hero route result seconds firstHitTick preTowerDamage hp bossHp rakes grabs crushers counters maxDeck");
+        Console.WriteLine("hero route result seconds firstHitTick preTowerDamage hp bossHp rakes grabs crushers slamDodges maxDeck");
         foreach(string id in PartySession.Heroes)
             foreach(string route in new[]{"primary","duel","roofs","switch"})Run(id,route);
     }
@@ -83,7 +83,7 @@ class HuntRoutes
                     p.Deck!=b.WalkingFloor(p.X,p.Z))fail("invalid entry");
                 for(int n=0;b.EnteringCourt && n<600;n++)b.Step(1f/60,0,0,0,false,false,false,0);
                 if(b.EnteringCourt || b.HuntTick!=112)fail("failed handoff");
-                int ticks=0,kills=0,peak=0,burst=0,charge=0,spent=0,catches=0;
+                int ticks=0,kills=0,peak=0,burst=0,charge=0,spent=0,dodges=0;
                 bool last=false;
                 var alive=new bool[b.Brood.Length];
                 while(b.Winner<0 && ticks++<7200)
@@ -119,21 +119,21 @@ class HuntRoutes
                     float r=(float)Sqrt(dx*dx+dz*dz);
                     bool moving=r>(objective?.25f:1.35f);
                     // Estimate the crossing from current distance and speed.
-                    // Guard the centre immediately if the hunter arrives early.
+                    // Pulse F for one tick. A held input cannot start another roll.
                     bool wave=trial==2 && b.MarkCount>0 && b.Resonance==0 && b.TrialAge>=15;
-                    bool guard=b.Strike>0 && b.Age<0 && b.Age>=-11 && b.Danger(p.X,p.Z)
-                        || trial!=4 && b.HookAt>0 && b.HookAge<0 && b.HookAge>=-9
-                        || wave && Abs(r-b.Tide)<1.8f;
+                    bool roll=p.RollCooldown==0 && (b.Strike>0 && b.Age==-11 && b.Danger(p.X,p.Z)
+                        || trial!=4 && b.HookAt>0 && b.HookAge==-9
+                        || wave && Abs(r-b.Tide)<1.8f && b.TrialAge%5==0);
                     bool jump=b.HookVictim==p.Id || trial==1 && b.TrialAge==39
                         || wave && r>b.Tide+2 && r<b.Tide+6;
-                    bool attack=!objective && target!=null && r<3 && !guard;
+                    bool attack=!objective && target!=null && r<3 && !roll;
                     int skill=attack && p.Cd[1]<=0 && ticks%15==0?1:0;
                     attack=attack && skill==0 && ticks%32<27;
                     int before=b.BroodCharge;
                     b.Step(1f/60,moving?dx/r:0,moving?dz/r:0,(float)(Atan2(dx,dz)*180/PI),
-                        attack,moving,jump,skill,click:attack&&!last,guard:guard);
+                        attack,moving,jump,skill,click:attack&&!last,guard:roll);
                     last=attack;
-                    if(b.Age==0 && b.Catching)catches++;
+                    if(b.Age==0 && b.EvadedSlam(p))dodges++;
                     if(b.BroodCharge<before)spent++;
                     charge=Max(charge,b.BroodCharge);
                     int count=0,priorKills=kills;
@@ -179,7 +179,7 @@ class HuntRoutes
                 }
                 if(b.MarkCount<1 || b.Winner<0)fail("no result");
                 if(trial==3 && (burst<2 || charge!=3 || spent==0))fail("missing multi-kill, full charge or discharge");
-                Console.WriteLine($"{trial} {id} {(b.Winner==0?"won":"lost")} {ticks/60f:0.0} {p.Hp:0} {b.Claw.Hp:0} {b.MarkCount} {b.Scars.Count} {catches} {peak} {kills} {burst} {charge} {spent}");
+                Console.WriteLine($"{trial} {id} {(b.Winner==0?"won":"lost")} {ticks/60f:0.0} {p.Hp:0} {b.Claw.Hp:0} {b.MarkCount} {b.Scars.Count} {dodges} {peak} {kills} {burst} {charge} {spent}");
             }
         }
     }
@@ -197,7 +197,7 @@ class HuntRoutes
             {
                 var p=b.Me;
                 if(!b.Ready || p.Champion!=id)throw new Exception("Invalid solo setup");
-                int first=-1,tick=0,grab=0,guarded=0,prev=0,held=0,leg=route=="roofs"?2:start;
+                int first=-1,tick=0,grab=0,dodges=0,prev=0,held=0,leg=route=="roofs"?2:start;
                 int cut=0,wounds=0;
                 float pre=0,height=0;int rake=0,crush=0;
                 bool approach=route=="roofs",last=false;
@@ -228,16 +228,16 @@ class HuntRoutes
                     float r=(float)Sqrt(dx*dx+dz*dz);
                     float yaw=(float)(Atan2(dx,dz)*180/PI);
                     bool primary=route=="primary";
-                    bool threat=b.Strike>0 && b.Age<0 && b.Age>=-lead && b.Danger(p.X,p.Z);
-                    bool danger=b.HookAt>0 && b.HookAge<0 && b.HookAge>=-9;
-                    bool guard=!primary && (threat || danger || b.Backlash && Abs(b.WaveRadius-Sqrt(Pow(p.X-b.AimX,2)+Pow(p.Z-b.AimZ,2)))<.9);
+                    bool threat=b.Strike>0 && b.Age==-lead && b.Danger(p.X,p.Z);
+                    bool danger=b.HookAt>0 && b.HookAge==-9;
+                    bool roll=!primary && p.RollCooldown==0 && (threat || danger || b.Backlash && !b.EvadedSlam(p) && tick%3==0 && Abs(b.WaveRadius-Sqrt(Pow(p.X-b.AimX,2)+Pow(p.Z-b.AimZ,2)))<.9);
                     bool moving=r>(approach?.22f:1.4f);
                     bool inRange=q!=p && !approach && r<3 && q.Hp>0;
                     int skill=0;
-                    if(!primary && !guard && inRange && tick%15==0 && p.Cd[1]<=0)skill=1;
-                    bool attack=!guard && inRange && skill==0 && (primary || tick%32<27);
+                    if(!primary && !roll && inRange && tick%15==0 && p.Cd[1]<=0)skill=1;
+                    bool attack=!roll && inRange && skill==0 && (primary || tick%32<27);
                     bool leap=!primary && held>=9;
-                    b.Step(1f/60,moving?dx/r:0,moving?dz/r:0,yaw,attack,moving,leap,skill,click:attack&&!last,guard:guard);
+                    b.Step(1f/60,moving?dx/r:0,moving?dz/r:0,yaw,attack,moving,leap,skill,click:attack&&!last,guard:roll);
                     if(route=="sever")
                     {
                         int stage=b.Wound(leg);
@@ -267,10 +267,10 @@ class HuntRoutes
                     if(b.HookAt>0 && b.HookAt!=prev){prev=b.HookAt;if(b.HookMode==1)rake++;if(b.HookMode==3)crush++;}
                     held=b.HookVictim==p.Id?held+1:0;
                     if(held==1)grab++;
-                    if(b.Age==0 && b.Catching)guarded++;
+                    if(b.Age==0 && b.EvadedSlam(p))dodges++;
                 }
                 if(route=="sever")throw new Exception($"{id} ended at {b.HuntTick}, wounds={wounds}, cut={cut}, winner={b.Winner}");
-                Console.WriteLine($"{id} {route} {(b.Winner==0?"won":b.Winner==1?"lost":"timeout")} {tick/60f:0.0} {first} {pre:0} {p.Hp:0} {b.Claw.Hp:0} {rake} {grab} {crush} {guarded} {height:0.0}"+(compare?$" {start} {lead}":""));
+                Console.WriteLine($"{id} {route} {(b.Winner==0?"won":b.Winner==1?"lost":"timeout")} {tick/60f:0.0} {first} {pre:0} {p.Hp:0} {b.Claw.Hp:0} {rake} {grab} {crush} {dodges} {height:0.0}"+(compare?$" {start} {lead}":""));
             }
         }
     }

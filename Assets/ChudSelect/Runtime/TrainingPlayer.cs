@@ -24,6 +24,9 @@ namespace ChudSelect
         [System.NonSerialized] public float testYaw;
 #endif
         CharacterController motor;
+        Frontend.RollPose roll;
+        readonly Frontend.BattlePlayer dodge=new Frontend.BattlePlayer{Hp=1,Champion="rat"};
+        bool rollPressed;
         float normalHeight,normalRadius,stance;
         Vector3 normalCenter;
         bool lowCapsule,previousCrouch;
@@ -71,6 +74,7 @@ namespace ChudSelect
             dummyScale=dummy.localScale;
             dummyOrigin=dummy.position;
             skin=model.GetComponentInChildren<SkinnedMeshRenderer>();
+            roll=new Frontend.RollPose(model.transform,"rat");
             tail=new RatTail(model);
             actions=new RatActions(model,clips);
             smoke=new RatSmoke(model);
@@ -89,6 +93,7 @@ namespace ChudSelect
 
         void OnDisable()
         {
+            roll?.Restore();
             if(motor) SetCapsule(false);
             swing?.Dispose();
             statuses?.Dispose();
@@ -112,6 +117,9 @@ namespace ChudSelect
 
         public void ResetTraining()
         {
+            roll?.Restore();
+            dodge.RollTicks=dodge.RollCooldown=0;
+            rollPressed=false;
             tail.Reset();
             swing.Reset();
             SetCapsule(false);
@@ -177,7 +185,8 @@ namespace ChudSelect
                 move=new Vector2(Key(KeyCode.D)-Key(KeyCode.A),Key(KeyCode.W)-Key(KeyCode.S));
                 input.Crouch=Input.GetKey(KeyCode.X) || Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
                 input.Jump|=Input.GetKeyDown(KeyCode.Space);
-                input.Attack=Input.GetMouseButton(0)||Input.GetKey(KeyCode.F);
+                input.Attack=Input.GetMouseButton(0);
+                rollPressed|=Input.GetKeyDown(KeyCode.F);
                 input.Sprint=Input.GetKey(KeyCode.LeftShift)||Input.GetKey(KeyCode.RightShift);
                 input.Confirm|=click && Kit.N.Drag>0;
                 cast=Input.GetKeyDown(KeyCode.Q)?Skill.Chomp:Input.GetKeyDown(KeyCode.E)?Skill.Dive:
@@ -191,8 +200,28 @@ namespace ChudSelect
             input.Move=Vector2.ClampMagnitude(Flat(facing*new Vector3(move.x,0,move.y)),1);
         }
 
+        void StepDuel()
+        {
+            if(dodge.RollTicks>0)dodge.RollTicks--;
+            if(dodge.RollCooldown>0)dodge.RollCooldown--;
+            if(rollPressed && dodge.RollCooldown==0 && Kit.BeginRoll())
+            {
+                var direction=input.Move.sqrMagnitude>.0064f?input.Move.normalized:input.Forward;
+                dodge.RollX=direction.x;
+                dodge.RollZ=direction.y;
+                dodge.RollTicks=Frontend.SharedBattle.RollDuration;
+                dodge.RollCooldown=Frontend.SharedBattle.RollRecharge;
+            }
+            rollPressed=false;
+            if(dodge.RollTicks>0)
+                Kit.RollStep(new Vector2(dodge.RollX,dodge.RollZ),
+                    Frontend.SharedBattle.RollDelta(Frontend.SharedBattle.RollDuration-dodge.RollTicks));
+            else Kit.Step(input);
+        }
+
         void Update()
         {
+            roll.Restore();
             ReadInput();
             float dt=Time.deltaTime;
             // Pause only this local duel. Keep orbit input and queued button edges live.
@@ -210,10 +239,10 @@ namespace ChudSelect
                 }
                 int hits=Kit.Hits;
                 target.Step();
-                Kit.Step(input);
+                StepDuel();
                 input.Cast=Skill.None;
                 input.Confirm=input.Jump=input.CrouchPressed=false;
-                SetCapsule(Kit.Crouching);
+                SetCapsule(Kit.Crouching || dodge.RollTicks>0);
                 var destination=new Vector3(Kit.Position.x,spawn.y+Kit.Height,Kit.Position.y);
                 motor.Move(destination-transform.position);
                 Kit.Position=Flat(transform.position);
@@ -245,6 +274,7 @@ namespace ChudSelect
             {
                 effects.Show(Kit,friendly);
                 statuses.Sample(Kit);
+                roll.Apply(dodge);
             }
         }
 

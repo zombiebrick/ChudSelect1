@@ -71,15 +71,16 @@ namespace ChudSelect
         public static float InhaleShot(float current,float channel,float dt)
             => Lerp(current,channel>0?SmoothStep(0,1,Min(1,channel*2)):0,1-Exp(-dt*8));
 
-        public static void DanielView(Camera lens,Vector3 pivot,float pitch,float yaw,float zoom,float shot,float kick)
+        public static void DanielView(Camera lens,Vector3 pivot,float pitch,float yaw,float zoom,float shot,float kick,float reach=RatCombat.BiteRange)
         {
-            pivot.y+=shot*4.42f;
+            pivot.y+=.52f+shot*3.9f;
             var right=Quaternion.Euler(0,yaw,0)*Vector3.right;
             pivot+=right*(.045f*kick*Sin(Time.time*70));
             var pos=pivot-Quaternion.Euler(Lerp(pitch,-9,shot),yaw-21*shot,0)*Vector3.forward*Lerp(zoom,14,shot);
-            var shoulder=right*(1.38f*(1-shot));
+            var shoulder=right*(2.14f*(1-shot));
             pos+=shoulder;
-            pivot+=shoulder*(4/(zoom+4));
+            // The shoulder ray crosses Daniel’s forward axis at the end of Chomp.
+            pivot+=shoulder*(reach/(zoom*Cos(pitch*Deg2Rad)+reach));
             pos.y=Max(.35f,pos.y);
             lens.transform.SetPositionAndRotation(pos,Quaternion.LookRotation(pivot-pos));
         }

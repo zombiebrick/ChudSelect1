@@ -12,7 +12,9 @@ namespace ChudSelect
         static void TickMark(float x,float y,float angle,float radius,float length,float width,Color tint)
         {
             var saved=GUI.matrix;
-            GUIUtility.RotateAroundPivot(angle,new Vector2(x,y));
+            // Work in HUD units even when the arena scales the GUI matrix.
+            var pivot=new Vector3(x,y,0);
+            GUI.matrix=saved*Matrix4x4.Translate(pivot)*Matrix4x4.Rotate(Quaternion.AngleAxis(angle,Vector3.forward))*Matrix4x4.Translate(-pivot);
             Stamp(1,x+radius-3,y-width*.5f-2,length+6,width+4,Shade);
             Stamp(1,x+radius,y-width*.5f,length,width,tint);
             GUI.matrix=saved;
@@ -27,7 +29,7 @@ namespace ChudSelect
             Stamp(14,x-w*.38f,y-.19f*w,w*.76f,.38f*w,new Color(1,.95f,.71f,.91f*force));
         }
 
-        void Reticle(RatCombat k,float x,float y)
+        internal void Reticle(RatCombat k,float x,float y,bool arena=false)
         {
             if(observed!=k)
             {
@@ -51,7 +53,7 @@ namespace ChudSelect
             bool dig=k.Dig>0, pending=k.BitePending>0;
             int stacks=0;
             bool inRange=false;
-            for(int j=0;j<k.Targets.Length;j++)
+            for(int j=0;!arena && j<k.Targets.Length;j++)
                 if(k.CanChomp(j))
                 {
                     inRange=true;
@@ -83,7 +85,7 @@ namespace ChudSelect
                 Label(x-58,y+22,116,k.Hyper?"RUSH":(Ceil(k.Dig*10)/10).ToString("0.0")+" s",White,13);
                 return;
             }
-            if(ready || pending)
+            if(ready || pending && !arena)
                 for(int i=-1;i<=1;i++)
                 {
                     float px=x+i*10, py=y-25+Abs(i)*2;
@@ -109,7 +111,7 @@ namespace ChudSelect
                 var old=GUI.color;
                 GUI.color=new Color(1,1,1,alpha);
                 Stamp(0,x-131,cy-25,262,50,new Color(.02f,.015f,.01f,.89f*alpha));
-                string title=chomp?"CHOMP   "+(biteStacks>0?"×"+biteStacks+"    ":"")+"−"+biteDamage:"CHOMP   ·   MISS";
+                string title=chomp?"CHOMP   "+(biteStacks>0?"×"+biteStacks+"    ":"")+(arena?"":"−"+biteDamage):"CHOMP   ·   MISS";
                 Label(x-114,cy-12,228,title,chomp?(biteStacks==3?Gold:White):Coral,chomp?17:14);
                 GUI.color=old;
             }

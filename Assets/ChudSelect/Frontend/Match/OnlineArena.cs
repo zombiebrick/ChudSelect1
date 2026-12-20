@@ -14,6 +14,7 @@ namespace ChudSelect.Frontend
         public SharedBattle WorkshopBattle=>battle;
         public Transform WorkshopBody=>own?.Body;
         public Camera WorkshopCamera=>lens;
+        public void WorkshopLook(float heading,float elevation){yaw=heading;pitch=elevation;}
         public float LightWeight=>own?.LightWeight??0;
         public float InhaleWeight=>own?.InhaleWeight??0;
 #endif
@@ -182,7 +183,7 @@ namespace ChudSelect.Frontend
             if(waitForRetryRelease && !Input.GetMouseButton(0))waitForRetryRelease=false;
             bool attack=!block && !scoreVisible && !waitForRetryRelease && Input.GetMouseButton(0);
             bool guard=!block && !scoreVisible && Input.GetKey(KeyCode.F);
-            if(guard && sword)vine.Cancel();
+            if(guard && sword && battle.Me.RollCooldown==0)vine.Cancel();
             if(!block && !scoreVisible && battle.CanDrill && (Input.GetKeyDown(KeyCode.F8) || Input.GetKeyDown(KeyCode.F9)))
             {
                 if(Input.GetKeyDown(KeyCode.F9))battle.ToggleGauntlet();
@@ -193,10 +194,11 @@ namespace ChudSelect.Frontend
             if(sword || mace)
                 bodyYaw=ChampionOrbit.SwordFace(bodyYaw,yaw,move.x,move.z,attack||spin||skill==1||skill==2||
                     battle.Me.Cd[0]>0 || (own?.SwordState!=null && own.SwordState.Action!=Champions.Broccosloan.ActionId.Idle),PresentationDelta);
-            else bodyYaw=ChampionOrbit.Face(bodyYaw,yaw,move.x,move.z,attack||skill!=0,PresentationDelta);
-            if(!block && own!=null && battle.Me.ClashTicks==0 && (guard || mace && (attack || skill==1 || battle.Me.Charging) ||
+            else bodyYaw=ChampionOrbit.Face(bodyYaw,yaw,move.x,move.z,attack||skill!=0||battle.Me.ChompWindup,PresentationDelta);
+            if(!block && own!=null && battle.Me.ClashTicks==0 && (mace && (attack || skill==1 || battle.Me.Charging) ||
                 sword && (skill==1 || battle.Me.Stage>0 || battle.Me.Life>0 && (attack || skill==3))))
                 bodyYaw=VineAim.StrikeYaw(lens,own.Position,yaw);
+            if(guard && !battle.Me.GuardHeld && battle.Me.RollCooldown==0)bodyYaw=yaw;
             float range=sword && (skill==2 || skill==3 && battle.Me.Life>0) && own!=null?vine.Resolve(own.Position,ref bodyYaw):0;
 #if UNITY_EDITOR
             int reel=SloanRecording;
@@ -215,7 +217,7 @@ namespace ChudSelect.Frontend
             }
             else
 #endif
-            battle.Step(PresentationDelta,move.x,move.z,bodyYaw,attack,
+            battle.Step(PresentationDelta,move.x,move.z,battle.Me.Champion=="rat"?DeltaAngle(0,bodyYaw):bodyYaw,attack,
                 !block&&Input.GetKey(KeyCode.LeftShift),!block&&Input.GetKeyDown(KeyCode.Space),skill,
                 range,!block && !scoreVisible && (sword || mace || battle.Me.Champion=="rat") && Input.GetMouseButtonDown(0),vine.Target,spin,guard,mace && !block && !scoreVisible && Input.GetKey(KeyCode.Q),
                 (mace || battle.Me.Champion=="rat") && !block && !scoreVisible && (Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl) || Input.GetKey(KeyCode.X)));
@@ -245,7 +247,7 @@ namespace ChudSelect.Frontend
                 // Only player input changes the combat orbit. Clear the ground by
                 // lifting the whole boom, never by rotating toward the character.
                 var rotation=Quaternion.Euler(pitch,yaw,0);
-                var eye=focus+Quaternion.Euler(0,yaw,0)*Vector3.right*.86f-rotation*Vector3.forward*zoom;
+                var eye=focus+Quaternion.Euler(0,yaw,0)*Vector3.right*(battle.Me.Champion=="rat"?0:.86f)-rotation*Vector3.forward*zoom;
                 eye.y=Max(1.12f,eye.y);
                 lens.transform.SetPositionAndRotation(eye,rotation);
             }
@@ -269,7 +271,7 @@ namespace ChudSelect.Frontend
                 var k=battle.Me.Rat;
                 channelShot=ChampionOrbit.InhaleShot(channelShot,battle.Me.Hp>0?k.N.Channel:0,PresentationDelta);
                 focus.y-=k.Plunge>0?(own.Position.y-battle.Me.Deck)*.92f:0;
-                ChampionOrbit.DanielView(lens,focus,pitch,yaw,zoom,channelShot,kick);
+                ChampionOrbit.DanielView(lens,focus,pitch,yaw,zoom,channelShot,kick,SharedBattle.ChompRange);
             }
             else ChampionOrbit.Follow(lens,focus,pitch,yaw,zoom,kick);
 
@@ -280,24 +282,22 @@ namespace ChudSelect.Frontend
             if(swordGrade && !battle.Titan)swordGrade.SwordFeedback(own.SwordState,battle.Me);
             foreach(var actor in actors)
             {
-                actor.FinishGuard();
-                actor.ShowWarning(battle.Me,PresentationDelta);
+                actor.FinishRoll();
             }
             if(own.kingView && mogInset==null && (battle.Me.Sipping || battle.Me.FlexTicks>0))mogInset=new MogInset(lens);
             mogInset?.Sample(battle.Me,PresentationDelta);
-            ClashShot();
-            hunt?.Catch(actors);
+
             hunt?.Procession(own.Position);
             if(battle.Titan)(hunterRim??=new HunterRim(lens)).Follow(own.Body,battle);
         }
 
-        void DrawGuard(float x,float h,BattlePlayer me)
+        void DrawRoll(float x,float h,BattlePlayer me)
         {
             if(me.Hp<=0 || battle.Winner>=0)return;
             if(battle.CanDrill)
             {
                 int index=battle.Drill;
-                if(index==0)Label(x,82,420,"F8   /   Practice      •      F9   /   Defence gauntlet",Gold,14);
+                if(index==0)Label(x,82,420,"F8   /   Practice      •      F9   /   Roll gauntlet",Gold,14);
                 else
                 {
                     string mode=battle.Gauntlet?"F9   /   Gauntlet   "+battle.Defences+" / "+battle.Attempts:
@@ -307,29 +307,14 @@ namespace ChudSelect.Frontend
                     Label(x,83,390,result==null?mode:mode+"     •     "+result,Gold,16);
                 }
             }
-            bool locked=me.GuardCooldown>0,holding=me.GuardTicks>0;
-            if(!locked && !holding && me.GuardStamina==SharedBattle.GuardCapacity && battle.Drill==0)return;
-            Color tint=locked?new Color(1,.56f,.34f):holding?Gold:Parchment;
-            float y=Min(h*.69f,h-188);
-            string status=locked?"Recover  "+(me.GuardCooldown/60f).ToString("0.0")+" s":holding?"Guarding":"Hold F to guard";
-            RatHud.Stamp(0,x-126,y-7,252,48,Slate);
-            Caption(x,y-1,159,status,tint,14);
-            float fill=me.GuardStamina/(float)SharedBattle.GuardCapacity;
-            // Paired enamel bars open away from the central diamond.
-            for(int side=-1;side<=1;side+=2)
-            {
-                float u=side<0?x-88:x;
-                float tip=x+side*88;
-                RatHud.Stamp(3,u,y+22,88,10,Brass);
-                RatHud.Stamp(3,u,y+23,88,8,Ink);
-                float start=side<0?1-fill:0, end=side<0?1:fill;
-                RatHud.Stamp(3,u,y+24,88,6,tint,start,end);
-                RatHud.Stamp(3,u,y+24,88,2,Parchment,start,end);
-                Jewel(tip,y+27,10,Ink);
-                Jewel(x+side*44,y+27,6,Brass);
-            }
-            Jewel(x,y+27,18,Ink);
-            RatHud.Stamp(1,x-5,y+22,10,10,tint);
+            if(me.RollCooldown==0 && battle.Drill==0)return;
+            float y=Min(h*.68f,h-190);
+            float fill=1-me.RollCooldown/(float)SharedBattle.RollRecharge;
+            string label=me.Evading?"DODGE":me.RollCooldown>0?"F   ROLL    "+(me.RollCooldown/60f).ToString("0.0")+"s":"F   ROLL";
+            var tint=me.Evading?Ally:Gold;
+            Box(x,y-3,132,27,Ink);
+            Caption(x,y,132,label,tint,13);
+            Box(x-59*(1-fill),y+21,118*fill,2,tint);
         }
         GUIStyle text;
         static readonly Color Gold=new Color(1,.82f,.51f), Ink=new Color(.03f,.04f,.065f,.94f),
@@ -394,11 +379,14 @@ namespace ChudSelect.Frontend
                 else actor.PlateY=Lerp(actor.PlateY,v,1-Exp(-21*PresentationDelta));
                 actor.HasPlate=true;
                 v=Round(actor.PlateY);
+                // Reserve room for the full Chomp confirmation at point-blank range.
+                if(actor!=own && me.Champion=="rat" && Abs(u-x)<120 && v<h*.4f+92)
+                    v=Min(v,h*.4f-66);
                 if(p.Hp<=0){damageBursts.DrawHero(actor,u,v);continue;}
-                if(!battle.Titan || actor!=own)HealthPlate(actor,u,v);
+                if(actor!=own || (!battle.Titan && me.Champion!="rat"))HealthPlate(actor,u,v);
                 if(p.Team!=me.Team && p.ChompWindup)Caption(u,v-45,160,"CHOMP  !",Enemy);
                 else if(p.Team!=me.Team && p.Champion=="kaiser" && p.MaceSwing==0 && p.MaceWindup)Caption(u,v-45,160,"SLAM  !",Enemy);
-                else if(actor!=own && p.GuardTicks>0)Caption(u,v-45,160,"GUARD",Gold);
+
                 if(p.RootStacks>0 && p.RootTicks==0)
                     Champions.Broccosloan.BriarMeter.RootMeter(u,v+31,p.RootStacks,p.RootTicks,RatHud.Stamp);
                 string status=p.Canopy>0?"LEAFBURST   "+(Ceil(p.Canopy*10)*.1f).ToString("0.0")+"s":
@@ -408,9 +396,9 @@ namespace ChudSelect.Frontend
             }
             if(me.Hp>0 && me.RootTicks==0)Champions.Broccosloan.BriarMeter.RootMeter(x,54,me.RootStacks,me.RootTicks,RatHud.Stamp);
             if(me.Champion=="rat" && battle.Winner<0)
-                own.DrawCigaretteHud(w,h,me.GuardStamina<SharedBattle.GuardCapacity || me.GuardCooldown>0 || battle.Drill!=0);
+                own.DrawCigaretteHud(w,h,me.RollCooldown>0 || battle.Drill!=0);
             DrawLoadout(w,h,me);
-            DrawGuard(x,h,me);
+            DrawRoll(x,h,me);
             damageBursts.Hitmarker(me,w,h);
             if(own.SwordState!=null)vine.Draw();
             if(battle.Winner>=0||me.Respawn>0)
