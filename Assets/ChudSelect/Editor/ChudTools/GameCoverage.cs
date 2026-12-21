@@ -66,6 +66,68 @@ namespace ChudSelect.Editor
             Require(SharedBattle.InLane(game.Me.X,game.Me.Z),"lane boundary");
         }
 
+        // Grant cards through the same snapshot path a guest uses, then run the real host simulation.
+        static void Grant(BattlePlayer p,params AugmentKind[] kinds)
+        {
+            var stream=new System.IO.MemoryStream();
+            var w=new System.IO.BinaryWriter(stream);
+            w.Write(7u);
+            int count=0;
+            foreach(var kind in kinds){w.Write((ushort)Array.Find(AramAugmentCatalog.All,c=>c.Kind==kind).Id);count++;}
+            for(;count<AramAugments.Slots;count++)w.Write((ushort)0);
+            stream.Position=0;
+            p.Augments.Read(new System.IO.BinaryReader(stream));
+        }
+
+        static float Walk(SharedBattle game,int ticks)
+        {
+            var p=game.Me;
+            float x=p.X,z=p.Z;
+            for(int i=0;i<ticks;i++)game.Step(1f/60,0,1,0,false,false,false,0);
+            return (float)Math.Sqrt((p.X-x)*(p.X-x)+(p.Z-z)*(p.Z-z));
+        }
+
+        static void AugmentPace(SharedBattle game)
+        {
+            if(!game.Lane)return;
+            var p=game.Me;
+            // Replace the random opening card with an economy-only card for a clean baseline.
+            Grant(p,AugmentKind.BountyHunter);
+            Walk(game,90);
+            float plain=Walk(game,30);
+            Require(plain>1,"hero did not walk "+plain);
+            Grant(p,AugmentKind.MobilityBoots,AugmentKind.TimeWarp);
+            float hasted=Walk(game,30);
+            Require(hasted>plain*1.15f,"movement haste ignored "+plain+" -> "+hasted);
+            float before=p.MaxHp;
+            Grant(p,AugmentKind.MobilityBoots,AugmentKind.TimeWarp,AugmentKind.GlassCannon);
+            Step(game,2);
+            Require(Math.Abs(p.MaxHp-before*.7f)<1 && p.Hp<=p.MaxHp,"glass cannon health "+before+" -> "+p.MaxHp);
+        }
+
+        static void AugmentBlast(SharedBattle game)
+        {
+            if(!game.Lane)return;
+            var p=game.Me;
+            Grant(p,AugmentKind.EclipseVortex);
+            BattlePlayer foe=null,ally=null;
+            for(int i=0;i<900 && (foe==null || ally==null);i++)
+            {
+                Step(game,1);
+                foe=game.Units.Find(u=>!u.Structure && u.Team!=p.Team && u.Hp>0 && u.Respawn<=0);
+                ally=game.Units.Find(u=>!u.Structure && u.Team==p.Team && u.Hp>0 && u.Respawn<=0);
+            }
+            Require(foe!=null && ally!=null,"no wave");
+            // Enter combat, then stand both minions beside the hero for one pulse.
+            p.Augments.Take(p,foe,1,true);
+            p.Augments.Tick(p);
+            Require(p.Augments.Pending==1,"vortex did not pulse");
+            foe.X=ally.X=p.X+1;foe.Z=ally.Z=p.Z;
+            float foeHp=foe.Hp,allyHp=ally.Hp;
+            game.AugmentBlasts();
+            Require(foe.Hp<foeHp && ally.Hp==allyHp && p.Augments.Pending==0,"blast "+foeHp+"->"+foe.Hp+" ally "+allyHp+"->"+ally.Hp);
+        }
+
         static void HudPlacement(SharedBattle game)
         {
             Require(game.Me.Hp>0 && CombatHud.Centre==.5f,"live hero and centre aim");
@@ -392,6 +454,8 @@ namespace ChudSelect.Editor
                 Step(game,500);
                 Require(game.Winner==1 && game.RetryHunt() && !game.RetryHunt(),"wipe must allow exactly one restart");
             });
+            Rule(report,"ARAM augments change pace and health on the host",AugmentPace);
+            Rule(report,"ARAM augment blasts hit enemies only",AugmentBlast);
             Rule(report,"Q cast",Primary);
             Rule(report,"Jump beside exposed claw",JumpTitan);
             Rule(report,"Choir ascent from crater",ScarStair);

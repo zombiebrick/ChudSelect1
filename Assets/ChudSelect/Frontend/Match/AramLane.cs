@@ -80,6 +80,11 @@ namespace ChudSelect.Frontend
                 target.Deaths++; Scores[source.Team]++;
                 if(source.Build!=null)source.Kills++;
             }
+            // Augment takedowns: the killer, plus allies within 20 m of a champion kill.
+            if(!target.Structure)
+                foreach(var p in Players)
+                    if(p.Build!=null && p.Team==source.Team && (p==source || target.Build!=null && p.Hp>0 && Distance(p,target)<=20))
+                        p.Augments.Takedown(p,target,p==source);
             foreach(var p in Players)
             {
                 if(p.Build==null || p.Team!=source.Team || (!target.Structure && target.Build==null && Distance(p,target)>32 && p!=source))continue;
@@ -164,6 +169,7 @@ namespace ChudSelect.Frontend
             {
                 if(ticks%840==1)Wave();
                 combatants.Clear();combatants.AddRange(Players);combatants.AddRange(Units);
+                AugmentBlasts();
             }
             foreach(var p in Players)
             {
@@ -222,6 +228,37 @@ namespace ChudSelect.Frontend
                     u.Speed=u.Slow>0?3:6;
                     u.X+=dx/d*u.Speed*Dt;u.Z+=dz/d*u.Speed*Dt;
                     BoundLane(u);
+                }
+            }
+        }
+
+        // Resolve queued augment explosions, arcs and reflections as indirect magic
+        // damage. Indirect damage never re-enters AramAugments.Hit, so procs cannot chain.
+        internal void AugmentBlasts()
+        {
+            foreach(var p in Players)
+            {
+                var a=p.Augments;
+                int pending=a.Pending;
+                if(pending==0)continue;
+                a.ClearBlasts();
+                if(Winner>=0)continue;
+                for(int i=0;i<pending;i++)
+                {
+                    var b=a.Blast(i);
+                    if(b.Targeted)
+                    {
+                        var q=combatants.Find(v=>v.Id==b.Target);
+                        if(q!=null && q.Team!=p.Team && q.Hp>0 && !q.Protected)Hurt(p,q,b.Amount,false,type:DamageKind.Magic);
+                        continue;
+                    }
+                    for(int k=0;k<combatants.Count && Winner<0;k++)
+                    {
+                        var q=combatants[k];
+                        if(q.Team==p.Team || q.Hp<=0 || q.Structure || q.Protected || b.Excluding && q.Id==b.Exclude)continue;
+                        if(Length(q.X-b.X,q.Z-b.Z)>b.Radius)continue;
+                        Hurt(p,q,b.Amount,false,type:DamageKind.Magic);
+                    }
                 }
             }
         }
@@ -297,7 +334,7 @@ namespace ChudSelect.Frontend
             foreach(var p in Players)
             {
                 if(p.Build==null)continue;
-                output.Write(p.Id);output.Write((byte)(p.Level|(p.Purchases<<5)|(p.CanUndo?128:0)));output.Write((ushort)p.Xp);
+                output.Write(p.Id);output.Write((byte)(p.Level|(p.Purchases<<5)|(p.CanUndo?128:0)));output.Write((ushort)(p.Xp|(p.Augments.Signal<<9)));
                 output.Write((ushort)p.MaxHp);output.Write(p.Build.Gold);output.Write((ushort)p.Build.Mana);
                 output.Write(p.Build.Slots);p.Augments.Write(output);
                 Unit(p.Canopy);output.Write((ushort)Ceiling(p.Bark));output.Write(p.Burst);
@@ -332,7 +369,7 @@ namespace ChudSelect.Frontend
             {
                 int id=r.ReadInt32();var p=Players.Find(v=>v.Id==id);
                 if(p?.Build==null)return;
-                int level=r.ReadByte();p.Level=level&31;p.Purchases=(level>>5)&3;p.CanUndo=(level&128)!=0;p.Xp=r.ReadUInt16();p.MaxHp=r.ReadUInt16();
+                int level=r.ReadByte();p.Level=level&31;p.Purchases=(level>>5)&3;p.CanUndo=(level&128)!=0;int xp=r.ReadUInt16();p.Xp=xp&511;p.Augments.ReadSignal(xp>>9);p.MaxHp=r.ReadUInt16();
                 p.Build.Gold=r.ReadInt32();p.Build.Mana=r.ReadUInt16();
                 for(int k=0;k<6;k++)
                 {
@@ -341,6 +378,7 @@ namespace ChudSelect.Frontend
                     p.Build.Slots[k]=item;
                 }
                 p.Augments.Read(r);
+                p.Augments.Mirror(p);
                 p.Canopy=r.ReadUInt16()*.01f;p.Bark=r.ReadUInt16();p.Burst=r.ReadByte();
             }
             foreach(var u in Units)

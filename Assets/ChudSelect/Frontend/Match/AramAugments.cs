@@ -1,116 +1,75 @@
 using System;
 using System.IO;
-using System.Globalization;
 using static System.Math;
 
 namespace ChudSelect.Frontend
 {
-    public sealed class AramCard
+    // Area damage and reflections requested by an augment. The host resolves them
+    // once per tick as indirect damage, which never triggers augments again.
+    public struct AugmentBlast
     {
-        public readonly int Id;
-        public readonly string Name, Description, Tier, Exclusive;
-        internal readonly int Trigger, First, Second, Power, Seconds;
-
-        internal AramCard(int id, int trigger, int first, int second, int tier)
-        {
-            Id=id; Trigger=trigger; First=first; Second=second;
-            Tier=AramAugments.Tiers[tier];
-            Power=4+tier;
-            Seconds=trigger==0 || trigger==12 ? 5 : 4;
-            Exclusive=trigger<AramAugments.Shared ? null : AramAugments.Heroes[trigger-AramAugments.Shared];
-            Name=AramAugments.Seals[trigger]+" "+AramAugments.Inks[first]+" "+AramAugments.Relics[second];
-            Description=AramAugments.Conditions[trigger]+": "+Effect(first)+" and "+Effect(second)+" ("+Seconds+"s CD)";
-        }
-
-        string Effect(int effect)
-        {
-            int n=Power;
-            switch(effect)
-            {
-                case 0: return "+"+n*7+" damage";
-                case 1: return "+"+n*4+"% hit damage";
-                case 2: return "deal "+n+"% of foe's missing HP";
-                case 3: return "heal "+n*8+" HP";
-                case 4: return "recover "+n*2+"% missing HP";
-                case 5: return "+"+n*10+" shield for 3s";
-                case 6: return "slow for "+n*150+"ms";
-                case 7: return "burn for "+n*200+"ms";
-                case 8: return "stun for "+n*40+"ms";
-                case 9: return "cleanse slows and burns";
-                case 10: return "heal "+n*2+" HP/s for 4s";
-                case 11: return "next auto +"+n*11+" damage";
-                case 12: return "next skill +"+n*14+" damage";
-                case 13: return "break up to "+n*32+" shield";
-                default: return "deal "+(n*.4f).ToString("0.0",CultureInfo.InvariantCulture)+"% own max HP";
-            }
-        }
+        public float X,Z,Radius,Amount;
+        // Exclude skips the primary target of a splash. Targeted blasts hit only Target.
+        public int Exclude,Target;
+        public bool Excluding,Targeted;
+        public AugmentKind Kind;
     }
 
-    // The wire ID is the one-based index in the trigger × unordered effect-pair table.
-    // A tier changes strength but never creates another entry for the same mechanics.
+    // Runtime state for one player's seven augment slots. Host-only effects:
+    // clients rebuild offers from the seed and only read the chosen IDs.
     public sealed class AramAugments
     {
-        internal static readonly string[] Tiers={"Common","Rare","Epic","Emerald","Deluxe","Perk Sipper"};
+        public static readonly string[] Tiers={"Silver","Gold","Prismatic"};
         internal static readonly string[] Heroes={"rat","burger","crab","pickle","kaiser"};
-        internal static readonly string[] Seals={
-            "Iron","Hallowed","First","Second","Triune","Last","Golden","Pale","Dawn",
-            "Winged","Close","Outer","Echoing","Split","Twinned","Silent","Foreign","Home",
-            "Market","Crown","Hedge","Beggars'","Royal","Vesper","Pilgrim",
-            "Carrier's","Ben's","Kacper's","Warden's","Kaiser's"
-        };
-        internal static readonly string[] Conditions={
-            "On auto","On skill","On Q","On E","Every third hit","Below 40% HP","Above 80% HP",
-            "Foe below 40% HP","Foe above 75% HP","Airborne","Within 3m","Beyond 4m",
-            "Repeat target within 2s","Skill after auto within 2s","Auto after skill within 2s",
-            "First hit after 4s quiet","In enemy territory","In allied territory","In central plaza",
-            "Within 3m of lane axis","Over 7m from lane axis","Lower HP % than foe","Higher HP % than foe",
-            "Strike from behind","Move 6m since last hit",
-            "Daniel only, Q hits for 250+","Ben only, sixth shot","Kacper only, third page",
-            "Sloan only, Warden hits","Crickykaiser only, R form"
-        };
-        internal static readonly string[] Inks={"Steel","Fury","Ash","Rose","Mercy","Oak","Rime","Coal","Bell","Salt","Moss","Thorn","Rune","Glass","Blood"};
-        internal static readonly string[] Relics={"Blade","Fang","Urn","Cup","Well","Ward","Veil","Pyre","Gong","Font","Vine","Spur","Tome","Pick","Heart"};
-        internal const int Shared=25;
         public const int Slots=7;
-        const int Pairs=105;
         public static int Unlock(int index)=>index==0?1:index*3;
         public bool Available(int level)=>Count<Slots && level>=Unlock(Count);
-        static readonly AramCard[] Catalogue=Generate();
-        public static int Total => Catalogue.Length-1;
-        public static AramCard Lookup(int id) => id>0 && id<Catalogue.Length ? Catalogue[id] : null;
+        public static int Total => AramAugmentCatalog.All.Length;
+        public static AramCard Lookup(int id) => id>0 && id<=Total ? AramAugmentCatalog.All[id-1] : null;
 
-        static AramCard[] Generate()
+        // Silver / gold percentages for each of the seven rounds. The rest is prismatic.
+        static readonly int[,] Odds={{60,35},{45,40},{45,40},{35,45},{30,45},{25,45},{10,45}};
+        public static int Chance(int round,AugmentRarity rarity)
         {
-            var cards=new AramCard[Seals.Length*Pairs+1];
-            int id=0;
-            for(int t=0;t<Seals.Length;t++)
-            for(int a=0;a<Inks.Length;a++)
-            for(int b=a+1;b<Inks.Length;b++)
-            {
-                // Each trigger has all six tiers, with fewer rare variants.
-                int roll=(id*37+t*13)%Pairs;
-                int tier=roll<32?0:roll<58?1:roll<78?2:roll<91?3:roll<99?4:5;
-                id++;
-                cards[id]=new AramCard(id,t,a,b,tier);
-            }
-            return cards;
+            round=Max(0,Min(Slots-1,round));
+            return rarity==AugmentRarity.Silver?Odds[round,0]:rarity==AugmentRarity.Gold?Odds[round,1]:100-Odds[round,0]-Odds[round,1];
         }
+
+        const int Second=60;
+        const float MaxHaste=1.35f,MaxReduction=.5f,MaxVamp=.35f;
+        const int BlastCapacity=8;
 
         uint seed;
         readonly AramCard[] chosen=new AramCard[Slots];
         readonly AramCard[] draft=new AramCard[3];
-        readonly int[] cooldown=new int[Slots];
-        int drafted=-1, hits, quiet=240;
+        int drafted=-1;
         string hero;
-        BattlePlayer last;
-        bool wasAuto;
-        float x,z;
-        readonly float[] autoBonus=new float[Slots], skillBonus=new float[Slots];
-        readonly int[] regens=new int[Slots];
+        // Per-slot timers. Cooldowns, stacks and charges reset on respawn.
+        readonly int[] cooldown=new int[Slots],stacks=new int[Slots],timer=new int[Slots],counter=new int[Slots];
+        // Kept through death: takedown and time stacks.
+        readonly int[] lasting=new int[Slots];
+        readonly AugmentBlast[] blasts=new AugmentBlast[BlastCapacity];
+        int hits,quiet=600,calm=600,alive,lastSkill=-1,lastSkillAge=999;
+        bool lastAuto;
+        float appliedHp,appliedMana,prevStun,prevSlow;
+        int signal;
         public int Count {get; private set;}
+        public int Pending {get; private set;}
+        // Seven bits replicated with the progress frame: four-bit serial and the slot that fired.
+        public int Signal => signal;
         public AramAugments() : this(unchecked((uint)Guid.NewGuid().GetHashCode())) {}
         public AramAugments(uint seed) { this.seed=seed; }
         public AramCard Owned(int index) => index>=0 && index<Count ? chosen[index] : null;
+        public AugmentBlast Blast(int index)=>blasts[index];
+        public void ClearBlasts()=>Pending=0;
+        public bool Has(AugmentKind kind)=>Slot(kind)>=0;
+        public int Stacks(int slot)=>slot>=0 && slot<Count?Max(stacks[slot],lasting[slot]):0;
+
+        int Slot(AugmentKind kind)
+        {
+            for(int i=0;i<Count;i++)if(chosen[i].Kind==kind)return i;
+            return -1;
+        }
 
         static uint Mix(uint value)
         {
@@ -122,6 +81,21 @@ namespace ChudSelect.Frontend
             }
         }
 
+        public static AugmentRarity RollRarity(uint roll,int round)
+        {
+            int r=(int)(roll%100);
+            return r<Chance(round,AugmentRarity.Silver)?AugmentRarity.Silver:
+                r<Chance(round,AugmentRarity.Silver)+Chance(round,AugmentRarity.Gold)?AugmentRarity.Gold:AugmentRarity.Prismatic;
+        }
+
+        bool Eligible(AramCard card,AugmentRarity rarity)
+        {
+            if(card.Rarity!=rarity || card.Exclusive!=null && card.Exclusive!=hero)return false;
+            for(int j=0;j<Count;j++)if(chosen[j]==card)return false;
+            return true;
+        }
+
+        // All three choices in a round share one rarity and never repeat an owned card.
         public AramCard Offer(BattlePlayer p,int level,int slot)
         {
             if(slot<0 || slot>2 || !Available(level)) return null;
@@ -129,26 +103,25 @@ namespace ChudSelect.Frontend
             {
                 hero=p.Champion;
                 drafted=Count;
-                int exclusive=Array.IndexOf(Heroes,hero);
                 uint roll=Mix(seed^Mix((uint)(Count+1)));
-                int tier=(int)(roll%100);
-                tier=tier<30?0:tier<55?1:tier<75?2:tier<88?3:tier<96?4:5;
-                // All three choices have the same power budget. Guarantee one bespoke
-                // option at spawn and levels 3 and 12. Other rounds have a one-in-four chance.
+                var rarity=RollRarity(roll,Count);
+                var all=AramAugmentCatalog.All;
                 for(int i=0;i<3;i++)
                 {
-                    bool special=i==(int)(roll/100%3) && exclusive>=0 && (Count==0 || Count==1 || Count==4 || roll/300%4==0);
-                    int first=special ? (Shared+exclusive)*Pairs : 0;
-                    int size=special ? Pairs : Shared*Pairs;
-                    uint draw=Mix(roll^(uint)(i+101));
-                    int offset=(int)(draw%(uint)size);
-                    for(int step=0;step<size;step++)
+                    draft[i]=null;
+                    // Fall back to another rarity only if a pool is exhausted.
+                    for(int attempt=0;attempt<3 && draft[i]==null;attempt++)
                     {
-                        var card=Catalogue[1+first+(offset+step)%size];
-                        if(card.Tier!=Tiers[tier] || Array.IndexOf(chosen,card)>=0) continue;
-                        if(i>0 && draft[0].Trigger==card.Trigger || i>1 && draft[1].Trigger==card.Trigger) continue;
-                        draft[i]=card;
-                        break;
+                        var tier=(AugmentRarity)(((int)rarity+attempt)%3);
+                        int size=0;
+                        foreach(var card in all)if(Eligible(card,tier) && Array.IndexOf(draft,card,0,i)<0)size++;
+                        if(size==0)continue;
+                        int pick=(int)(Mix(roll^(uint)(i+101))%(uint)size);
+                        foreach(var card in all)
+                        {
+                            if(!Eligible(card,tier) || Array.IndexOf(draft,card,0,i)>=0)continue;
+                            if(pick--==0){draft[i]=card;break;}
+                        }
                     }
                 }
             }
@@ -160,6 +133,7 @@ namespace ChudSelect.Frontend
             var card=Offer(p,level,slot);
             if(card==null || card.Id!=expectedId) return false;
             chosen[Count++]=card;
+            Refresh(p);
             return true;
         }
         public bool Pick(BattlePlayer p,int level,int slot) => Pick(p,level,slot,Offer(p,level,slot)?.Id ?? 0);
@@ -175,119 +149,424 @@ namespace ChudSelect.Frontend
             uint incoming=r.ReadUInt32();
             if(incoming!=seed) drafted=-1;
             seed=incoming;
-            Count=0;
+            int count=0;
             for(int i=0;i<Slots;i++)
             {
                 int id=r.ReadUInt16();
-                if(id>Total || id!=0 && Count!=i) throw new InvalidDataException("Invalid ARAM card");
+                if(id>Total || id!=0 && count!=i) throw new InvalidDataException("Invalid ARAM card");
                 chosen[i]=Lookup(id);
-                if(id!=0) Count++;
+                if(id!=0) count++;
             }
+            if(count!=Count)drafted=-1;
+            Count=count;
+        }
+
+        // Guests derive presentation-only values from the replicated card IDs.
+        public void Mirror(BattlePlayer p)
+        {
+            int mana=0;
+            for(int i=0;i<Count;i++)if(chosen[i].Kind==AugmentKind.ArcaneReserve)mana+=(int)chosen[i].A;
+            if(p.Build is AramBuild build)build.BonusMana=mana;
+        }
+
+        // Guests mirror the host's last proc in the spare bits of the XP word.
+        public void ReadSignal(int value)=>signal=value&127;
+
+        void Fire(int slot)
+        {
+            signal=((((signal>>3)+1)&15)<<3)|slot;
         }
 
         public void Spawn()
         {
-            hits=0; last=null; quiet=240;
-            Array.Clear(autoBonus,0,Slots);
-            Array.Clear(skillBonus,0,Slots);
+            hits=0; quiet=calm=600; lastSkill=-1; lastSkillAge=999;
+            prevStun=prevSlow=0;
             Array.Clear(cooldown,0,Slots);
-            Array.Clear(regens,0,Slots);
+            Array.Clear(stacks,0,Slots);
+            Array.Clear(timer,0,Slots);
+            Array.Clear(counter,0,Slots);
+            Pending=0;
         }
+
+        void Queue(AugmentKind kind,float x,float z,float radius,float amount,BattlePlayer exclude=null,BattlePlayer target=null)
+        {
+            if(Pending>=BlastCapacity || amount<=0)return;
+            blasts[Pending++]=new AugmentBlast{Kind=kind,X=x,Z=z,Radius=radius,Amount=amount,
+                Excluding=exclude!=null,Exclude=exclude?.Id??0,Targeted=target!=null,Target=target?.Id??0};
+        }
+
+        // ---------------- Passive modifiers ----------------
+
+        float DamageBonus(BattlePlayer p,BattlePlayer q,bool auto)
+        {
+            float bonus=0;
+            for(int i=0;i<Count;i++)
+            {
+                var c=chosen[i];
+                switch(c.Kind)
+                {
+                    case AugmentKind.Whetstone: if(auto)bonus+=c.A; break;
+                    case AugmentKind.ArcaneFocus: if(!auto)bonus+=c.A; break;
+                    case AugmentKind.Executioner: if(q.Hp<q.MaxHp*c.B)bonus+=c.A; break;
+                    case AugmentKind.GiantSlayer: bonus+=Min(c.A,Max(0,q.MaxHp-p.MaxHp)*.0001f); break;
+                    case AugmentKind.Warmonger: if(timer[i]>0)bonus+=c.A*stacks[i]; break;
+                    case AugmentKind.LastStand:
+                        bonus+=c.A*Max(0,Min(1,(.7f-p.Hp/Max(1,p.MaxHp))/.6f)); break;
+                    case AugmentKind.GlassCannon: bonus+=c.A; break;
+                    case AugmentKind.DivineAscension: bonus+=c.A*lasting[i]; break;
+                    case AugmentKind.CosmicOverdrive: if(timer[i]>0)bonus+=c.B; break;
+                    case AugmentKind.SoulReaper: bonus+=c.A*lasting[i]; break;
+                }
+            }
+            return bonus;
+        }
+
+        public float Haste
+        {
+            get
+            {
+                float haste=1;
+                for(int i=0;i<Count;i++)
+                {
+                    var c=chosen[i];
+                    switch(c.Kind)
+                    {
+                        case AugmentKind.MobilityBoots: case AugmentKind.TimeWarp: haste+=c.A; break;
+                        case AugmentKind.Momentum: if(timer[i]>0)haste+=c.A; break;
+                        case AugmentKind.Featherfoot: haste+=c.A+(calm>=5*Second?c.B:0); break;
+                        case AugmentKind.Bloodhunter: case AugmentKind.CosmicOverdrive: if(timer[i]>0)haste+=c.A; break;
+                    }
+                }
+                return Min(MaxHaste,haste);
+            }
+        }
+
+        float Reduction(BattlePlayer p)
+        {
+            float keep=1;
+            for(int i=0;i<Count;i++)
+            {
+                var c=chosen[i];
+                switch(c.Kind)
+                {
+                    case AugmentKind.Ironhide: case AugmentKind.Thornforged: keep*=1-c.A; break;
+                    case AugmentKind.Stoneskin: if(timer[i]>0)keep*=1-c.A*stacks[i]; break;
+                    case AugmentKind.Juggernaut: keep*=1-c.A*Max(0,Min(1,1-p.Hp/Max(1,p.MaxHp))); break;
+                    case AugmentKind.DivineAscension: keep*=1-c.A*lasting[i]; break;
+                }
+            }
+            return Min(MaxReduction,1-keep);
+        }
+
+        float Vamp()
+        {
+            float vamp=0;
+            for(int i=0;i<Count;i++)
+            {
+                var c=chosen[i];
+                if(c.Kind==AugmentKind.Bloodthirst || c.Kind==AugmentKind.BloodMoon)vamp+=c.A;
+                if(c.Kind==AugmentKind.Bloodhunter && timer[i]>0)vamp+=c.B;
+            }
+            return Min(MaxVamp,vamp);
+        }
+
+        // Keeps maximum health in step with augments without touching item or level growth.
+        void Refresh(BattlePlayer p)
+        {
+            float flat=0,percent=0;
+            int mana=0;
+            for(int i=0;i<Count;i++)
+            {
+                var c=chosen[i];
+                switch(c.Kind)
+                {
+                    case AugmentKind.Vigor: case AugmentKind.TitansHeart: flat+=c.A; break;
+                    case AugmentKind.TankEngine: flat+=c.A*lasting[i]; break;
+                    case AugmentKind.DivineAscension: flat+=c.B*lasting[i]; break;
+                    case AugmentKind.GlassCannon: percent-=c.B; break;
+                    case AugmentKind.ArcaneReserve: mana+=(int)c.A; break;
+                }
+            }
+            float baseHp=p.MaxHp-appliedHp;
+            float desired=flat+percent*baseHp;
+            float delta=desired-appliedHp;
+            if(Abs(delta)>.01f)
+            {
+                appliedHp=desired;
+                p.MaxHp=Max(1,p.MaxHp+delta);
+                if(p.Hp>0)p.Hp=Max(1,Min(p.MaxHp,p.Hp+Max(0,delta)));
+            }
+            if(p.Build is AramBuild build && mana!=appliedMana)
+            {
+                build.BonusMana=mana;
+                build.Mana+=Max(0,mana-appliedMana);
+                appliedMana=mana;
+            }
+        }
+
+        void Shield(BattlePlayer p,float amount,float seconds)
+        {
+            if(amount<=0)return;
+            p.Shield=Max(p.Shield,Min(p.MaxHp*.6f,amount));
+            p.ShieldTime=Max(p.ShieldTime,seconds);
+        }
+
+        void Heal(BattlePlayer p,float amount)
+        {
+            if(p.Hp<=0 || amount<=0)return;
+            float room=p.MaxHp-p.Hp;
+            p.Hp=Min(p.MaxHp,p.Hp+amount);
+            int moon=Slot(AugmentKind.BloodMoon);
+            if(moon>=0 && amount>room)
+            {
+                p.Shield=Min(Max(p.Shield,p.MaxHp*chosen[moon].B),p.Shield+amount-room);
+                p.ShieldTime=Max(p.ShieldTime,3);
+            }
+        }
+
+        // ---------------- Events ----------------
 
         public void Tick(BattlePlayer p)
         {
-            if(quiet<240) quiet++;
+            if(Count==0)return;
+            if(quiet<100000)quiet++;
+            if(calm<100000)calm++;
+            if(lastSkillAge<999)lastSkillAge++;
+            alive++;
             for(int i=0;i<Count;i++)
             {
-                if(cooldown[i]>0) cooldown[i]--;
-                if(regens[i]>0 && --regens[i]%60==0 && p.Hp>0)
-                    p.Hp=Min(p.MaxHp,p.Hp+chosen[i].Power*2);
+                var c=chosen[i];
+                if(cooldown[i]>0)cooldown[i]--;
+                if(timer[i]>0 && --timer[i]==0 && c.Kind!=AugmentKind.Spellblade && c.Kind!=AugmentKind.Riposte)stacks[i]=0;
+                switch(c.Kind)
+                {
+                    case AugmentKind.SecondWind:
+                        if(calm>=c.B*Second && p.Hp>0 && p.Hp<p.MaxHp)p.Hp=Min(p.MaxHp,p.Hp+p.MaxHp*c.A/Second);
+                        break;
+                    case AugmentKind.Bulwark:
+                        if(cooldown[i]==0 && p.Hp>0 && p.Hp<p.MaxHp*.4f)
+                        {
+                            Shield(p,c.A+c.B*p.MaxHp,3);cooldown[i]=c.Cooldown;Fire(i);
+                        }
+                        break;
+                    case AugmentKind.AegisPulse:
+                        if(cooldown[i]==0 && (quiet<3*Second || calm<3*Second))
+                        {
+                            Shield(p,c.A*p.MaxHp,3);cooldown[i]=c.Cooldown;Fire(i);
+                        }
+                        break;
+                    case AugmentKind.DivineAscension:
+                        if(lasting[i]<10 && ++counter[i]>=c.Cooldown){counter[i]=0;lasting[i]++;Fire(i);}
+                        break;
+                    case AugmentKind.EclipseVortex:
+                        if(cooldown[i]==0 && (quiet<3*Second || calm<3*Second))
+                        {
+                            Queue(c.Kind,p.X,p.Z,4.5f,c.A+c.B*p.MaxHp);
+                            cooldown[i]=c.Cooldown;
+                        }
+                        break;
+                    case AugmentKind.PhoenixRite:
+                        // Hold the reprieve for half a second so simultaneous hits cannot kill.
+                        if(timer[i]==29)
+                        {
+                            Shield(p,c.A*p.MaxHp,3);
+                            Queue(c.Kind,p.X,p.Z,5,c.B);
+                        }
+                        break;
+                }
             }
-        }
-
-        bool Matches(int t,BattlePlayer p,BattlePlayer q,int skill,float damage)
-        {
-            float dx=p.X-q.X,dz=p.Z-q.Z;
-            float side=p.Team==0?p.Z:-p.Z;
-            switch(t)
+            // Tenacity trims new crowd control as it arrives.
+            int fort=Slot(AugmentKind.Fortitude);
+            if(fort>=0)
             {
-                case 0: return skill==0;
-                case 1: return skill>0;
-                case 2: return skill==1;
-                case 3: return skill==2;
-                case 4: return hits%3==0;
-                case 5: return p.Hp<p.MaxHp*.4f;
-                case 6: return p.Hp>p.MaxHp*.8f;
-                case 7: return q.Hp<q.MaxHp*.4f;
-                case 8: return q.Hp>q.MaxHp*.75f;
-                case 9: return p.Y>.1f;
-                case 10: return dx*dx+dz*dz<=9;
-                case 11: return dx*dx+dz*dz>16;
-                case 12: return last==q && quiet<120;
-                case 13: return wasAuto && skill>0 && quiet<120;
-                case 14: return !wasAuto && skill==0 && quiet<120;
-                case 15: return quiet>=240;
-                case 16: return side>24;
-                case 17: return side< -24;
-                case 18: return Abs(side)<=24;
-                case 19: return Abs(p.X)<=3;
-                case 20: return Abs(p.X)>7;
-                case 21: return p.Hp*q.MaxHp<q.Hp*p.MaxHp;
-                case 22: return p.Hp*q.MaxHp>q.Hp*p.MaxHp;
-                case 23: return dx*Sin(q.Yaw*PI/180)+dz*Cos(q.Yaw*PI/180)<0;
-                case 24: return last!=null && (p.X-x)*(p.X-x)+(p.Z-z)*(p.Z-z)>=36;
-                case 25: return skill==1 && damage>=250;
-                case 26: return skill==0 && p.Combo%6==0;
-                case 27: return skill==0 && p.Combo%3==0;
-                case 28: return p.Life>0;
-                default: return p.Buff>0;
+                float keep=1-chosen[fort].A;
+                if(p.Stun>prevStun+.001f)p.Stun=prevStun+(p.Stun-prevStun)*keep;
+                if(p.Slow>prevSlow+.001f)p.Slow=prevSlow+(p.Slow-prevSlow)*keep;
             }
+            prevStun=Max(0,p.Stun-1f/Second);
+            prevSlow=Max(0,p.Slow-1f/Second);
+            Refresh(p);
         }
 
+        // Direct hits only. Structures ignore augments. Minions receive passive
+        // damage bonuses, while procs require a champion target.
         public float Hit(BattlePlayer p,BattlePlayer q,int skill,float amount)
         {
-            if(q==null || q.Build==null || p.Hp<=0 || amount<=0 || Count==0) return amount;
+            if(q==null || Count==0 || p.Hp<=0 || amount<=0 || q.Structure) return amount;
             if(skill==5) skill=0;
-            hits++;
+            bool auto=skill==0;
+            bool alternated=lastSkill>=0 && lastSkillAge<=3*Second && lastAuto!=auto;
+            lastAuto=auto;lastSkill=skill;lastSkillAge=0;
+            float bonus=DamageBonus(p,q,auto);
             float extra=0;
-            var bonus=skill==0?autoBonus:skillBonus;
+            bool champion=q.Build!=null;
+            if(!champion)
+            {
+                quiet=0;
+                return amount*(1+bonus);
+            }
+            hits++;
+            float dx=p.X-q.X,dz=p.Z-q.Z;
             for(int i=0;i<Count;i++)
             {
-                extra+=bonus[i];
-                bonus[i]=0;
-                var card=chosen[i];
-                if(cooldown[i]>0 || !Matches(card.Trigger,p,q,skill,amount)) continue;
-                cooldown[i]=60*card.Seconds;
-                extra+=Apply(i,card.First,card.Power,p,q,amount);
-                extra+=Apply(i,card.Second,card.Power,p,q,amount);
+                var c=chosen[i];
+                switch(c.Kind)
+                {
+                    case AugmentKind.OpeningStrike:
+                        if(quiet>=c.B*Second){extra+=c.A;Fire(i);}
+                        break;
+                    case AugmentKind.Momentum: timer[i]=(int)(c.B*Second); break;
+                    case AugmentKind.DoubleTrouble:
+                        if(auto && ++counter[i]%3==0){extra+=amount*c.A;Fire(i);}
+                        break;
+                    case AugmentKind.ArcaneBattery:
+                        if(!auto && p.Build is AramBuild b)b.Mana=Min(b.MaxMana,b.Mana+(b.MaxMana-b.Mana)*c.A);
+                        break;
+                    case AugmentKind.Shockwave:
+                        if(++counter[i]%4==0){Queue(c.Kind,q.X,q.Z,4,c.A+c.B*q.MaxHp);Fire(i);}
+                        break;
+                    case AugmentKind.Warmonger:
+                        stacks[i]=Min((int)c.B,(timer[i]>0?stacks[i]:0)+1);timer[i]=4*Second;
+                        break;
+                    case AugmentKind.BladeWaltz: if(alternated)bonus+=c.A; break;
+                    case AugmentKind.SearingTouch:
+                        if(cooldown[i]==0){q.FireFrom=p;q.Burn=Max(q.Burn,c.A);cooldown[i]=c.Cooldown;}
+                        break;
+                    case AugmentKind.Frostbite:
+                        if(!auto && cooldown[i]==0){q.Slow=Max(q.Slow,c.A);cooldown[i]=c.Cooldown;Fire(i);}
+                        break;
+                    case AugmentKind.CoupDeGrace:
+                        if(q.Hp<q.MaxHp*.3f){bonus+=c.A;extra+=c.B;}
+                        break;
+                    case AugmentKind.Spellblade:
+                        if(auto && timer[i]>0){extra+=c.A+amount*c.B;timer[i]=0;Fire(i);}
+                        else if(!auto)timer[i]=3*Second;
+                        break;
+                    case AugmentKind.Riposte:
+                        if(timer[i]>0){extra+=c.A;timer[i]=0;Fire(i);}
+                        break;
+                    case AugmentKind.SiphonStrike:
+                        if(++counter[i]%5==0){Heal(p,c.A+c.B*p.MaxHp);Fire(i);}
+                        break;
+                    case AugmentKind.Ricochet:
+                        if(auto)Queue(c.Kind,q.X,q.Z,c.B,amount*c.A,q);
+                        break;
+                    case AugmentKind.Ambush:
+                        if(dx*Sin(q.Yaw*PI/180)+dz*Cos(q.Yaw*PI/180)<0)bonus+=c.A;
+                        break;
+                    case AugmentKind.ColossusWard:
+                        if(!auto && cooldown[i]==0){Shield(p,c.A*p.MaxHp,3);cooldown[i]=c.Cooldown;Fire(i);}
+                        break;
+                    case AugmentKind.ChaosEngine:
+                        if(!auto && ++counter[i]%3==0){Queue(c.Kind,q.X,q.Z,4.5f,c.A+c.B*q.MaxHp);Fire(i);}
+                        break;
+                    case AugmentKind.ChainReaction:
+                        if(cooldown[i]==0){Queue(c.Kind,q.X,q.Z,c.B,amount*c.A,q);cooldown[i]=c.Cooldown;Fire(i);}
+                        break;
+                    case AugmentKind.TitansHeart: extra+=p.MaxHp*c.B; break;
+                    case AugmentKind.Starfall:
+                        if(cooldown[i]==0){Queue(c.Kind,q.X,q.Z,4,c.A+c.B*q.MaxHp);cooldown[i]=c.Cooldown;Fire(i);}
+                        break;
+                    case AugmentKind.TimeWarp:
+                        if(cooldown[i]==0){q.Slow=Max(q.Slow,c.B);cooldown[i]=c.Cooldown;}
+                        break;
+                    case AugmentKind.Sovereign:
+                        if(q.Hp>0 && q.Hp<q.MaxHp*c.A && cooldown[i]==0)
+                        {
+                            // Overkill survives any mitigation, shield or damage reduction.
+                            extra+=(q.Hp+q.Shield+q.Bark)*20+q.MaxHp;cooldown[i]=c.Cooldown;Fire(i);
+                        }
+                        break;
+                }
             }
-            last=q; quiet=0; x=p.X; z=p.Z; wasAuto=skill==0;
-            return amount+extra;
+            quiet=0;
+            return amount*(1+bonus)+extra;
         }
 
-        float Apply(int i,int effect,int n,BattlePlayer p,BattlePlayer q,float amount)
+        // Damage that actually landed after shields. Drives omnivamp.
+        public void Dealt(BattlePlayer p,BattlePlayer q,float dealt)
         {
-            switch(effect)
+            if(Count==0 || p.Hp<=0 || dealt<=0 || q.Structure)return;
+            float vamp=Vamp();
+            if(vamp>0)Heal(p,dealt*vamp);
+        }
+
+        // Incoming damage after items. Returns the amount to apply.
+        public float Take(BattlePlayer p,BattlePlayer source,float amount,bool direct)
+        {
+            if(Count==0 || p.Hp<=0 || amount<=0)return amount;
+            calm=0;
+            amount*=1-Reduction(p);
+            bool champion=source!=null && source!=p && source.Build!=null;
+            if(champion)
             {
-                case 0: return n*7;
-                case 1: return amount*n*.04f;
-                case 2: return (q.MaxHp-q.Hp)*n*.01f;
-                case 3: p.Hp=Min(p.MaxHp,p.Hp+n*8); break;
-                case 4: p.Hp+=(p.MaxHp-p.Hp)*n*.02f; break;
-                case 5: if(p.Shield<p.MaxHp*.25f) {p.Shield=Min(p.MaxHp*.25f,p.Shield+n*10); p.ShieldTime=Max(p.ShieldTime,3);} break;
-                case 6: q.Slow=Max(q.Slow,n*.15f); break;
-                case 7: if(q.Burn<n*.2f) { q.FireFrom=p; q.Burn=n*.2f; } break;
-                case 8: q.Stun=Max(q.Stun,n*.04f); break;
-                case 9: p.Slow=p.Chill=p.Burn=0; break;
-                case 10: regens[i]=240; break;
-                case 11: autoBonus[i]=n*11; break;
-                case 12: skillBonus[i]=n*14; break;
-                case 13: q.Shield=Max(0,q.Shield-n*32); break;
-                case 14: return p.MaxHp*n/250;
+                float reflect=0;
+                for(int i=0;i<Count;i++)
+                {
+                    var c=chosen[i];
+                    switch(c.Kind)
+                    {
+                        case AugmentKind.SpikedMail: if(direct)reflect+=amount*c.A; break;
+                        case AugmentKind.Thornforged: if(direct)reflect+=amount*c.B; break;
+                        case AugmentKind.Stoneskin:
+                            stacks[i]=Min((int)c.B,(timer[i]>0?stacks[i]:0)+1);timer[i]=3*Second; break;
+                        case AugmentKind.Riposte: timer[i]=(int)(c.B*Second); break;
+                    }
+                }
+                if(reflect>0)Queue(AugmentKind.SpikedMail,p.X,p.Z,0,reflect,target:source);
             }
-            return 0;
+            int phoenix=Slot(AugmentKind.PhoenixRite);
+            if(phoenix>=0)
+            {
+                float life=p.Hp+p.Shield+p.Bark;
+                if(timer[phoenix]>0)amount=Min(amount,Max(0,life-1));
+                else if(cooldown[phoenix]==0 && amount>=life)
+                {
+                    amount=Max(0,life-1);
+                    cooldown[phoenix]=chosen[phoenix].Cooldown;
+                    timer[phoenix]=30;
+                    Fire(phoenix);
+                }
+            }
+            return amount;
+        }
+
+        // Called for the killer and nearby allies of the same team.
+        public void Takedown(BattlePlayer p,BattlePlayer target,bool killer)
+        {
+            if(Count==0)return;
+            bool champion=target.Build!=null;
+            for(int i=0;i<Count;i++)
+            {
+                var c=chosen[i];
+                switch(c.Kind)
+                {
+                    case AugmentKind.BountyHunter:
+                        if(p.Build is AramBuild b)
+                        {
+                            if(champion)b.Gold+=(int)c.B;
+                            else if(killer)b.Gold+=(int)c.A;
+                        }
+                        break;
+                }
+                if(!champion)continue;
+                switch(c.Kind)
+                {
+                    case AugmentKind.Bloodhunter: case AugmentKind.CosmicOverdrive:
+                        timer[i]=6*Second;Fire(i); break;
+                    case AugmentKind.TankEngine: case AugmentKind.SoulReaper:
+                        if(lasting[i]<(int)c.B){lasting[i]++;Fire(i);} break;
+                    case AugmentKind.EndlessCycle:
+                        float scale=timer[i]>0?2:1;
+                        if(p.Hp>0)
+                        {
+                            Heal(p,(p.MaxHp-p.Hp)*Min(1,c.A*scale));
+                            Shield(p,c.B*scale*p.MaxHp,4);
+                        }
+                        timer[i]=10*Second;Fire(i); break;
+                }
+            }
+            Refresh(p);
         }
     }
 }
-
-

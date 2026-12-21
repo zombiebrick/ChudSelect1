@@ -98,6 +98,8 @@ namespace ChudSelect.Frontend
         public readonly byte[] Slots=new byte[6];
         public int Gold=1400;
         public float Mana;
+        // Granted by augments on the host and replicated through MaxMana's effect on Mana.
+        public int BonusMana;
 
         public AramBuild(string champion)
         {
@@ -248,7 +250,7 @@ namespace ChudSelect.Frontend
             get
             {
                 if(baseMana==0) return 0;
-                int cap=baseMana;
+                int cap=baseMana+BonusMana;
                 foreach(byte i in Slots) cap+=AramItems.All[i].Mana;
                 return cap;
             }

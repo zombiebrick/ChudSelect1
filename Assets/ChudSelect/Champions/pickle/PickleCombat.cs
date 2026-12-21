@@ -686,7 +686,8 @@ namespace ChudSelect.Champions.Broccosloan
         // This runs at 60 Hz on the host and in solo. No render delta enters the motor.
         void Travel(Command cmd,float pace,bool authored=false)
         {
-            float cap=pace*(1-Max(0,Min(1,cmd.Slow)));
+            // Negative slow carries movement haste from ARAM augments.
+            float cap=pace*(1-Min(1,cmd.Slow));
             if(cmd.Rooted || cap<=0){velocity=V.Zero;return;}
             float magnitude=cmd.Move.Length();
             var target=magnitude<.0001f?V.Zero:cmd.Move*(cap/Max(1,magnitude));
@@ -824,7 +825,7 @@ namespace ChudSelect.Champions.Broccosloan
             {
                 jumpTicks=43;jumpCooldown=53;VaultWindow=0;
                 takeoff=velocity.LengthSquared()>.01f?velocity:cmd.Move/Max(1,cmd.Move.Length())*
-                    ((cmd.Sprint?Rootstock.SprintSpeed:Rootstock.TravelSpeed)*(1-Max(0,Min(1,cmd.Slow))));
+                    ((cmd.Sprint?Rootstock.SprintSpeed:Rootstock.TravelSpeed)*(1-Min(1,cmd.Slow)));
             }
             if(AirCatch){AdvanceCatch(cmd,targets);return;}
             if(cmd.Cast==Button.E && Cd[1]==0 && !Vaulting)
