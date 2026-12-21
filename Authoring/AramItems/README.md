@@ -10,7 +10,14 @@ The host checks shopping access before applying transactions. After a successful
 
 ## Icons
 
-`python3 Authoring/AramItems/Icons.py` paints all 62 icons into `Assets/ChudSelect/Frontend/Resources/Aram/ItemIcons.png` (8 x 8 cells of 128 px, item 1 top left). The icons are original vector paintings on class-coloured tiles. No Riot artwork is used or traced.
+The icons are modelled and rendered in Blender, then composited:
+
+```
+blender -b -P Authoring/AramItems/IconsBlender.py -- Library/AramIcons
+python3 Authoring/AramItems/Icons.py Library/AramIcons
+```
+
+IconsBlender.py builds each item from simple modelled parts (extruded outlines with bevels, cylinders, spheres, low-poly gems, tori), lights it with a warm key and two class-coloured rim lights and renders 320 px Cycles images on a transparent film. Icons.py puts each render on a dark class-coloured tile with bloom, glow, outline, vignette and frame and writes `Assets/ChudSelect/Frontend/Resources/Aram/ItemIcons.png` (8 x 8 cells of 128 px, item 1 top left). All models are original. No Riot artwork is used or traced.
 
 ## Boots
 

@@ -1,3 +1,12 @@
+## 2026-12-21 • ARAM Mayhem round three: painted lane floor and Blender item icons
+
+User feedback: the round-two floor looked like a colouring book and the icons were weak. Reference: a muted, painterly MOBA lane and dark, glowing RPG icons.
+
+* Floor: Authoring/Aram/ForestFloor.py paints four tileable sets into Resources/Aram/Floor (Grass, Path, Slabs, Bank; height in alpha). Olive grass with broad brush streaks, grey-olive packed earth with fine cracks, angular worn flagstones (merged Voronoi slabs with lit rims and dark joints) and mossy river stones. ParishStone _Kind 1 samples each twice at different scales and rotations against tiling, height-blends earth and flagstone patches into the lane and grass toward the walls, and keeps the centre river with a stony refracted bed, dark teal depth and a soft foam lip. AramDistrict binds the four textures. A numpy approximation of the shader with a perspective camera was used to tune colours; it has no shadows, foliage or real fog.
+* Icons: Authoring/AramItems/IconsBlender.py models all 62 items in Blender 4.0 and renders them with Cycles; Icons.py composites dark glowing class tiles into ItemIcons.png.
+
+Not verified: no Unity compile of the shader, no Play pass, no in-game look of the floor under the real lighting, foliage and fog.
+
 # Chud Select · native Unity port
 
 Work directly in C:/Users/matth/ChudSelect. Verified Unity 2022.3.62f3, URP 14.0.12 across all quality tiers and legacy input. Windows x64 first. PortReference was absent and restored from Downloads/ChudSelect-Unity-Handoff.zip. Treat it as immutable. Keep the web build as a behavioural reference only.
