@@ -27,8 +27,8 @@ namespace ChudSelect.Frontend
         {
             if(autoAnimate)Pose(Time.deltaTime,speed,windup);
         }
-        public void Pose(float dt,float metresPerSecond,float attackPulse)
-            =>rig?.Pose(dt,metresPerSecond,attackPulse);
+        public void Pose(float dt,float metresPerSecond,float attackPulse,float death=0)
+            =>rig?.Pose(dt,metresPerSecond,attackPulse,death);
     }
 
     public static class ParishAssets

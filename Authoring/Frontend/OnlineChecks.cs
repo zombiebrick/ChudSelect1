@@ -39,14 +39,14 @@ static partial class OnlineChecks
         }
     }
     // Isolate the base kit while still using a genuine draft and network pick.
-    // Trigger 20 requires |X|>7. Our combat fixtures run on the centre line.
+    // Bounty Hunter only changes gold, so combat fixtures measure the base kit.
     static int DraftSlot(BattlePlayer p)
     {
         for(uint seed=1;seed<=2000;seed++)
         {
             var roll=new AramAugments(seed);
             for(int i=0;i<3;i++)
-                if(roll.Offer(p,1,i).Trigger==20)
+                if(roll.Offer(p,1,i).Kind==AugmentKind.BountyHunter)
                 {
                     using(var stream=new System.IO.MemoryStream())
                     {
@@ -57,7 +57,7 @@ static partial class OnlineChecks
                     return i;
                 }
         }
-        throw new Exception("No centre-line draft fixture");
+        throw new Exception("No neutral draft fixture");
     }
     static bool Bare(BattlePlayer p)=>p.Build!=null && p.Build.Gold==0 && p.Augments.Count==0 && !p.CanUndo &&
         Array.TrueForAll(p.Build.Slots,id=>id==0);

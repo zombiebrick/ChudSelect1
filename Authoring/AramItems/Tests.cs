@@ -63,7 +63,7 @@ class Tests
             var b=Start(champ,5);
             Check(b.Cost(0)==0 && b.Cost(5)==0,"autos");
             if(champ=="kaiser") Check(b.Cost(1)==0,"leap");
-            if(champ!="crab" && champ!="kaiser")
+            if(champ!="crab")
                 Check(b.MaxMana==0 && Enumerable.Range(1,4).All(i=>b.Cost(i)==0),"manaless");
             else
             {
@@ -88,6 +88,10 @@ class Tests
         Near(Start("rat",7).Restore(100),3,"leech");
         Near(Start("crab",3,8).Support(100),112,"support");
         Check(AramItems.All.Length<=64,"recipe mask capacity");
+        var walker=Start("rat",38);
+        Check(walker.Haste==12 && walker.Price(39)==-1 && walker.Price(37)==-1 && !walker.Buy(37),"one pair of boots");
+        var sandals=Start("rat",37);
+        Check(sandals.Haste==8 && sandals.Price(41)==750 && sandals.Buy(41) && sandals.Haste==12 && !sandals.Owns(37),"boots upgrade");
         var first=Start("rat");
         first.Gold=350;
         Check(first.QuickBuy(16) && first.Owns(1),"Daniel prefers physical");

@@ -150,7 +150,7 @@ namespace ChudSelect.Frontend
             phase=clock=Repeat(bones[0].GetInstanceID()*.331f,PI*2);
         }
         static float Ease(float t,float start,float end)=>SmoothStep(0,1,InverseLerp(start,end,t));
-        public void Pose(float dt,float speed,float windup)
+        public void Pose(float dt,float speed,float windup,float death=0)
         {
             if(windup>previous+.05f)
             {
@@ -164,11 +164,17 @@ namespace ChudSelect.Frontend
             phase=Repeat(phase+dt*stride*(crab?21.5f:17.2f),PI*2);
             float draw=Ease(attack,0,.19f)*(1-Ease(attack,.19f,.36f));
             float snap=Ease(attack,.19f,.365f)*(1-Ease(attack,.42f,1));
+            // Chuddle crabs rear up before the pinch and scuttle with a sideways sway.
+            float rear=crab?draw*(1-death):0;
+            float sway=crab?Sin(phase*.5f)*stride*(1-death):0;
+            // Death: legs curl in, claws fall slack and the feelers droop.
+            float curl=SmoothStep(0,1,death);
+            if(death>0){stride*=1-curl;draw*=1-curl;snap*=1-curl;}
             float swing=Sin(phase)*stride,breath=Sin(clock);
             float rise=Sin(phase*2)*stride;
             float drop=crab?0:.032f+stride*(.044f+.025f*Cos(phase*2))+.046f*draw;
             bones[0].localPosition=origin+(crab
-                ?new Vector3(.034f*swing,.022f*breath+.023f*rise+.055f*draw,.23f*snap-.073f*draw)
+                ?new Vector3(.034f*swing+.05f*sway,.022f*breath+.023f*rise+.055f*draw+.07f*rear,.23f*snap-.073f*draw)
                 :new Vector3(.04f*swing,-drop,.123f*snap-.063f*draw));
             for(int i=0;i<bones.Length;i++)
             {
@@ -209,13 +215,13 @@ namespace ChudSelect.Frontend
                         float knee=180-Rad2Deg*Acos(Clamp((a*a+b*b-distance*distance)/(2*a*b),-1,1))-28.41f;
                         pose.x=id[0]=='t'?hip:id[0]=='s'?knee:-hip-knee-13*lift;
                         break;
-                    case "Root":pose=new Vector3(1.3f*breath+4*snap-6*draw,3*swing+7*(reverse?1:-1)*snap,2*swing);break;
+                    case "Root":pose=new Vector3(1.3f*breath+4*snap-6*draw-9*rear,3*swing+7*(reverse?1:-1)*snap,2*swing+5*sway);break;
                     case "ClawL":case "ClawR":
-                        pose=new Vector3(-6-4*breath+5*s-29*draw*jab-14*snap*jab,
-                            side*(7+13*draw-32*snap*jab),side*(3+6*s));break;
+                        pose=new Vector3(-6-4*breath+5*s-29*draw*jab-14*snap*jab-18*rear*jab+34*curl,
+                            side*(7+13*draw-32*snap*jab+10*rear-12*curl),side*(3+6*s+14*curl));break;
                     case "HandL":case "HandR":pose=new Vector3(5*s+7*breath-21*draw+18*snap,side*(7*draw-9*snap),side*17*draw);break;
                     case "NipL":case "NipR":pose.y=side*(-8-5*breath-20*draw+17*snap);break;
-                    case "AntennaL":case "AntennaR":pose=new Vector3(5*breath-13*snap,side*(6*Sin(clock)+17*draw),side*(5*breath+5*s));break;
+                    case "AntennaL":case "AntennaR":pose=new Vector3(5*breath-13*snap+40*curl,side*(6*Sin(clock)*(1-curl)+17*draw),side*(5*breath+5*s));break;
                     case "TipL":case "TipR":pose=new Vector3(7*Sin(clock+.4f)+6*rise,side*14*Sin(clock+.72f),side*(12*draw-14*snap));break;
                     case "Jaw":pose.x=1+1.7f*breath+16*draw+4*snap;break;
                     default:
@@ -224,7 +230,7 @@ namespace ChudSelect.Frontend
                         float travel=Sin(step)*stride;
                         float up=Max(0,Cos(step))*stride;
                         float push=side*(travel*21+8*snap);
-                        float fold=side*(24*up+5*draw-3*rise);
+                        float fold=side*(24*up+5*draw-3*rise+55*curl);
                         pose=id[0]=='L'?new Vector3(0,-push,fold):new Vector3(4*travel,-push*.48f,-fold*1.34f);
                         break;
                 }

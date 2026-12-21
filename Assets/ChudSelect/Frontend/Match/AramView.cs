@@ -10,9 +10,14 @@ namespace ChudSelect.Frontend
         readonly LineRenderer[] bolts=new LineRenderer[30];
         readonly ParishPiece[] rigs=new ParishPiece[30];
         AramInventory inventory;
+        AramAugmentFx augmentFx;
         Texture2D frameArt;
         readonly float[] pulse=new float[30];
         readonly int[] attacks=new int[30];
+        // Wave units stay on screen briefly after death to play their fall.
+        readonly float[] dying=new float[30];
+        readonly bool[] standing=new bool[30];
+        const float FallTime=.9f;
         public bool CloseMarket()
         {
             if(!market.Open || market.Opening)return false;
@@ -38,6 +43,8 @@ namespace ChudSelect.Frontend
                 bolt.startColor=team==0?new Color(.12f,1,.82f):new Color(1,.43f,.08f);
                 bolt.endColor=Color.white;
             }
+            augmentFx=gameObject.AddComponent<AramAugmentFx>();
+            augmentFx.Begin(battle);
             gameObject.AddComponent<AramWildlife>().Begin(battle);
             gameObject.AddComponent<ParishAir>().Begin(battle);
         }
@@ -62,12 +69,25 @@ namespace ChudSelect.Frontend
         void RenderLane()
         {
             WaveAudio();
+            if(augmentFx)augmentFx.material=stroke;
             for(int i=0;i<30;i++)
             {
                 var p=battle.Units[i];
                 var t=pieces[i];
                 var bolt=bolts[i];
                 bool live=p.Hp>0;
+                if(!p.Structure)
+                {
+                    if(standing[i] && !live)dying[i]=FallTime;
+                    standing[i]=live;
+                    if(!live && dying[i]>0 && t.gameObject.activeSelf)
+                    {
+                        dying[i]-=Time.unscaledDeltaTime;
+                        Fall(i,p,t,1-Max(0,dying[i])/FallTime);
+                        bolt.enabled=false;
+                        if(dying[i]>0)continue;
+                    }
+                }
                 bool appeared=!t.gameObject.activeSelf;
                 t.gameObject.SetActive(live);
                 if(!live){bolt.enabled=false;continue;}
@@ -105,6 +125,19 @@ namespace ChudSelect.Frontend
                 bolt.SetPosition(1,new Vector3(q.X,q.Y+1,q.Z));
             }
         }
+        // Chuddle flips onto his shell with curled legs and sinks into the ground.
+        // The brick knight topples forward. Both fade into the road at the end.
+        void Fall(int i,BattlePlayer p,Transform t,float k)
+        {
+            bool crab=p.Champion=="chuddle";
+            rigs[i].Pose(Time.unscaledDeltaTime,0,0,Clamp01(k*2.2f));
+            float flip=SmoothStep(0,1,Clamp01(k*2.4f));
+            float sink=SmoothStep(0,1,Clamp01((k-.45f)/.55f));
+            float hop=crab?Sin(Clamp01(k*2.4f)*PI)*.45f:0;
+            t.position=new Vector3(t.position.x,p.Y+hop-sink*(crab?1.1f:1.6f),t.position.z);
+            t.rotation=crab?Quaternion.Euler(0,p.Yaw,172*flip):Quaternion.Euler(84*flip,p.Yaw,0);
+            t.localScale=Vector3.one*(p.Reinforced?1.45f:1)*(1-.25f*sink);
+        }
         void LaneHud(float w,float h,float scale)
         {
             var me=battle.Me;
@@ -117,7 +150,7 @@ namespace ChudSelect.Frontend
                 if(!t.gameObject.activeSelf || i<6 && t.GetComponent<MeshRenderer>().shadowCastingMode==UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly)continue;
                 var u=battle.Units[i];
                 bool big=u.Structure;
-                if(!big && u.Respawn>.35f)continue;
+                if(!big && (u.Respawn>.35f || u.Hp<=0))continue;
                 var pos=lens.WorldToScreenPoint(t.position+Vector3.up*(u.Structure?(u.Champion=="nexus"?5.4f:6.5f):(u.Team==0?1.75f:2.27f)*(u.Reinforced?1.45f:1)));
                 if(pos.z<1 || pos.z>(big?39:27))continue;
                 float x=pos.x/scale,y=h-pos.y/scale;
@@ -154,6 +187,7 @@ namespace ChudSelect.Frontend
             }
             damageBursts.Units(battle,lens,w,h,scale);
             TopStrip(w,h,scale,me);
+            if(augmentFx)augmentFx.Toast(w);
         }
     }
 }

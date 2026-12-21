@@ -9,18 +9,19 @@ namespace ChudSelect.Frontend
         public readonly int[] Parts;
         public readonly string Name, Description;
         internal readonly int Physical, Magic, Essence, Health, Mana, Ward, Drain, Aid;
-        internal readonly int Finish, Open, Siege, Auto, Spell, Ultimate;
+        internal readonly int Finish, Open, Siege, Auto, Spell, Ultimate, Haste;
+        public bool Boots => Haste>0;
 
         internal AramItem(int id, string name, int price, int a=0, int b=0,
             int phys=0, int magic=0, int essence=0, int hp=0, int mana=0, int ward=0,
             int drain=0, int aid=0, int finish=0, int open=0, int siege=0,
-            int auto=0, int spell=0, int ult=0)
+            int auto=0, int spell=0, int ult=0, int haste=0)
         {
             Id=id; Name=name; Price=price;
             Parts=a==0 ? Array.Empty<int>() : new[]{a,b};
             Physical=phys; Magic=magic; Essence=essence; Health=hp; Mana=mana;
             Ward=ward; Drain=drain; Aid=aid; Finish=finish; Open=open;
-            Siege=siege; Auto=auto; Spell=spell; Ultimate=ult;
+            Siege=siege; Auto=auto; Spell=spell; Ultimate=ult; Haste=haste;
             var lines=new List<string>();
             Add(lines,phys,"% phys");
             Add(lines,magic,"% magic");
@@ -36,6 +37,7 @@ namespace ChudSelect.Frontend
             Add(lines,auto,"% basics");
             Add(lines,spell,"% abilities");
             Add(lines,ult,"% ultimate");
+            Add(lines,haste,"% move speed");
             Description=string.Join(", ",lines);
         }
 
@@ -87,7 +89,14 @@ namespace ChudSelect.Frontend
             new AramItem(33,"Vesper Shroud",2450,17,18,ward:17,essence:22,drain:9,aid:22),
             new AramItem(34,"Saint's Last Supper",2350,19,15,hp:380,mana:200,drain:9,aid:24),
             new AramItem(35,"Abbey Gatebreaker",2500,13,18,phys:19,hp:245,essence:21,drain:6,siege:32),
-            new AramItem(36,"Processional Pike",2500,16,18,phys:13,magic:15,essence:17,drain:6,auto:14)
+            new AramItem(36,"Processional Pike",2500,16,18,phys:13,magic:15,essence:17,drain:6,auto:14),
+
+            // Boots. Only one pair fits in the inventory; upgrades consume the sandals.
+            new AramItem(37,"Pilgrim's Sandals",300,haste:8),
+            new AramItem(38,"Warden's Greaves",1000,37,6,haste:12,ward:12),
+            new AramItem(39,"Bloodrunner Boots",1050,37,7,haste:12,drain:4),
+            new AramItem(40,"Spellstride Slippers",1000,37,5,haste:12,mana:120,magic:6),
+            new AramItem(41,"Berserker's Treads",1050,37,1,haste:12,auto:12)
         };
     }
 
@@ -98,6 +107,8 @@ namespace ChudSelect.Frontend
         public readonly byte[] Slots=new byte[6];
         public int Gold=1400;
         public float Mana;
+        // Granted by augments on the host and replicated through MaxMana's effect on Mana.
+        public int BonusMana;
 
         public AramBuild(string champion)
         {
@@ -129,6 +140,9 @@ namespace ChudSelect.Frontend
             used=0;
             if(id<1 || id>=AramItems.All.Length || Owns(id)) return -1;
             int price=AramItems.All[id].Price-Credit(id,ref used);
+            if(AramItems.All[id].Boots)
+                for(int i=0;i<Slots.Length;i++)
+                    if((used & (1<<i))==0 && AramItems.All[Slots[i]].Boots)return -1;
             return used==0 && Array.IndexOf(Slots,(byte)0)<0 ? -1 : price;
         }
 
@@ -152,7 +166,7 @@ namespace ChudSelect.Frontend
             int essence=champion=="kaiser"?45:champion=="pickle" || champion=="crab"?31:12;
             return item.Physical*phys+item.Magic*magic+item.Essence*essence+
                 item.Health*2+item.Ward*46+item.Drain*93+item.Aid*(champion=="crab"?41:21)+
-                item.Mana*(baseMana>0?2:0)+item.Auto*42+item.Siege*13;
+                item.Mana*(baseMana>0?2:0)+item.Auto*42+item.Siege*13+item.Haste*35;
         }
 
         // Explore each branch as a whole upgrade OR its descendants. Owned
@@ -238,6 +252,12 @@ namespace ChudSelect.Frontend
             return true;
         }
 
+        // Movement speed percentage from equipment. Only one pair of boots is allowed.
+        public int Haste
+        {
+            get { int haste=0; foreach(byte i in Slots) haste+=AramItems.All[i].Haste; return haste; }
+        }
+
         public float BonusHp
         {
             get { int hp=0; foreach(byte i in Slots) hp+=AramItems.All[i].Health; return hp; }
@@ -248,7 +268,7 @@ namespace ChudSelect.Frontend
             get
             {
                 if(baseMana==0) return 0;
-                int cap=baseMana;
+                int cap=baseMana+BonusMana;
                 foreach(byte i in Slots) cap+=AramItems.All[i].Mana;
                 return cap;
             }

@@ -1365,10 +1365,12 @@ namespace ChudSelect.Frontend
             }
         }
 
+        // Boots and augments. Augments cap themselves; the combined bonus stays below +50%.
+        internal static float Haste(BattlePlayer p)=>Min(1.5f,p.Augments.Haste*(1+(p.Build?.Haste??0)*.01f));
         static void Move(BattlePlayer p,float pace)
         {
             if(p.Timeout==0 || p.RootTicks>0)return;
-            pace*=p.Slow>0?.55f:p.Chill>0?.72f:1;
+            pace*=(p.Slow>0?.55f:p.Chill>0?.72f:1)*Haste(p);
             float magnitude=Length(p.MoveX,p.MoveZ);
             p.Speed=Min(1,magnitude)*pace;
             p.X=Clamp(p.X+p.MoveX/Max(1,magnitude)*Dt*pace,p.Width);
@@ -1437,7 +1439,7 @@ namespace ChudSelect.Frontend
             bool live=p.Timeout>0;
             var input=new P.Command{
                 Move=live?new V(p.MoveX,p.MoveZ):V.Zero,Aim=new V(Dx(p.Yaw),Dz(p.Yaw)),
-                ThrowPoint=p.ThrowPoint,ThrowRange=p.ThrowRange,Rooted=p.RootTicks>0,Stunned=p.Stun>0,Slow=p.Slow>0?.45f:p.Chill>0?.28f:0,
+                ThrowPoint=p.ThrowPoint,ThrowRange=p.ThrowRange,Rooted=p.RootTicks>0,Stunned=p.Stun>0,Slow=1-(1-(p.Slow>0?.45f:p.Chill>0?.28f:0))*Haste(p),
                 // A press and release can arrive together between simulation ticks.
                 Spin=live && p.Spin,RepeatAttack=p.Bot,Attack=live && p.RecoveryTicks==0 && (p.Attack||p.Click) && !(p.Bot && kit.Charging && kit.ChargeAge>=P.PickleCombat.BotHoldTicks),Click=live&&p.Click,Sprint=p.Sprint,Jump=live&&p.Jump&&p.Y==0,
                 Cast=live?(P.Button)p.Command:P.Button.None
@@ -1837,7 +1839,7 @@ namespace ChudSelect.Frontend
             bool low=live && p.LowHeld;
             bool jump=live && p.Jump && p.RootTicks==0;
             var move=live && p.RootTicks==0?new UnityEngine.Vector2(p.MoveX,p.MoveZ):UnityEngine.Vector2.zero;
-            move=UnityEngine.Vector2.ClampMagnitude(move,1)*(p.Slow>0?.55f:p.Chill>0?.72f:1);
+            move=UnityEngine.Vector2.ClampMagnitude(move,1)*((p.Slow>0?.55f:p.Chill>0?.72f:1)*Haste(p));
             float kStartX=p.X,kStartZ=p.Z;
             k.Position=new UnityEngine.Vector2(p.X,p.Z);
             k.Q=p.Cd[1];
@@ -2406,6 +2408,7 @@ namespace ChudSelect.Frontend
                 {
                     if(kind!=DamageKind.True)amount=target.Build.Take(amount)*target.BrickFactor;
                     if(bonus>0)bonus=target.Build.Take(bonus)*target.BrickFactor;
+                    amount=target.Augments.Take(target,source,amount,direct);
                 }
             }
             float baseAmount=amount;
@@ -2503,7 +2506,10 @@ namespace ChudSelect.Frontend
             }
             source.Damage+=dealt;
             if(source.Build!=null && source.Hp>0 && !target.Structure)
+            {
                 source.Hp=Min(source.MaxHp,source.Hp+source.Build.Restore(dealt));
+                source.Augments.Dealt(source,target,dealt);
+            }
             if(direct) { source.Hits++; target.Flash=.18f; }
             if(target.Hp>0 || finaleStart!=0) return;
             if(target.Champion=="zombiebrick")
