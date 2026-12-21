@@ -1,0 +1,162 @@
+PASS Map setup and ARAM bounds / zombiebrick / training
+PASS Map setup and ARAM bounds / zombiebrick / aram
+PASS Map setup and ARAM bounds / zombiebrick / titan
+PASS Appearance panel yields to other overlays and death / zombiebrick / training
+PASS Appearance panel yields to other overlays and death / zombiebrick / aram
+PASS Appearance panel yields to other overlays and death / zombiebrick / titan
+PASS Solo hunt pause, flight protection and damage recovery / zombiebrick / training
+PASS Solo hunt pause, flight protection and damage recovery / zombiebrick / aram
+PASS Solo hunt pause, flight protection and damage recovery / zombiebrick / titan
+PASS Steer through the twenty second Titan entrance / zombiebrick / training
+PASS Steer through the twenty second Titan entrance / zombiebrick / aram
+PASS Steer through the twenty second Titan entrance / zombiebrick / titan
+PASS Hunt retry requires a result / zombiebrick / training
+PASS Hunt retry requires a result / zombiebrick / aram
+PASS Hunt retry requires a result / zombiebrick / titan
+PASS Zombie Brick spends armor and recalls the whole mural / zombiebrick / training
+PASS Zombie Brick spends armor and recalls the whole mural / zombiebrick / aram
+PASS Zombie Brick spends armor and recalls the whole mural / zombiebrick / titan
+PASS Zombie Brick return path, paw and stun / zombiebrick / training
+PASS Zombie Brick return path, paw and stun / zombiebrick / aram
+PASS Zombie Brick return path, paw and stun / zombiebrick / titan
+PASS Q cast / zombiebrick / training
+PASS Q cast / zombiebrick / aram
+PASS Q cast / zombiebrick / titan
+PASS Jump beside exposed claw / zombiebrick / training
+PASS Jump beside exposed claw / zombiebrick / aram
+PASS Jump beside exposed claw / zombiebrick / titan
+PASS Choir ascent from crater / zombiebrick / training
+PASS Choir ascent from crater / zombiebrick / aram
+PASS Choir ascent from crater / zombiebrick / titan
+PASS Roll through a slam / zombiebrick / training
+PASS Roll through a slam / zombiebrick / aram
+PASS Roll through a slam / zombiebrick / titan
+PASS Ward traversal and debris / zombiebrick / training
+PASS Ward traversal and debris / zombiebrick / aram
+PASS Ward traversal and debris / zombiebrick / titan
+PASS Climb keep and take a direct hit / zombiebrick / training
+PASS Climb keep and take a direct hit / zombiebrick / aram
+PASS Climb keep and take a direct hit / zombiebrick / titan
+PASS Escalation and walk-on pincer / zombiebrick / training
+PASS Escalation and walk-on pincer / zombiebrick / aram
+PASS Escalation and walk-on pincer / zombiebrick / titan
+PASS Melee requires vertical contact with the pincer / zombiebrick / training
+PASS Melee requires vertical contact with the pincer / zombiebrick / aram
+PASS Melee requires vertical contact with the pincer / zombiebrick / titan
+PASS Timed contact during plunge / zombiebrick / training
+PASS Timed contact during plunge / zombiebrick / aram
+PASS Timed contact during plunge / zombiebrick / titan
+PASS Timed contact during withdrawal / zombiebrick / training
+PASS Timed contact during withdrawal / zombiebrick / aram
+PASS Timed contact during withdrawal / zombiebrick / titan
+PASS Timed contact during rake / zombiebrick / training
+PASS Timed contact during rake / zombiebrick / aram
+PASS Timed contact during rake / zombiebrick / titan
+PASS Claw flank -1 at station 26 / zombiebrick / training
+PASS Claw flank -1 at station 26 / zombiebrick / aram
+PASS Claw flank -1 at station 26 / zombiebrick / titan
+PASS Claw flank -1 at station 37 / zombiebrick / training
+PASS Claw flank -1 at station 37 / zombiebrick / aram
+PASS Claw flank -1 at station 37 / zombiebrick / titan
+PASS Claw flank 1 at station 26 / zombiebrick / training
+PASS Claw flank 1 at station 26 / zombiebrick / aram
+PASS Claw flank 1 at station 26 / zombiebrick / titan
+PASS Claw flank 1 at station 37 / zombiebrick / training
+PASS Claw flank 1 at station 37 / zombiebrick / aram
+PASS Claw flank 1 at station 37 / zombiebrick / titan
+PASS Primary strike along the extended pincer / zombiebrick / training
+PASS Primary strike along the extended pincer / zombiebrick / aram
+PASS Primary strike along the extended pincer / zombiebrick / titan
+PASS Hillside, drainage and impact / zombiebrick / training
+PASS Hillside, drainage and impact / zombiebrick / aram
+PASS Hillside, drainage and impact / zombiebrick / titan
+PASS Hatch, evade, roll past bite / zombiebrick / training
+PASS Hatch, evade, roll past bite / zombiebrick / aram
+PASS Hatch, evade, roll past bite / zombiebrick / titan
+PASS Independent plates, flesh and mutation / zombiebrick / training
+PASS Independent plates, flesh and mutation / zombiebrick / aram
+PASS Independent plates, flesh and mutation / zombiebrick / titan
+PASS Stone pier blocks a roll but leaves the underpass open / zombiebrick / training
+PASS Stone pier blocks a roll but leaves the underpass open / zombiebrick / aram
+PASS Stone pier blocks a roll but leaves the underpass open / zombiebrick / titan
+PASS Wall approach requires a deliberate jump / zombiebrick / training
+PASS Wall approach requires a deliberate jump / zombiebrick / aram
+PASS Wall approach requires a deliberate jump / zombiebrick / titan
+PASS Walk out between overlapping claw craters with live brood / zombiebrick / training
+PASS Walk out between overlapping claw craters with live brood / zombiebrick / aram
+PASS Walk out between overlapping claw craters with live brood / zombiebrick / titan
+PASS Slide around intact bell towers and escape overlap / zombiebrick / training
+PASS Slide around intact bell towers and escape overlap / zombiebrick / aram
+PASS Slide around intact bell towers and escape overlap / zombiebrick / titan
+PASS Walk both hollows without losing heading or life / zombiebrick / training
+PASS Walk both hollows without losing heading or life / zombiebrick / aram
+PASS Walk both hollows without losing heading or life / zombiebrick / titan
+PASS Ground attacks require contact / zombiebrick / training
+PASS Ground attacks require contact / zombiebrick / aram
+PASS Ground attacks require contact / zombiebrick / titan
+PASS Uncaught claw shockwave / zombiebrick / training
+PASS Uncaught claw shockwave / zombiebrick / aram
+PASS Uncaught claw shockwave / zombiebrick / titan
+PASS Health and crosshair clearance / zombiebrick / training
+PASS Health and crosshair clearance / zombiebrick / aram
+PASS Health and crosshair clearance / zombiebrick / titan
+PASS Forward travel holds camera bearing / zombiebrick / training
+PASS Forward travel holds camera bearing / zombiebrick / aram
+PASS Forward travel holds camera bearing / zombiebrick / titan
+PASS Move, roll, jump, land / zombiebrick / training
+PASS Move, roll, jump, land / zombiebrick / aram
+PASS Move, roll, jump, land / zombiebrick / titan
+PASS Roll into run and sprint / zombiebrick / training
+PASS Roll into run and sprint / zombiebrick / aram
+PASS Roll into run and sprint / zombiebrick / titan
+PASS Sprint into attack into roll / zombiebrick / training
+PASS Sprint into attack into roll / zombiebrick / aram
+PASS Sprint into attack into roll / zombiebrick / titan
+PASS Fresh attack leaves roll and spends dodge / zombiebrick / training
+PASS Fresh attack leaves roll and spends dodge / zombiebrick / aram
+PASS Fresh attack leaves roll and spends dodge / zombiebrick / titan
+PASS Boss distance risk / zombiebrick / training
+PASS Boss distance risk / zombiebrick / aram
+PASS Boss distance risk / zombiebrick / titan
+PASS Ranged hits reward approaching the claw / zombiebrick / training
+PASS Ranged hits reward approaching the claw / zombiebrick / aram
+PASS Ranged hits reward approaching the claw / zombiebrick / titan
+PASS Ranged crosshair rejects horizontal and vertical misses / zombiebrick / training
+PASS Ranged crosshair rejects horizontal and vertical misses / zombiebrick / aram
+PASS Ranged crosshair rejects horizontal and vertical misses / zombiebrick / titan
+PASS guest / zombiebrick / training spawn
+PASS guest / zombiebrick / training inspection stays offline
+PASS guest / zombiebrick / training movement snapshot
+PASS guest / zombiebrick / training roll
+PASS guest / zombiebrick / training fresh tap leaves roll and replicates one auto
+PASS guest / zombiebrick / training recovery
+PASS guest / zombiebrick / training Q snapshot
+PASS guest / zombiebrick / training replicated brick destinations
+PASS guest / zombiebrick / training recall accepted
+PASS guest / zombiebrick / training rebuilt
+PASS guest / zombiebrick / training launch flag survives pose decode
+PASS guest / zombiebrick / training reset
+PASS guest / zombiebrick / aram spawn
+PASS guest / zombiebrick / aram inspection stays offline
+PASS guest / zombiebrick / aram movement snapshot
+PASS guest / zombiebrick / aram roll
+PASS guest / zombiebrick / aram fresh tap leaves roll and replicates one auto
+PASS guest / zombiebrick / aram recovery
+PASS guest / zombiebrick / aram Q snapshot
+PASS guest / zombiebrick / aram replicated brick destinations
+PASS guest / zombiebrick / aram recall accepted
+PASS guest / zombiebrick / aram rebuilt
+PASS guest / zombiebrick / aram launch flag survives pose decode
+PASS guest / zombiebrick / aram reset
+PASS guest / zombiebrick / titan spawn
+PASS guest / zombiebrick / titan inspection stays offline
+PASS guest / zombiebrick / titan movement snapshot
+PASS guest / zombiebrick / titan roll
+PASS guest / zombiebrick / titan fresh tap leaves roll and replicates one auto
+PASS guest / zombiebrick / titan recovery
+PASS guest / zombiebrick / titan Q snapshot
+PASS guest / zombiebrick / titan replicated brick destinations
+PASS guest / zombiebrick / titan recall accepted
+PASS guest / zombiebrick / titan rebuilt
+PASS guest / zombiebrick / titan launch flag survives pose decode
+PASS guest / zombiebrick / titan reset

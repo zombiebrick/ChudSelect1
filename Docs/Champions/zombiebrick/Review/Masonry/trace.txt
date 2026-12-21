@@ -1,0 +1,15 @@
+idle 42 frame=42 bricks=20 hits=0 paw=0 return=0
+tap 4 frame=46 bricks=19 hits=1 paw=0 return=0
+idle 32 frame=126 bricks=19 hits=1 paw=0 return=0
+idle 42 frame=42 bricks=20 hits=0 paw=0 return=0
+tap 4 frame=46 bricks=19 hits=1 paw=0 return=0
+idle 32 frame=126 bricks=19 hits=1 paw=0 return=0
+idle 42 frame=42 bricks=20 hits=0 paw=0 return=0
+tap 4 frame=46 bricks=19 hits=1 paw=0 return=0
+idle 32 frame=126 bricks=19 hits=1 paw=0 return=0
+q 22 frame=148 bricks=16 hits=1 paw=0 return=0
+e 24 frame=172 bricks=14 hits=1 paw=0 return=0
+r 46 frame=218 bricks=6 hits=1 paw=0 return=0
+c 10 frame=228 bricks=5 hits=2 paw=0 return=15
+idle 32 frame=260 bricks=20 hits=2 paw=0 return=0
+tap 12 frame=12 bricks=19 hits=1 paw=0 return=0

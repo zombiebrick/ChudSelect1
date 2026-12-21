@@ -1,0 +1,1 @@
+Supplied MP4 interval 2.675–6.055 s and Totem.wav PCM16 stereo identical. SHA256=dcfdb886f7c518da806aea7061fe15182d4e2a819797be356fc276c33dadf38f

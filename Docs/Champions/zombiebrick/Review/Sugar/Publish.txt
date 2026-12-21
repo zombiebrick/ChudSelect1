@@ -1,0 +1,6 @@
+publish PASS 42422 triangles, 20 bricks, 1 skin, 28 bones, 27 animated joints, 21 tracks, 16 HUD frames
+Q (21, 28, 600, 616) (114, 116)
+E (649, 37, 1231, 601) (116, 112)
+C (46, 665, 600, 1248) (110, 116)
+R (572, 625, 1246, 1251) (116, 108)
+published PASS 42422 triangles, 20 bricks, 1 skin, 28 bones, 27 animated joints, 21 tracks, 16 HUD frames

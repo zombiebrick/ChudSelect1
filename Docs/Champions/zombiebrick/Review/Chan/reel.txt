@@ -1,0 +1,6 @@
+q 24
+r 69
+idle 219
+charge 29
+idle 56
+c 71

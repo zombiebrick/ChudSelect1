@@ -1,0 +1,6 @@
+idle 30 frame 30 bricks 20 paw 0 recall 0
+hold 320 frame 350 bricks 8 paw 0 recall 0
+r 20 frame 370 bricks 0 paw 23 recall 0
+idle 33 frame 403 bricks 0 paw 0 recall 0
+c 12 frame 415 bricks 0 paw 0 recall 13
+idle 22 frame 437 bricks 20 paw 0 recall 0

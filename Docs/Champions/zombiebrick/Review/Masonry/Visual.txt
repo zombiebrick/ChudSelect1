@@ -1,0 +1,70 @@
+2026-12-21 00:01:03 · Unity 2022.3.62f3 · Play mode
+High Fidelity · Linear · Direct3D11
+URP-HighFidelity · HDR True · render scale 1 · MSAA 4×
+Main shadows True · 150 m · 4 cascades · soft True
+URP-HighFidelity-Renderer · SSAO from depth normals · lighting pass
+Main Camera · HDR True · post True · AA SubpixelMorphologicalAntiAliasing
+Afternoon sun · Soft shadows · bias 0.05 · normal bias 0.4
+— Daniel · 7 asset paths
+face_rat · 512×512 · DXT1 · sRGB · 10 mips
+Brushwork · 1024×1024 · DXT5 · sRGB · 11 mips
+Conditions · 384×384 · RGBA32 · sRGB · 9 mips
+ChudSelect/Combat illustration · transparent, inspect overdraw in motion
+No active instance sampled.
+— Ben · 20 asset paths
+Face · 2048×1024 · DXT1 · sRGB · 12 mips
+Twill · 512×512 · DXT1 · sRGB · 10 mips
+ChudFace · 128×128 · DXT1 · sRGB · 8 mips
+Keyboard · 512×512 · DXT1 · sRGB · 10 mips
+Doorbell · 3072×3072 · RGB24 · sRGB · 12 mips
+Hidden/Ben/Maximum · transparent, inspect overdraw in motion
+Brushwork · 1024×1024 · DXT5 · sRGB · 11 mips
+Conditions · 384×384 · RGBA32 · sRGB · 9 mips
+ChudSelect/Combat illustration · transparent, inspect overdraw in motion
+No active instance sampled.
+— Sloan · 18 asset paths
+Canopy · 512×512 · DXT5 · sRGB · 10 mips
+ChudSelect/LeafburstDry · transparent, inspect overdraw in motion
+ChudSelect/LeafburstWard · transparent, inspect overdraw in motion
+LeafburstWood · 512×512 · DXT1 · sRGB · 10 mips
+ChudSelect/BriarStroke · transparent, inspect overdraw in motion
+ChudSelect/WardenSurge · transparent, inspect overdraw in motion
+Brushwork · 1024×1024 · DXT5 · sRGB · 11 mips
+Conditions · 384×384 · RGBA32 · sRGB · 9 mips
+ChudSelect/Combat illustration · transparent, inspect overdraw in motion
+No active instance sampled.
+— Kacper · 11 asset paths
+Parish · 1536×1536 · RGBA32 · sRGB · 11 mips
+Flight · 1024×1024 · DXT1 · linear · 11 mips
+face_kacper · 512×512 · DXT1 · sRGB · 10 mips
+face_crabPhoto · 512×512 · DXT1 · sRGB · 10 mips
+Brushwork · 1024×1024 · DXT5 · sRGB · 11 mips
+Conditions · 384×384 · RGBA32 · sRGB · 9 mips
+ChudSelect/Combat illustration · transparent, inspect overdraw in motion
+No active instance sampled.
+— Crickykaiser · 35 asset paths
+Parish · 1536×1536 · RGBA32 · sRGB · 11 mips
+MogReliquary · 256×2048 · DXT5 · sRGB · 12 mips
+UltraWhite · 360×900 · RGB24 · sRGB · 10 mips
+ChudSelect/MogInset · transparent, inspect overdraw in motion
+ChudSelect/Mog Aurora · transparent, inspect overdraw in motion
+RoyalPatina · 1024×1024 · DXT1 · sRGB · 11 mips
+Brushwork · 1024×1024 · DXT5 · sRGB · 11 mips
+Conditions · 384×384 · RGBA32 · sRGB · 9 mips
+ChudSelect/Combat illustration · transparent, inspect overdraw in motion
+No active instance sampled.
+— Zombie Brick · 10 asset paths
+Atlas · 1024×1024 · DXT1Crunched · sRGB · 11 mips
+Surface · 1024×1024 · DXT1 · linear · 11 mips
+Brushwork · 1024×1024 · DXT5 · sRGB · 11 mips
+Conditions · 384×384 · RGBA32 · sRGB · 9 mips
+ChudSelect/Combat illustration · transparent, inspect overdraw in motion
+69 enabled mesh renderers · 34 configured to cast shadows
+
+Champion folder coverage · source hints only
+burger · checklist entry found
+crab · checklist entry found
+kaiser · checklist entry found
+pickle · checklist entry found
+rat · checklist entry found
+zombiebrick · checklist entry found
