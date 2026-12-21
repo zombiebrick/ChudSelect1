@@ -16,10 +16,6 @@ namespace ChudSelect.Frontend
         CursorLockMode scoreLock;
         FrontDoor scoreGallery;
         GUIStyle scoreLabel;
-        static readonly int[] ScoreRelics={9,7,8,15,5,27,33,31,29,14,26,20,22,1,24};
-        static readonly Color[] ScoreRarity={
-            new Color32(191,205,205,255),new Color32(126,190,255,255),new Color32(206,152,255,255),
-            new Color32(88,232,160,255),Gold,new Color32(255,134,156,255)};
         static readonly Color ScoreMute=new Color32(172,195,193,255),ScoreBlack=new Color32(6,16,22,255);
         string scoreTitle,scoreInfo;
         Color scoreTone;
@@ -145,12 +141,12 @@ namespace ChudSelect.Frontend
                     ScoreText(x-23,y+36,46,"Lv "+AramAugments.Unlock(i),ScoreMute,11);
                     continue;
                 }
-                Color tint=ScoreRarity[System.Array.IndexOf(AramAugments.Tiers,card.Tier)];
+                Color tint=AramMarket.RarityColor(card.Rarity);
                 RatHud.Stamp(1,x-21,y+3,42,42,Color.Lerp(ScoreBlack,tint,.35f));
                 RatHud.Stamp(2,x-21,y+3,42,42,hot?Color.white:tint);
-                AramMarket.Icon(new Rect(x-12,y+12,24,24),ScoreRelics[card.Second]);
-                ScoreText(x-23,y+37,46,AramAugments.Relics[card.Second],tint,11);
-                ScoreHint(cell,card.Name+"   •   "+card.Tier+(card.Exclusive==null?"":"   •   "+hero+" only"),card.Description,tint);
+                AramMarket.AugmentIcon(new Rect(x-15,y+9,30,30),card);
+                ScoreText(x-23,y+37,46,card.Tier,tint,11);
+                ScoreHint(cell,card.Name+"   •   "+card.Tier+"   •   "+card.Category+(card.Exclusive==null?"":"   •   "+hero+" only"),card.Description,tint);
             }
         }
 

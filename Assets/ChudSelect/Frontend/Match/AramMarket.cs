@@ -4,7 +4,7 @@ using UnityEngine;
 namespace ChudSelect.Frontend
 {
     // UI sends catalogue IDs only. Prices, entitlements and consumed parts remain host decisions.
-    public sealed class AramMarket
+    public sealed partial class AramMarket
     {
         public bool Open {get; private set;}
         public bool Opening {get; private set;}
@@ -17,17 +17,17 @@ namespace ChudSelect.Frontend
         string query="",tipAction;
         static Font titleFont,bodyFont;
         static readonly string[] Tabs={"Recommended","All items","Item sets"};
-        static readonly string[] Filters={"All","Physical","Magic","Essence","Defence","Sustain","Mana"};
+        static readonly string[] Filters={"All","Offense","Magic","Defense","Sustain","Utility","Boots"};
         static readonly string[] SetTitles={"Siegebreaker","High priest","Front line"};
         static readonly int[][] Sets={
-            new[]{25,35,27,28,21,36},new[]{22,23,29,31,32,33},new[]{24,32,27,21,34,33}
+            new[]{41,25,35,27,28,21},new[]{40,22,23,29,31,33},new[]{38,24,32,27,21,34}
         };
         static readonly int[][] Picks={
             new[]{30,21,35},new[]{28,26,36},new[]{27,30,32},new[]{23,22,31},new[]{32,33,29}
         };
         static int[] Recommended(string id)=>Picks[id=="rat"?0:id=="burger"?1:id=="pickle"?2:id=="crab"?3:4];
         static string Hero(string id)=>id=="rat"?"Daniel":id=="burger"?"Ben":id=="pickle"?"Sloan":id=="crab"?"Kacper":"Crickykaiser";
-        static string Purpose(AramItem t)=>t.Siege>0?"Break towers":t.Auto>0?"Basic attacks":t.Finish>0?"Finish weak enemies":
+        static string Purpose(AramItem t)=>t.Boots?"Move faster":t.Siege>0?"Break towers":t.Auto>0?"Basic attacks":t.Finish>0?"Finish weak enemies":
             t.Ultimate>0?"Ultimate damage":t.Spell>0?"Ability damage":t.Open>0?"Opening burst":
             t.Aid>=20?"Healing and shields":t.Health>0?"Survive fights":"Drain health";
         Texture2D rose;
@@ -36,11 +36,14 @@ namespace ChudSelect.Frontend
         string trade;
         float messageUntil;
         GUIStyle style;
-        static readonly Color Gold=new Color32(241,199,121,255),Ivory=new Color32(255,244,220,255),
-            Teal=new Color32(100,231,207,255),Dim=new Color32(167,188,201,255),Line=new Color32(95,89,76,255),
-            Ink=new Color32(6,19,24,255),Blue=new Color32(13,39,45,255),Glow=new Color32(25,72,75,255);
-        static readonly Color[] Rarity={Dim,new Color32(126,190,255,255),new Color32(206,152,255,255),
-            new Color32(88,232,160,255),Gold,new Color32(255,134,156,255)};
+        // Dark enchanted surfaces, burnished gold and a cool arcane accent. No green.
+        static readonly Color Gold=new Color32(240,198,116,255),Ivory=new Color32(255,245,226,255),
+            Teal=new Color32(132,188,255,255),Dim=new Color32(150,158,178,255),Line=new Color32(98,82,56,255),
+            Ink=new Color32(9,10,18,255),Blue=new Color32(18,19,32,255),Glow=new Color32(42,38,64,255),
+            Warn=new Color32(255,122,110,255);
+        static readonly Color Physical=new Color32(240,160,96,255),Arcane=new Color32(150,150,255,255),
+            Essence=new Color32(214,130,255,255),Guard=new Color32(150,196,232,255),Swift=new Color32(120,220,226,255);
+        static readonly string[] TierNames={"Component","Advanced","Legendary","Boots"};
 
         public void Close() { if(Opening)return; Open=false; typing=false; submittedAt=-1; }
 
@@ -133,7 +136,7 @@ namespace ChudSelect.Frontend
 
         public void Draw(SharedBattle battle,float w,float h)
         {
-            if(battle.Practice || !Open || battle.Me?.Build==null || !battle.Ready || battle.Winner>=0)return;
+            if(battle.Practice || battle.Me?.Build==null || !battle.Ready || battle.Winner>=0)return;
             if(style==null)
             {
                 if(!titleFont)titleFont=Font.CreateDynamicFontFromOSFont(new[]{"Georgia","Times New Roman","Arial"},32);
@@ -143,61 +146,63 @@ namespace ChudSelect.Frontend
                 
             }
             var p=battle.Me;
-            if(selected==0)selected=Recommended(p.Champion)[0];
             var saved=GUI.color;
-            if(Opening)
-            {
-                Paint(new Rect(0,0,w,h),new Color(.016f,.034f,.052f));
-                RatHud.Stamp(0,0,0,w,h,new Color(.04f,.15f,.17f,.83f));
-                if(rose)Paint(new Rect((w-h)/2,0,h,h),new Color(.9f,.74f,.39f,.22f),rose);
-            }
-            else Paint(new Rect(0,0,w,h),new Color(0,.02f,.05f,.63f));
-            var panel=new Rect(Mathf.Round((w-1100)/2),Mathf.Round((h-624)/2),1100,624);
+            PickFlourish(w,h);
+            if(!Open){GUI.color=saved;return;}
+            if(selected==0)selected=Recommended(p.Champion)[0];
             bool pending=p.Augments.Offer(p,p.Level,0)!=null;
-            if(!Opening && vows && pending && !Hover(panel) && Press(new Rect(0,0,w,h)))
-            {
-                Close();
-                GUI.color=saved;
-                return;
-            }
-            GUI.BeginGroup(panel);
             if(Opening || vows && pending)
             {
-                ChoiceCards(battle,p);
-                GUI.EndGroup();
+                DraftScreen(battle,p,w,h);
                 GUI.color=saved;
                 return;
             }
+            Paint(new Rect(0,0,w,h),new Color(.01f,.012f,.03f,.72f));
+            var panel=new Rect(Mathf.Round((w-1100)/2),Mathf.Round((h-624)/2),1100,624);
+            GUI.BeginGroup(panel);
             Frame(new Rect(0,0,1100,624),Gold,Ink);
             Paint(new Rect(5,5,1090,64),new Color(.07f,.19f,.22f,.51f));
             RatHud.Stamp(1,13,4,62,62,Blue);
             RatHud.Stamp(2,13,4,62,62,Gold);
-            Sigil(vows?12:1,44,35,Teal);
+            if(vows)AugmentIcon(new Rect(25,16,38,38),p.Augments.Owned(Math.Max(0,p.Augments.Count-1)));
+            else Coin(44,35,14);
             Label(new Rect(83,8,350,30),"Crickykaiser's Abbey",23,Ivory,true);
             Label(new Rect(84,37,346,22),Hero(p.Champion)+"    /    Level "+p.Level,14,Dim,true);
-            Label(new Rect(349,14,190,43),p.Build.Gold.ToString("N0")+" gold",17,Gold,true,TextAnchor.MiddleRight);
+            Coin(392,35,10);
+            Label(new Rect(405,14,140,43),p.Build.Gold.ToString("N0"),22,Gold,true,TextAnchor.MiddleLeft);
             if(Event.current.type==EventType.MouseDown)typing=false;
             if(Button(new Rect(570,16,178,39),"[B]   Shop",!vows) && vows){UiCue++;vows=false;}
             if(Button(new Rect(756,16,236,39),"[G]   Augments"+(pending?"   •   Choose":""),vows) && !vows){UiCue++;vows=true;}
             if(Button(new Rect(1000,16,78,39),"Close"))Close();
             Rule(20,70,1060);
             Corners(new Rect(4,4,1092,616),Gold,21);
-            if(vows && !pending)Review(p);
-            else if(vows)ChoiceCards(battle,p);
+            if(vows)Review(p);
             else Shop(battle,p);
             GUI.EndGroup();
             GUI.color=saved;
         }
 
-        static Texture2D atlas;
+        static Texture2D atlas,boots;
         static bool checkedAtlas;
         public static void Icon(Rect rect,int id)
         {
-            if(id<1 || id>36 || Event.current.type!=EventType.Repaint)return;
+            if(id<1 || id>=AramItems.All.Length || Event.current.type!=EventType.Repaint)return;
             if(!checkedAtlas)
             {
                 atlas=ParishAssets.ItemPhotos();
+                boots=Resources.Load<Texture2D>("Aram/ItemBoots");
                 checkedAtlas=true;
+            }
+            if(id>36)
+            {
+                // Painted by Authoring/AramItems/Boots.py, four columns by two rows.
+                if(!boots)return;
+                int cell=id-37;
+                var keep=GUI.color;
+                GUI.color=Color.white;
+                GUI.DrawTextureWithTexCoords(rect,boots,new Rect(cell%4/4f,1-(cell/4+1)/2f,.25f,.5f));
+                GUI.color=keep;
+                return;
             }
             if(!atlas)return;
             int col=(id-1)%6,row=(id-1)/6;
@@ -215,13 +220,16 @@ namespace ChudSelect.Frontend
             foreach(int child in AramItems.All[id].Parts)MarkParts(b,child);
         }
 
-        static int Group(int id)=>id<=8?0:id<=20?1:2;
+        static int Group(int id)=>id<=8 || id==37?0:id<=20 || id>=38?1:2;
+        static int Tier(int id)=>id>=37?3:Group(id);
+        static Color TierColor(int id)=>Tier(id)==2?Gold:Tier(id)==1?Arcane:Tier(id)==3?Swift:Dim;
         static Color Accent(AramItem item)
         {
-            if(item.Essence>0)return Rarity[2];
-            if(item.Magic+item.Mana>0)return Rarity[1];
-            if(item.Physical>0)return Gold;
-            return Teal;
+            if(item.Boots)return Swift;
+            if(item.Essence>0)return Essence;
+            if(item.Magic+item.Mana>0)return Arcane;
+            if(item.Physical>0 || item.Auto>0)return Physical;
+            return Guard;
         }
 
         static string Cost(AramBuild b,int id)
@@ -252,14 +260,57 @@ namespace ChudSelect.Frontend
         }
 
         void Center(Rect r,string text,int size,Color tint,bool bold=true)=>Label(r,text,size,tint,bold,TextAnchor.MiddleCenter);
+        // Every item sits on the same dark velvet tile. The frame metal shows the tier:
+        // pewter components, azure upgrades, gold legendaries and cyan boots.
         void Art(Rect r,int id,bool focus=false)
         {
             var accent=Accent(AramItems.All[id]);
-            Frame(r,focus?Gold:Line,focus?Glow:Ink);
-            var wash=accent;wash.a=.12f;
-            Paint(new Rect(r.x+3,r.y+3,r.width-6,r.height-6),wash);
+            var tier=TierColor(id);
+            Paint(new Rect(r.x-1,r.y-1,r.width+2,r.height+2),new Color(0,0,0,.8f));
+            Frame(r,focus?Ivory:Color.Lerp(Line,tier,.55f),Ink);
+            Paint(new Rect(r.x+2,r.y+2,r.width-4,r.height-4),new Color(accent.r*.22f,accent.g*.22f,accent.b*.28f));
+            if(focus)
+            {
+                Textures();
+                Paint(new Rect(r.x-r.width*.3f,r.y-r.height*.3f,r.width*1.6f,r.height*1.6f),new Color(tier.r,tier.g,tier.b,.25f),soft);
+            }
             Icon(new Rect(r.x+3,r.y+3,r.width-6,r.height-6),id);
-            if(focus)Corners(new Rect(r.x+2,r.y+2,r.width-4,r.height-4),Ivory,8);
+            Paint(new Rect(r.x+2,r.y+2,r.width-4,1),new Color(tier.r,tier.g,tier.b,focus?.9f:.5f));
+            if(Tier(id)==2)Corners(new Rect(r.x+2,r.y+2,r.width-4,r.height-4),focus?Ivory:Gold,Mathf.Max(5,Mathf.RoundToInt(r.width*.14f)));
+            else if(focus)Corners(new Rect(r.x+2,r.y+2,r.width-4,r.height-4),Ivory,8);
+        }
+
+        // Stamped gold coin used beside every price.
+        static void Coin(float x,float y,float radius)
+        {
+            Textures();
+            Paint(new Rect(x-radius*1.6f,y-radius*1.6f,radius*3.2f,radius*3.2f),new Color(1,.7f,.25f,.35f),soft);
+            var saved=GUI.matrix;
+            GUIUtility.RotateAroundPivot(45,new Vector2(x,y));
+            Paint(new Rect(x-radius*.75f,y-radius*.75f,radius*1.5f,radius*1.5f),new Color32(120,74,20,255));
+            Paint(new Rect(x-radius*.62f,y-radius*.62f,radius*1.24f,radius*1.24f),Gold);
+            Paint(new Rect(x-radius*.28f,y-radius*.28f,radius*.56f,radius*.56f),new Color32(255,240,190,255));
+            GUI.matrix=saved;
+        }
+
+        int boughtId;
+        float boughtAt=-10;
+        // Gold burst over the inventory slot and a rising name after each purchase.
+        void PurchaseFlash(AramBuild b)
+        {
+            float t=Time.unscaledTime-boughtAt;
+            if(t>1.2f || boughtId==0)return;
+            int slot=Array.IndexOf(b.Slots,(byte)boughtId);
+            if(slot<0)return;
+            Textures();
+            var r=new Rect(22+72*slot,527,64,64);
+            float e=Mathf.Clamp01(t/1.2f);
+            Paint(new Rect(r.x-40,r.y-40,r.width+80,r.height+80),new Color(1,.78f,.35f,(1-e)*.8f),soft);
+            var saved=GUI.matrix;
+            GUIUtility.RotateAroundPivot(e*120,r.center);
+            Paint(new Rect(r.center.x-70,r.center.y-70,140,140),new Color(1,.85f,.5f,(1-e)*.7f),rays);
+            GUI.matrix=saved;
+            Center(new Rect(r.x-60,r.y-30-28*e,r.width+120,24),"+ "+AramItems.All[boughtId].Name,14,new Color(Gold.r,Gold.g,Gold.b,1-e*e));
         }
 
         SharedBattle shopBattle;
@@ -313,7 +364,7 @@ namespace ChudSelect.Frontend
             Corners(new Rect(x+4,y+4,323,156),Line,12);
             Art(new Rect(x+14,y+14,52,52),tip);
             Label(new Rect(x+78,y+7,240,43),item.Name,17,Ivory,true);
-            Label(new Rect(x+78,y+47,240,21),Cost(build,tip)+"   /   "+item.Price+" g total",14,Gold,true);
+            Label(new Rect(x+78,y+47,240,21),TierNames[Tier(tip)].ToUpperInvariant()+"   •   "+Cost(build,tip)+"   /   "+item.Price+" g",13,TierColor(tip),true);
             Label(new Rect(x+15,y+69,303,52),item.Description,15,Dim);
             Paint(new Rect(x+14,y+124,303,1),Line);
             Label(new Rect(x+15,y+126,302,32),tipAction,14,Teal,true);
@@ -362,6 +413,7 @@ namespace ChudSelect.Frontend
                 battle.Request(3,0);
             bool recent=Time.unscaledTime<messageUntil;
             Center(new Rect(450,571,214,35),recent?trade:SharedBattle.Market(p)?"Select an item to sell":"Return to base to trade",13,recent?Teal:Dim,false);
+            PurchaseFlash(b);
             Tooltip(b);
         }
 
@@ -401,12 +453,12 @@ namespace ChudSelect.Frontend
                 t.Description.IndexOf(query,StringComparison.OrdinalIgnoreCase)<0)return false;
             switch(filter)
             {
-                case 1:return t.Physical>0;
-                case 2:return t.Magic>0;
-                case 3:return t.Essence>0;
-                case 4:return t.Ward+t.Health>0;
-                case 5:return t.Drain+t.Aid>0;
-                case 6:return t.Mana>0;
+                case 1:return t.Physical+t.Auto+t.Siege+t.Finish+t.Open>0;
+                case 2:return t.Magic+t.Essence>0;
+                case 3:return t.Ward+t.Health>0;
+                case 4:return t.Drain+t.Aid>0;
+                case 5:return t.Mana+t.Spell+t.Ultimate+t.Siege>0;
+                case 6:return t.Boots;
                 default:return true;
             }
         }
@@ -444,6 +496,7 @@ namespace ChudSelect.Frontend
             }
             if(initialized && (added!=0 || removed!=0))
             {
+                if(added!=0){boughtId=added;boughtAt=Time.unscaledTime;}
                 trade=quantity>1?quantity+" parts added":added!=0?AramItems.All[added].Name+" added":AramItems.All[removed].Name+" removed";
                 messageUntil=Time.unscaledTime+1.65f;
             }
@@ -587,16 +640,17 @@ namespace ChudSelect.Frontend
             Center(new Rect(694,393,374,23),sell?"In inventory":!market?"Browse now, trade at base or while fallen":
                 pinned.Count>0?QuickHint(pinned,item.Id):"Right-click an item to buy its best parts",14,Teal,false);
             Rule(703,425,356);
-            Center(new Rect(697,433,368,29),item.Name,20,Ivory);
+            Center(new Rect(697,429,368,27),item.Name,20,Ivory);
+            Center(new Rect(697,452,368,14),TierNames[Tier(item.Id)].ToUpperInvariant(),11,TierColor(item.Id));
             string[] stats=item.Description.Split(new[]{", "},StringSplitOptions.None);
             int split=(stats.Length+1)/2;
             string line1=string.Join("    •    ",stats,0,split);
             string line2=string.Join("    •    ",stats,split,stats.Length-split);
-            Center(new Rect(702,462,358,47),line2.Length==0?line1:line1+"\n"+line2,14,Dim,false);
+            Center(new Rect(702,466,358,45),line2.Length==0?line1:line1+"\n"+line2,14,Ivory,false);
             string hint=sell?(b.Gold+refund)+" gold after sale":
                 price<0?"Sell an item or use a held part":price>b.Gold?"Need "+(price-b.Gold)+" more gold":
                 (consumed!=0?"Uses marked parts   /   ":"")+(b.Gold-price)+" gold left";
-            Center(new Rect(701,513,360,23),hint,14,!sell && price>b.Gold?Rarity[5]:consumed!=0?Teal:Gold);
+            Center(new Rect(701,513,360,23),hint,14,!sell && price>b.Gold?Warn:consumed!=0?Teal:Gold);
             bool parts=pinned.Count>0 && !pinned.Includes(item.Id);
             string caption=!market?"Trade at base or while fallen":sell?"Sell   +"+refund+" g":
                 parts?"Buy "+pinned.Count+" marked part"+(pinned.Count==1?"":"s")+"   •   "+pinned.Cost+" g":
@@ -607,160 +661,6 @@ namespace ChudSelect.Frontend
             {
                 if(sell)battle.Request(1,Array.IndexOf(b.Slots,(byte)item.Id),item.Id);
                 else battle.Request(parts?4:0,item.Id);
-            }
-        }
-        static Color Tint(AramCard card)=>Rarity[Array.IndexOf(AramAugments.Tiers,card.Tier)];
-
-        static readonly string[] art={"rat","burger","crab","kaiser"};
-        static readonly Texture2D[] runes=new Texture2D[4];
-        static readonly int[] symbols={12,3,15,10,10,13,9,7,5,14,10,0,9,12,14};
-        static void Sigil(int effect,float x,float y,Color tint)
-        {
-            int symbol=symbols[effect],page=symbol/4;
-            if(!runes[page])runes[page]=Resources.Load<Texture2D>("Aram/Hud/Glyphs"+art[page]);
-            RatHud.Stamp(1,x-19,y-19,38,38,Ink);
-            RatHud.Stamp(2,x-19,y-19,38,38,tint);
-            if(runes[page])
-            {
-                GUI.color=Ivory;
-                GUI.DrawTextureWithTexCoords(new Rect(x-10,y-10,20,20),runes[page],new Rect(symbol%4*.25f,0,.25f,1));
-                GUI.color=Color.white;
-            }
-        }
-
-        static string Effects(AramCard card)
-        {
-            string effect=card.Description.Substring(AramAugments.Conditions[card.Trigger].Length+2);
-            int end=effect.LastIndexOf(" (",StringComparison.Ordinal);
-            return end>0?effect.Substring(0,end):effect;
-        }
-
-        // Existing CC0 object photos as devotional emblems. The two small glyphs identify
-        // the actual effects, while the central object matches the card name.
-        static readonly int[] relicPhotos={9,7,8,15,5,27,33,31,29,14,26,20,22,1,24};
-
-        static string Capitalize(string text)=>text.Length==0?text:char.ToUpperInvariant(text[0])+text.Substring(1);
-
-        static void Crest(Rect r, Color tint, bool hot)
-        {
-            Paint(new Rect(r.x+3,r.y+8,r.width,r.height),new Color(0,0,0,.46f));
-            Frame(r,hot?Ivory:tint,Ink);
-            Frame(new Rect(r.x+5,r.y+5,r.width-10,r.height-10),
-                Color.Lerp(Ink,tint,hot?.7f:.35f),Ink);
-            Corners(new Rect(r.x+5,r.y+5,r.width-10,r.height-10),hot?Ivory:Gold,20);
-            // Soft tinted wash behind the emblem. No separate frame around the three choices.
-            if(Event.current.type!=EventType.Repaint)return;
-            for(int i=0;i<26;i++)
-            {
-                Color tone=Color.Lerp(hot?Glow:Blue,tint,hot?.22f:.13f);
-                tone.a=1-Mathf.SmoothStep(0,1,i/25f);
-                Paint(new Rect(r.x+6,r.y+6+i*9,r.width-12,9),tone);
-            }
-            float cx=r.center.x;
-            RatHud.Stamp(1,cx-11,r.y-11,22,22,Ink);
-            RatHud.Stamp(2,cx-11,r.y-11,22,22,Gold);
-            RatHud.Stamp(1,cx-4,r.y-4,8,8,tint);
-        }
-
-        void ChoiceCards(SharedBattle battle,BattlePlayer p)
-        {
-            var a=p.Augments;
-            bool over=false;
-            for(int i=0;i<3;i++)
-            {
-                var card=a.Offer(p,p.Level,i);
-                if(card==null)return;
-                const float width=308,height=392;
-                float x=55+i*341;
-                Rect target=new Rect(x,109,width,height+7);
-                bool hot=Hover(target);
-                over|=hot;
-                float y=116-(hot?7:0);
-                float cx=x+width*.5f;
-                Color tint=Tint(card);
-                Crest(new Rect(x,y,width,height),tint,hot);
-                string rarity=card.Tier.ToUpperInvariant();
-                if(card.Exclusive!=null)rarity+="    •    "+Hero(card.Exclusive).ToUpperInvariant();
-                Center(new Rect(x+10,y+15,288,24),rarity,14,tint);
-                if(rose)Paint(new Rect(cx-78,y+22,156,156),new Color(1,1,1,hot?.5f:.29f),rose);
-                RatHud.Stamp(1,cx-56,y+45,112,112,Ink);
-                RatHud.Stamp(2,cx-56,y+45,112,112,hot?Ivory:Gold);
-                Icon(new Rect(cx-34,y+67,68,68),relicPhotos[card.Second]);
-                Center(new Rect(x+11,y+160,286,51),card.Name,21,Ivory);
-                Rule(x+26,y+216,256);
-
-                var condition=AramAugments.Conditions[card.Trigger];
-                int exclusive=condition.IndexOf(" only, ",StringComparison.Ordinal);
-                if(exclusive>=0)condition=Capitalize(condition.Substring(exclusive+7));
-                Center(new Rect(x+9,y+224,290,28),condition,16,Teal);
-
-                // Preserve the conjunction in "cleanse slows and burns".
-                string effect=Effects(card);
-                int split=card.First==9?effect.LastIndexOf(" and ",StringComparison.Ordinal):
-                    effect.IndexOf(" and ",StringComparison.Ordinal);
-                if(split<0) Center(new Rect(x+17,y+252,274,84),effect,16,Ivory,false);
-                else
-                {
-                    Sigil(card.First,x+37,y+273,tint);
-                    Sigil(card.Second,x+37,y+317,tint);
-                    Label(new Rect(x+62,y+251,233,44),Capitalize(effect.Substring(0,split)),16,Ivory);
-                    Label(new Rect(x+62,y+295,233,44),Capitalize(effect.Substring(split+5)),16,Ivory);
-                }
-                Center(new Rect(x+10,y+347,288,26),card.Seconds+"s cooldown",14,Dim,false);
-                if(Press(target))
-                {
-                    if(submittedAt<0 || Time.unscaledTime>=retryAt)
-                    {
-                        int count=a.Count;
-                        if(battle.Request(2,i,card.Id))
-                        {
-                            // Wait for host confirmation. A retransmit keeps the original
-                            // expected card ID check and cannot spend another draft.
-                            submittedAt=count;
-                            retryAt=Time.unscaledTime+1.4f;
-                        }
-                    }
-                    return;
-                }
-            }
-            if(!Opening && !over && Event.current.type==EventType.MouseDown && Event.current.button==0)
-            {
-                Event.current.Use();
-                Close();
-            }
-        }
-
-        void Review(BattlePlayer p)
-        {
-            var a=p.Augments;
-            string title=a.Count==AramAugments.Slots?"All seven augments chosen":"Next augment at level "+AramAugments.Unlock(a.Count);
-            Label(new Rect(24,82,501,37),title,23,Ivory,true);
-            Label(new Rect(540,83,534,36),"Effects trigger on direct hits against champions.",16,Dim,false,TextAnchor.MiddleRight);
-            const float top=130;
-            var first=a.Owned(0);
-            if(first==null)return;
-            Frame(new Rect(22,top,1055,49),Tint(first),Ink);
-            Icon(new Rect(32,top+6,37,37),relicPhotos[first.Second]);
-            Label(new Rect(77,top,248,49),first.Name,16,Tint(first),true);
-            Label(new Rect(330,top,630,49),first.Description,14,Ivory);
-            Center(new Rect(968,top,100,49),a.Count+" / 7",16,Gold);
-            for(int i=0;i<6;i++)
-            {
-                float x=22+355*(i%3),y=top+56+(i/3)*195;
-                var card=a.Owned(i+1);
-                Frame(new Rect(x,y,345,180),card==null?Line:Tint(card),Ink);
-                if(card==null)
-                {
-                    float mid=y+90;
-                    RatHud.Stamp(2,x+40,mid-15,30,30,Line);
-                    RatHud.Stamp(2,x+275,mid-15,30,30,Line);
-                    Center(new Rect(x+77,mid-15,191,30),(p.Level>=3*(i+1)?"Available now":"Unlocks at level "+3*(i+1)),15,Dim);
-                    continue;
-                }
-                Icon(new Rect(x+277,y+9,51,51),relicPhotos[card.Second]);
-                Label(new Rect(x+12,y+3,263,30),card.Name,17,Tint(card),true);
-                Label(new Rect(x+12,y+31,320,26),card.Tier.ToUpperInvariant(),13,Dim,true);
-                Label(new Rect(x+12,y+59,320,103),card.Description,16,Ivory);
             }
         }
     }
