@@ -23,10 +23,10 @@ namespace ChudSelect.Frontend
             new[]{25,35,27,28,21,36},new[]{22,23,29,31,32,33},new[]{24,32,27,21,34,33}
         };
         static readonly int[][] Picks={
-            new[]{30,21,35},new[]{28,26,36},new[]{27,30,32},new[]{23,22,31},new[]{32,33,29}
+            new[]{30,21,35},new[]{28,26,36},new[]{27,30,32},new[]{23,22,31},new[]{32,33,29},new[]{22,32,24}
         };
-        static int[] Recommended(string id)=>Picks[id=="rat"?0:id=="burger"?1:id=="pickle"?2:id=="crab"?3:4];
-        static string Hero(string id)=>id=="rat"?"Daniel":id=="burger"?"Ben":id=="pickle"?"Sloan":id=="crab"?"Kacper":"Crickykaiser";
+        static int[] Recommended(string id)=>Picks[id=="rat"?0:id=="burger"?1:id=="pickle"?2:id=="crab"?3:id=="zombiebrick"?5:4];
+        static string Hero(string id)=>id=="rat"?"Daniel":id=="burger"?"Ben":id=="pickle"?"Sloan":id=="crab"?"Kacper":id=="zombiebrick"?"The Kawaii Brickmancer":"Crickykaiser";
         static string Purpose(AramItem t)=>t.Siege>0?"Break towers":t.Auto>0?"Basic attacks":t.Finish>0?"Finish weak enemies":
             t.Ultimate>0?"Ultimate damage":t.Spell>0?"Ability damage":t.Open>0?"Opening burst":
             t.Aid>=20?"Healing and shields":t.Health>0?"Survive fights":"Drain health";
@@ -369,7 +369,8 @@ namespace ChudSelect.Frontend
         {
             var b=p.Build;
             Label(new Rect(23,129,630,33),"Recommended for "+Hero(p.Champion),21,Ivory,true);
-            string focus=p.Champion=="crab"?"Build magic for attacks and spells. Essence also boosts C.":
+            string focus=p.Champion=="zombiebrick"?"Magic for damage. Buy defence to survive between recalls.":
+                p.Champion=="crab"?"Build magic for attacks and spells. Essence also boosts C.":
                 p.Champion=="kaiser"?"Physical attacks and Q. Essence strengthens C and R.":
                 p.Champion=="burger"?"Physical attacks and E. Build magic for Q, R and burns.":
                 p.Champion=="pickle"?"Physical attacks. Mix physical and essence for abilities.":

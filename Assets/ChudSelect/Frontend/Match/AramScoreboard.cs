@@ -101,12 +101,12 @@ namespace ChudSelect.Frontend
             ScoreText(55,y+37,26,p.Level.ToString(),Gold,12);
             string hero=FrontDoor.ScoreHero(p.Champion);
             ScoreText(87,y+6,154,p.Name,self?Gold:Parchment,16,true);
-            ScoreText(87,y+27,155,alive?hero:battle.Titan?hero+"   DOWN":hero+"   "+CeilToInt(p.Respawn)+"s",alive?ScoreMute:Enemy,13,true);
+            ScoreText(87,y+27,155,alive?hero:p.TabDown>0?"Pickle Tab":battle.Titan?hero+"   DOWN":hero+"   "+CeilToInt(p.Respawn)+"s",alive?ScoreMute:Enemy,13,true);
             Box(161,y+51,148,4,ScoreBlack);
             float hp=148*Clamp01(p.Hp/HealthScale(p));
             if(hp>0)Box(87+hp/2,y+51,hp,4,team);
             ShieldSegment(p,87,y+51,148,4);
-            string mana=p.Champion=="kaiser"?"     "+CeilToInt(p.MogPercent)+" MOG":build.MaxMana>0?"     "+FloorToInt(build.Mana)+" / "+build.MaxMana+" MP":"";
+            string mana=p.Champion=="zombiebrick"?"     "+p.Bricks+"/20 bricks":p.Champion=="kaiser"?"     "+CeilToInt(p.MogPercent)+" MOG":build.MaxMana>0?"     "+FloorToInt(build.Mana)+" / "+build.MaxMana+" MP":"";
             ScoreHint(new Rect(18,y,225,62),hero+"     •     "+p.Name+(p.Bot?"   (bot)":""),
                 CeilToInt(p.Hp)+" / "+p.MaxHp+" HP"+mana+(battle.Practice?"":"     •     "+build.Stats),team);
             ScoreText(245,y+19,76,p.Kills+" / "+p.Deaths,Parchment,16);
@@ -157,11 +157,11 @@ namespace ChudSelect.Frontend
         void PracticeRow(BattlePlayer p,float y)
         {
             var b=p.Build;
-            string state=p.Hp<=0?(battle.Titan?(p.Id==0?"Slain":"Downed"):"Respawning"):ControlState(p);
+            string state=p.TabDown>0?"Reviving":p.Hp<=0?(battle.Titan?(p.Id==0?"Slain":"Downed"):"Respawning"):ControlState(p);
             if(state=="")state=p.Canopy>0?"Leafburst":p.Burn>0?"Burning":p.Slow>0?"Slowed":p.Shield>0?"Shielded":"Ready";
             ScoreText(410,y+19,76,p.Hits.ToString("N0"),Parchment,15);
             ScoreText(492,y+19,190,CeilToInt(p.Hp)+" / "+CeilToInt(p.MaxHp),Ally,15);
-            ScoreText(682,y+19,178,p.Champion=="kaiser"?CeilToInt(p.MogPercent)+" MOG":b!=null && b.MaxMana>0?FloorToInt(b.Mana)+" / "+b.MaxMana:"—",Azure,15);
+            ScoreText(682,y+19,178,p.Champion=="zombiebrick"?p.Bricks+"/20 bricks":p.Champion=="kaiser"?CeilToInt(p.MogPercent)+" MOG":b!=null && b.MaxMana>0?FloorToInt(b.Mana)+" / "+b.MaxMana:"—",Azure,15);
             ScoreText(860,y+19,211,state,Parchment,14);
         }
 

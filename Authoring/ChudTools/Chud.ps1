@@ -1,7 +1,7 @@
 param(
  [Parameter(Position=0)][ValidateSet('start','front','status','stop','play','sync','shutdown','run','target','inspect','frame','anim','replay','vfx','visual','verify','coverage','smoke','profile')][string]$Command='status',
  [Parameter(Position=1)][string]$Action='idle',
- [ValidateSet('aram-rat','rat','burger','pickle','crab','kaiser','titan','titan-rat','titan-pickle','titan-burger','titan-crab','titan-kaiser','titan-study1','titan-study2','titan-study3','titan-study4','titan-study5','titan-study6','titan-study7','titan-study8','titan-study9','titan-study10')][string]$Hero='pickle',
+ [ValidateSet('aram-rat','aram-zombiebrick','titan-zombiebrick','zombiebrick','rat','burger','pickle','crab','kaiser','titan','titan-rat','titan-pickle','titan-burger','titan-crab','titan-kaiser','titan-study1','titan-study2','titan-study3','titan-study4','titan-study5','titan-study6','titan-study7','titan-study8','titan-study9','titan-study10')][string]$Hero='pickle',
  [int]$Ticks=1,[int]$Frame=-1,[int]$Id=0,[string]$Property='',[float]$Value=0,
  [float]$X=0,[float]$Z=0,[float]$Yaw=0,[float]$Pitch=12,[float]$Distance=5,[float]$Range=12,[switch]$Sprint,
  [int]$Timeout=150

@@ -37,7 +37,7 @@ namespace ChudSelect.Editor
     {
         const string Key="Chud.Tools.Worker", Hero=Key+".Hero";
         const string Dir="Library/ChudTools/";
-        static readonly string[] Ids={"rat","burger","pickle","crab","kaiser"};
+        static readonly string[] Ids={"rat","burger","pickle","crab","kaiser","zombiebrick"};
         static readonly int Pid=System.Diagnostics.Process.GetCurrentProcess().Id;
         static string Mail=>Dir+Pid+"/";
         [Serializable] sealed class Request
@@ -51,7 +51,8 @@ namespace ChudSelect.Editor
         {
             public bool sector;
             public float lightWeight,inhaleWeight,drag,channel,rush,exhale,dig;
-            public int pack;
+            public int fieldCount,boulderCount,boulderTicks,blastTicks,tabDown,tabDream;
+            public int pack,bricks,brickRecall,pawTicks;
             public bool divine;
             public float eyeY,boom; public float bossHp,shellRatio,fleshRatio; public int mutationAge,feeding,broodAlive; public int roll,rollCooldown; public bool evading; public int mog,flex,clash,guard,blocks,stamina,lockout,attempts,defences,maceFrame,maceSwing; public float facing;
             public float maxHp;
@@ -229,11 +230,11 @@ namespace ChudSelect.Editor
             if(first && (key=="look" || key=="forward"))arena.WorkshopLook(run.yaw,run.pitch);
             if(first && key=="gauntlet")b.ToggleGauntlet();
             if(first && key=="drill")b.NextDrill();
-            int cast=first && key=="charge" && b.Me.MaceFrame<0?1:first?Array.IndexOf(new[]{"idle","q","e","c","r"},key):0;
+            int cast=first && key=="charge" && b.Me.Champion!="zombiebrick" && b.Me.MaceFrame<0?1:first?Array.IndexOf(new[]{"idle","q","e","c","r"},key):0;
             bool attack=key=="hold" || (first && key=="tap");
             var move=key=="forward"?OnlineArena.CameraMove(run.yaw,0,1):new Vector3(run.x,0,run.z);
             b.Step(1f/60,move.x,move.z,run.yaw,attack,run.sprint,first && key=="jump",Math.Max(0,cast),
-                run.range,first && attack && b.Me.Charges==0,null,first && key=="spin",key=="block" || key=="roll",key=="charge",key=="crouch");
+                run.range,first && attack && b.Me.Charges==0,null,first && key=="spin",key=="block" || key=="roll",key=="charge" || key=="hold" && b.Me.Champion=="zombiebrick",key=="crouch");
             frame++;
             if(--left==0){run=null;finish=true;}
         }
@@ -242,7 +243,7 @@ namespace ChudSelect.Editor
             var p=arena?arena.WorkshopBattle?.Me:null;
             var lens=arena?arena.WorkshopCamera:null;
             var rotation=lens?lens.transform.eulerAngles:Vector3.zero;
-            var response=new Reply{boom=lens && p!=null?Vector3.Distance(lens.transform.position,new Vector3(p.X,p.Y+p.Deck+2,p.Z)):0,eyeY=lens?lens.transform.position.y:0,cameraPitch=rotation.x,cameraYaw=rotation.y,cameraRoll=rotation.z,cameraFov=lens?lens.fieldOfView:0,mog=p?.MogTicks??0,flex=p?.FlexTicks??0,divine=p?.Divine??false,maceFrame=p?.MaceFrame??-1,maceSwing=p?.MaceSwing??0,facing=p?.Yaw??0,ok=ok,result=message,phase=Phase,frame=frame,
+            var response=new Reply{fieldCount=p?.FieldCount??0,boulderCount=p?.BoulderCount??0,boulderTicks=p?.BoulderTicks??0,blastTicks=p?.BlastTicks??0,tabDown=p?.TabDown??0,tabDream=p?.TabDream??0,bricks=p?.Bricks??0,brickRecall=p?.BrickRecall??0,pawTicks=p?.PawTicks??0,boom=lens && p!=null?Vector3.Distance(lens.transform.position,new Vector3(p.X,p.Y+p.Deck+2,p.Z)):0,eyeY=lens?lens.transform.position.y:0,cameraPitch=rotation.x,cameraYaw=rotation.y,cameraRoll=rotation.z,cameraFov=lens?lens.fieldOfView:0,mog=p?.MogTicks??0,flex=p?.FlexTicks??0,divine=p?.Divine??false,maceFrame=p?.MaceFrame??-1,maceSwing=p?.MaceSwing??0,facing=p?.Yaw??0,ok=ok,result=message,phase=Phase,frame=frame,
                 winner=arena?arena.WorkshopBattle?.Winner??-1:-1,huntTick=arena?arena.WorkshopBattle?.HuntTick??0:0,
                 attempts=arena?arena.WorkshopBattle?.Attempts??0:0,defences=arena?arena.WorkshopBattle?.Defences??0:0,
                 bossHp=arena?arena.WorkshopBattle?.Claw?.Hp??0:0,

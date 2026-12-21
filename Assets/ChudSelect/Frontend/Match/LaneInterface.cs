@@ -14,6 +14,7 @@ namespace ChudSelect.Frontend
             new[]{"Upheaval","Vinehook","Leafburst","Heartwood"},
             new[]{"Bober Kurwa","Literature","Kawaii","Polska Gurom"},
             new[]{"Fault Line","Monster Shield","Divine Mog"},
+            new[]{"Brick Recall","Pickle Tab","Brick Surf","Catastrophe"},
             new[]{"Earthfall","Stonecast","Bough Leap","Return"}
         };
         void Caption(float x,float y,float width,string s,Color c,int size=13)
@@ -188,6 +189,12 @@ namespace ChudSelect.Frontend
                         RatHud.Stamp(1,u-4,row-4,8,8,active?new Color(.6f,.96f,1):Gold);
                 }
             }
+            else if(p.Champion=="zombiebrick")
+            {
+                float amount=width*p.Bricks/BattlePlayer.BrickLimit;
+                Box(x,top+10,width+2,4,iron);
+                Box(left+amount*.5f,top+10,amount,2,new Color(1,.51f,.74f));
+            }
             else if(p.Build!=null && p.Build.MaxMana>0)
             {
                 float mana=width*p.Build.Mana/p.Build.MaxMana;
@@ -253,12 +260,32 @@ namespace ChudSelect.Frontend
             Caption(center,y-33,508,detail,Parchment,12);
         }
         static readonly Color HuntWine=new Color32(65,13,17,245);
+        void PickleBurst(float w,float h,float age,bool revive=false)
+        {
+            if(Event.current.type!=EventType.Repaint)return;
+            float t=Clamp01(age);
+            float scale=SmoothStep(.06f,1,Clamp01(t*9))*(1-SmoothStep(0,1,InverseLerp(.78f,1,t)));
+            if(scale<.01f)return;
+            float side=h*(revive?.46f:.29f)*scale*(1+.12f*Sin(17*t)*Exp(-2*t));
+            var pivot=new Vector2(w*.5f,h*(.46f+.04f*(1-scale)));
+            var matrix=GUI.matrix;
+            var color=GUI.color;
+            try
+            {
+                GUIUtility.RotateAroundPivot(-17+24*Sin(12*t)*Exp(-2*t),pivot);
+                GUI.color=Color.white;
+                float spin=1-Pow(1-t,1.55f);
+                FrontDoor.DrawTab(new Rect(pivot.x-side*.5f,pivot.y-side*.5f,side,side),false,8*PI*spin);
+            }
+            finally{GUI.matrix=matrix;GUI.color=color;}
+        }
+
         void DrawLoadout(float w,float h,BattlePlayer p)
         {
             var b=p.Build;
-            int hero=p.Champion=="rat"?0:p.Champion=="burger"?1:p.Champion=="pickle"?2:p.Champion=="crab"?3:4;
+            int hero=FrontDoor.Hero(p.Champion);
             float x=Round(w*.5f-(battle.Practice?360:310)),y=h-142;
-            Color tone=hero==2?new Color(.59f,.89f,.42f):hero==0?new Color(1,.68f,.34f):
+            Color tone=hero==5?new Color(1,.51f,.74f):hero==2?new Color(.59f,.89f,.42f):hero==0?new Color(1,.68f,.34f):
                 hero==1?new Color(1,.49f,.27f):hero==3?new Color(.51f,.81f,1):Gold;
             string control=ControlState(p);
             if(control!="" && p.Hp>0)
@@ -309,6 +336,24 @@ namespace ChudSelect.Frontend
                     n.Withdrawal?"Withdrawal    •    Light with C or use R":
                     "Chomp consumes up to 3 cheese",tone,12);
             }
+            else if(hero==5)
+            {
+                string state=p.FieldCount+" on field";
+                if(p.TabDown>0)state="Pickle Tab reviving…";
+                else if(p.StormCharge>0)state=p.StormCharge>=BattlePlayer.FullStorm?"STORM!   Release":"Charging   "+(100*p.StormCharge/BattlePlayer.FullStorm)+"%";
+                else if(p.PawTicks>0)state="Paw barrage  "+(p.PawTicks/60f).ToString("0.0")+"s";
+                else if(p.BrickRecall>0)state="Gathering "+p.FieldCount;
+                else if(p.BoulderReady)state="Q   Launch   ×"+p.BoulderCount;
+                else if(p.BoulderTicks>0)state="In flight   ×"+p.BoulderCount;
+                else if(p.BlastTicks>0)state="Impact   ×"+p.BoulderCount;
+                else if(p.SurfTicks>0)state="Surf "+(p.SurfTicks/60f).ToString("0.0")+"s   •   "+p.FieldCount+" bricks";
+                else if(p.TabDream>0)state="Dream  "+(p.TabDream/60f).ToString("0.0")+"s";
+                else if(p.Bricks==0 && p.Hp>0 && p.Cd[1]<=0)state=p.FieldCount+" on field   •   Q";
+                else if(p.Buff>0)state+="   •   Tab "+p.Buff.ToString("0.0")+"s";
+                else if(p.TabReady)state+="   •   Tab armed";
+                Bar(31,p.Bricks/(float)BattlePlayer.BrickLimit,new Color(.69f,.17f,.31f),$"{p.Bricks}/20   +{p.Bricks*3} DEF   •   {state}");
+                if(p.Hp>0 && p.Buff>7)PickleBurst(w,h,(10-p.Buff)/3);
+            }
             else if(hero==4)Bar(31,p.MogPercent*.01f,p.Divine?new Color(.12f,.56f,.69f):new Color(.61f,.37f,.07f),p.Divine?"DIVINE MOG   "+(p.MogTicks/60f).ToString("0.0")+"s":p.CanFlex?"MOG  100 / 100     •     C   DIVINE MOG":"MOG   "+CeilToInt(p.MogPercent)+" / 100"+(p.AuraTicks>0?"     •     Aura "+(p.AuraTicks/60f).ToString("0.0")+" s":""));
             else if(b.MaxMana>0)Bar(31,b.Mana/b.MaxMana,new Color(.08f,.34f,.69f),FloorToInt(b.Mana)+" / "+b.MaxMana+" mana");
             else Caption(center,y+28,356,hero==2?SloanStatus(p):
@@ -326,7 +371,11 @@ namespace ChudSelect.Frontend
                 if(lighting && i==2 || hero==0 && i==1 && p.Rat.Dig>0)cd=0;
                 bool blocked=p.Stun>0 || hero==0 && (p.Rat.N.Channel>0 || lighting && i!=2 || p.Rat.Dig>0 && i!=1 || p.Rat.N.Rush>0 && i>=2) || (form && i==2 && p.RootTicks>0);
                 bool needsMog=hero==4 && i==2 && !p.CanFlex;
-                bool ready=!blocked && !needsMog && cd<=0 && b.Mana>=cost;
+                bool launch=hero==5 && i==0 && p.BoulderReady;
+                int bricks=hero==5 && !launch?SharedBattle.BrickCost(i+1,p.Bricks):0;
+                bool unavailable=hero==5 && (p.StormCharge>0 && i!=2 || p.Bricks<bricks || p.BrickRecall>0 || p.PawTicks>0 ||
+                    i==0 && !launch && (p.BoulderCount>0 || p.Bricks==20 && p.FieldCount==0));
+                bool ready=!unavailable && !blocked && !needsMog && cd<=0 && b.Mana>=cost;
                 bool erupt=i==0 && planted>0 && ready;
                 if(i>0)Jewel(u-45,v,7,tone);
                 if(erupt)RatHud.Stamp(4,u-39,v-39,78,78,Gold);
@@ -336,7 +385,7 @@ namespace ChudSelect.Frontend
                 var rect=new Rect(u-15,v-16,30,30);
                 FrontDoor.DrawAbility(hero,i,rect,form);
                 GUI.color=Color.white;
-                if(!ready)Caption(u,v-12,70,cd>0?cd.ToString("0.0"):blocked?"×":needsMog?(p.Divine?"ON":"MOG"):"Mana",Color.white,14);
+                if(!ready)Caption(u,v-12,70,cd>0?cd.ToString("0.0"):blocked?"×":unavailable?(p.StormCharge>0 || p.BrickRecall>0 || p.PawTicks>0?"…":i==0?"Full":"Low"):needsMog?(p.Divine?"ON":"MOG"):"Mana",Color.white,14);
                 RatHud.Stamp(5,u-10,v+11,20,20,Ink);
                 RatHud.Stamp(6,u-10,v+11,20,20,tone);
                 Caption(u,v+11,20,"QECR"[i].ToString(),Parchment,11);
@@ -362,6 +411,7 @@ namespace ChudSelect.Frontend
                     RatHud.Stamp(0,center-276,y-49,552,42,Slate);
                     Caption(center,y-39,532,hint,Parchment,13);
                 }
+                if(hero==5)Caption(u+25,v+4,32,launch?"GO":bricks.ToString(),launch?Gold:tone,12);
                 if(cost>0)Caption(u+26,v+4,32,cost.ToString(),Azure,11);
                 string name=hero==4 && i==0?(p.Charging?"RELEASE":p.Divine?"Divine Fault":"Fault Line"):erupt?"ERUPT NOW":abilities[form?5:hero][i];
                 Caption(u,v+29,92,name,erupt?Gold:ready?Parchment:Color.gray,name.Length>12?10:11);

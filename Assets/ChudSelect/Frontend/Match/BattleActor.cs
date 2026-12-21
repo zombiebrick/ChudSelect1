@@ -19,7 +19,7 @@ namespace ChudSelect.Frontend
         public BattlePlayer State;
         public Vector3 Position;
         public float Damage,HitTime;
-        public float Height=>dummy?2.55f:State.Champion=="kaiser"?3.7f:3;
+        public float Height=>dummy || brick?2.55f:State.Champion=="kaiser"?3.7f:3;
         readonly Transform dummy;
         readonly BattlePlayer trainee;
         Vector3 recoilAxis=Vector3.right;
@@ -31,6 +31,7 @@ namespace ChudSelect.Frontend
         readonly P.PickleController pickle;
         CanopyWard ward;
         readonly Camera matchCamera;
+        readonly ZombieBrickView brick;
         readonly L.KaiserController king;
         internal readonly L.KaiserView kingView;
         bool faultPending,deflected,autoContact;
@@ -85,7 +86,7 @@ namespace ChudSelect.Frontend
         readonly bool local;
         int serial,slot,previousHits;
         V walking;
-        float yaw,health,life=1,age=2,phase,move,clock;
+        float collapseHold,yaw,health,life=1,age=2,phase,move,clock;
         Vector3 castPoint,heading;
         bool jump;
         int pending;
@@ -131,6 +132,10 @@ namespace ChudSelect.Frontend
                 case "burger":
                     ben=new B.BenController(Id);
                     benView=Body.gameObject.AddComponent<B.BenView>();
+                    break;
+                case "zombiebrick":
+                    brick=Body.gameObject.AddComponent<ZombieBrickView>();
+                    if(local)brick.BindOwner();
                     break;
                 case "kaiser":
                     king=new L.KaiserController();
@@ -210,7 +215,7 @@ namespace ChudSelect.Frontend
             Position=new Vector3(p.X,p.Y+p.Deck,p.Z);
             previousSwordRoot=Position;
             ClashMotion.Bind(Body,p.Champion);
-            if(p.Champion=="rat" || p.Champion=="pickle" || p.Champion=="kaiser")roll=new RollPose(Body,p.Champion);
+            if(brick || p.Champion=="rat" || p.Champion=="pickle" || p.Champion=="kaiser" || p.Champion=="burger")roll=new RollPose(Body,p.Champion);
         }
 
         static LineRenderer Line(string name,Transform root,Material mat)
@@ -430,6 +435,7 @@ namespace ChudSelect.Frontend
             age+=dt;
             HitTime=Max(0,HitTime-dt);
             if(p.Hp<health) { Damage=health-p.Hp; HitTime=.6f; }
+            bool healthWasPositive=health>0;
             bool alive=p.Hp>0;
             bool respawn=health<=0&&alive;
             if(p.RollTicks>0)
@@ -453,7 +459,8 @@ namespace ChudSelect.Frontend
             Position=Vector3.Lerp(Position,destination,1-Exp(-(local?29:18)*dt));
             yaw=p.ChompWindup || rat!=null && serial!=p.Cast && p.Skill==1?p.Yaw:LerpAngle(yaw,p.Yaw,1-Exp(-24*dt));
             move=MoveTowards(move,Clamp01(p.Speed/8),dt*7);
-            life=MoveTowards(life,alive?1:0,dt*(king!=null && !alive?.83f:3.8f));
+            if(brick)collapseHold=alive?0:healthWasPositive?.76f:Max(0,collapseHold-dt);
+            life=MoveTowards(life,alive || p.TabDown>0 || collapseHold>0?1:0,dt*(king!=null && !alive?.83f:3.8f));
             if(serial!=p.Cast)
             {
                 serial=p.Cast;
@@ -462,7 +469,7 @@ namespace ChudSelect.Frontend
                 age=0;
                 castPoint=Position;
                 heading=Quaternion.Euler(0,p.Yaw,0)*Vector3.forward;
-                if(alive && slot>0 && rat==null && !(kingView && (slot==1 || slot==2 || slot==3 || slot==5)))matchParticles?.Cast(p.Champion,slot,destination,heading);
+                if(alive && slot>0 && !brick && rat==null && !(kingView && (slot==1 || slot==2 || slot==3 || slot==5)))matchParticles?.Cast(p.Champion,slot,destination,heading);
             }
             if(!alive)
             {
@@ -483,7 +490,8 @@ namespace ChudSelect.Frontend
                     pickle.BlockWeight=0;
                 }
                 if(kingView)MacePose(p,dt);
-                if(!frozen)Pose(dt);
+                if(brick)brick.Present(p,dt);
+                else if(!frozen)Pose(dt);
                 Body.SetPositionAndRotation(Position,rot);
             }
             // Only allocate a victim's foliage on an actual Rootbreaker launch.
@@ -633,7 +641,7 @@ namespace ChudSelect.Frontend
                 arc.enabled=false;
                 return;
             }
-            arc.enabled=State.ClashTicks==0 && !pickle && rat==null && t<1 && slot>0 && !(kingView && (slot==1 || slot==2 || slot==3 || slot==5));
+            arc.enabled=!brick && State.ClashTicks==0 && !pickle && rat==null && ben==null && t<1 && slot>0 && !(kingView && (slot==1 || slot==2 || slot==3 || slot==5));
             if(arc.enabled)
             {
                 arc.widthMultiplier=.055f*(1-t);

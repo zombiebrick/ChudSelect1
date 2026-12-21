@@ -87,6 +87,54 @@ namespace ChudSelect.Editor
                     Asset<Texture2D>("Aram/Hud/"+id);
                     Asset<Texture2D>(id=="pickle"?"BriarDials":"Aram/Hud/Glyphs"+id);
                 });
+            Check(report,"Zombie Brick Caster skin, cloth and motion tracks",()=>{
+                const string path="ZombieBrick/Caster/";
+                using(var r=new System.IO.BinaryReader(new System.IO.MemoryStream(Resources.Load<TextAsset>(path+"Skin").bytes)))
+                {
+                    if(r.ReadUInt32()!=0x3143425a || r.ReadInt32()!=65 || r.ReadInt32()!=25377 ||
+                       r.ReadInt32()!=135834 || r.ReadInt32()!=600)throw new Exception("Check Caster export manifest");
+                    var names=new System.Collections.Generic.HashSet<string>();
+                    for(int i=0;i<65;i++)
+                    {
+                        if(!names.Add(r.ReadString()) || r.ReadInt32()>=i)throw new Exception("Invalid joint "+i);
+                        r.ReadBytes(12);
+                    }
+                    if(names.Count(s=>s.StartsWith("Hair."))!=49 || !new[]{"UpperArm.L","Forearm.R","Hand.R","Spine","Foot.L"}.All(names.Contains))
+                        throw new Exception("Caster hair and limb bindings");
+                }
+                foreach(string t in new[]{"Face","Tee","Knit","Lace","Chains"})Asset<Texture2D>(path+t);
+            });
+            Check(report,"Zombie Brick spell library",()=>{
+                const string path="ZombieBrick/";
+                foreach(string tex in new[]{"Candy","Paws","PickleRick","FX/Arcana","FX/StreetMagic"})
+                    Asset<Texture2D>(path+tex);
+                foreach(string s in new[]{"Caster/Fabric","FX/Prism","FX/Cinder","FX/Spinner","FX/SugarRush"})
+                {
+                    Asset<Shader>(path+s);
+                    if(ShaderUtil.ShaderHasError(Resources.Load<Shader>(path+s)))throw new Exception(s);
+                }
+                Asset<Material>(path+"FX/BrickInk");
+                Asset<TextAsset>(path+"FX/Casting");
+                Asset<AudioClip>(path+"FX/Nya");
+                foreach(string line in new[]{"Rise","Hold","Storm","Surf"})Asset<AudioClip>(path+"FX/Chan"+line);
+                Asset<Texture2D>(path+"Chibi");
+                Asset<Texture2D>(path+"FX/Idol");
+                Asset<TextAsset>(path+"Caster/Peace");
+                for(int line=0;line<6;line++)Asset<AudioClip>(path+"FX/Chan"+line);
+                if(Mathf.Abs(Resources.Load<AudioClip>(path+"FX/Electro").length-10)>.02f)throw new Exception("Check Electro World trim");
+                Asset<AnimationClip>(path+"FX/PawDrop");
+                var systems=Resources.Load<GameObject>(path+"FX/StreetShow").GetComponentsInChildren<ParticleSystem>(true);
+                var sound=Resources.Load<AudioClip>(path+"Totem");
+                if(!sound || sound.frequency!=44100 || Mathf.Abs(sound.length-3.38f)>.02f)throw new Exception("Revival audio");
+                var sheet=Resources.Load<TextAsset>(path+"Sugar").bytes;
+                int tracks=System.BitConverter.ToInt32(sheet,0);
+                if(tracks<3 || sheet.Length!=4+120*tracks*24)throw new Exception("Dream track size");
+                if(systems.Length<71 || systems.Any(p=>p.main.playOnAwake || !p.GetComponent<ParticleSystemRenderer>().sharedMaterial))
+                    throw new Exception("Incomplete or autoplaying cast art");
+            });
+            Check(report,"Zombie Brick masonry and slide samples",()=>{
+                for(int i=0;i<3;i++)Asset<AudioClip>("ZombieBrick/Slide"+i);
+            });
             Check(report,"Frontend entry scene",()=>{
                 if(!AssetDatabase.LoadAssetAtPath<SceneAsset>(Entry))throw new Exception(Entry);
             });

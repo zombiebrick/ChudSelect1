@@ -256,6 +256,10 @@ namespace ChudSelect.Frontend
                         release=pose.Dispose;
                         break;
                     case "burger": Ben(); break;
+                    case "zombiebrick":
+                        var brick=actor.gameObject.AddComponent<ZombieBrickView>();
+                        animate=(t,dt)=>brick.Preview(t,faceOnly || Age>=3?-1:skill,Age,faceOnly);
+                        break;
                     case "kaiser": Lord(owned,faceOnly); break;
                     default: Daniel(owned); break;
                 }
@@ -269,7 +273,7 @@ namespace ChudSelect.Frontend
                 foreach(var r in actor.GetComponentsInChildren<Renderer>(true))
                 {
                     r.shadowCastingMode=ShadowCastingMode.Off;
-                    if(id=="kaiser")continue; // Regalia lights the portrait. The head pivot gives a stable crop.
+                    if(id=="kaiser" || id=="zombiebrick")continue; // Regalia lights the portrait. The head pivot gives a stable crop.
                     var mats=r.sharedMaterials;
                     int faceSlot=-1;
                     for(int i=0;i<mats.Length;i++)
@@ -342,6 +346,7 @@ namespace ChudSelect.Frontend
                 units=Clamp(Max(box.size.y/2.75f,box.size.x/3.35f),.48f,2.1f);
                 // Keep the 3.5 m Royal Warden at stable scale through the mace flourish.
                 if(id=="kaiser") units=1.41f;
+                else if(id=="zombiebrick")units=.88f;
                 else if(id=="pickle"){units=1.12f;actor.localPosition=Vector3.up*.01f;}
                 else if(id=="burger"){units=1;actor.localPosition=Vector3.up*.01f;}
                 else if(id!="rat" && measured) actor.localPosition=Vector3.up*(-box.min.y+.01f);
@@ -355,6 +360,11 @@ namespace ChudSelect.Frontend
                         // already in world space and follows the idle clip.
                         aim=head.position+Vector3.up*.135f;
                         radius=.40f;
+                    }
+                    else if(id=="zombiebrick")
+                    {
+                        aim=actor.position+Vector3.up*1.988f;
+                        radius=.333f;
                     }
                     else if(id=="kaiser" && parts.TryGetValue("Helm",out var helm))
                     {

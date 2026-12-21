@@ -11,16 +11,33 @@ namespace ChudSelect.Frontend
             "Burger Toss","Chud Attack","Gem Alarm","Spaceglider",
             "Upheaval","Vinehook","Leafburst","Heartwood",
             "Bober Kurwa","Polish Literature","Kawaii Overload","Polska Gurom",
-            "Fault Line","Monster Shield","Divine Mog",""};
+            "Fault Line","Monster Shield","Divine Mog","",
+            "Brick Recall","Pickle Tab","Brick Surf","Kawaii Catastrophe"};
         static readonly string[] tips={
             "Bite forward. Cheese amplifies damage.","Dive under the ground and erupt.","Press C again or click when the bar turns green.","Inhale for 2s, then rush for 10s and refresh Q and E.",
             "Fan out a volley of burgers.","Advance with a crushing stomp.","Brace for impact behind a shield.","Glide into rapid piercing fire.",
             "Tap LMB to chain strikes. Q launches foes.","Throw up to 40 m. Recast to pull. Click to vault.","Shield yourself for 3 seconds, then blast nearby enemies.","Transform into the Warden and gain a new set of abilities.",
             "Send Bober out and back.","Draw enemies toward the open book.","Heal allies and damage nearby foes.","Call down a diving eagle.",
-            "Chain a slam after either swing.","Spend Mog on a shield and swing faster.","Full Mog unlocks empowered attacks.",""};
-        static readonly Texture2D[] strips=new Texture2D[5];
+            "Chain a slam after either swing.","Spend Mog on a shield and swing faster.","Full Mog unlocks empowered attacks.","",
+            "Recall every brick including the road. Press Q again to launch.","10s of speed, damage, healing and distortion. Revive if ready or active.",
+            "Surf for 4s. Tap LMB to throw or hold for Brick Storm. Jump with the board.","8 bricks. Six paw slams hit the aimed area."};
+        static readonly Texture2D[] strips=new Texture2D[PartySession.Heroes.Count];
+        static Texture2D picklePrint;
+        static Material pickleSpin;
+        internal static void DrawTab(Rect rect,bool icon=false,float turn=0)
+        {
+            if(Event.current.type!=EventType.Repaint)return;
+            if(!picklePrint)picklePrint=Resources.Load<Texture2D>("ZombieBrick/PickleRick");
+            if(!pickleSpin)pickleSpin=new Material(Resources.Load<Shader>("ZombieBrick/FX/Spinner")){hideFlags=HideFlags.HideAndDontSave};
+            pickleSpin.SetFloat("_Turn",turn);
+            pickleSpin.SetFloat("_Icon",icon?1:0);
+            pickleSpin.SetColor("_Tint",GUI.color);
+            Graphics.DrawTexture(rect,picklePrint,pickleSpin);
+        }
         internal static void DrawAbility(int hero,int slot,Rect rect,bool form=false)
         {
+            if(hero==5 && slot==1){DrawTab(rect,true);return;}
+            if(hero==5)slot=slot==0?2:slot==2?0:slot;
             if(hero==2 && (form || slot>=2))
             {
                 GUI.DrawTexture(rect,Champions.Broccosloan.BriarMeter.Crest(form && slot<3?slot+2:slot-2));
@@ -40,23 +57,23 @@ namespace ChudSelect.Frontend
             Inlay(x,y,298,400);
             Text(x+18,y+5,220,38,"Champions",25,ivory,-1,true);
             Pic(new Rect(x+250,y+8,32,32),rose,Color.white);
-            for(int i=0;i<5;i++)
+            for(int i=0;i<ids.Length;i++)
             {
-                float top=y+48+i*68;
+                float top=y+48+i*57;
                 bool selected=i==featured;
-                var rect=new Rect(x+6,top,286,64);
+                var rect=new Rect(x+6,top,286,54);
                 bool locked=LockedPick(i);
                 bool hover=!locked && !ready && Hot(rect);
                 if(selected||hover)
                 {
-                    Fill(x+6,top,286,64,selected?new Color(.35f,.16f,.05f,.94f):new Color(.12f,.26f,.34f,.82f));
+                    Fill(x+6,top,286,54,selected?new Color(.35f,.16f,.05f,.94f):new Color(.12f,.26f,.34f,.82f));
                     Pic(rect,metal,A(gold,selected?.13f:.05f));
-                    Fill(x+6,top,4,64,selected?gold:dim);
+                    Fill(x+6,top,4,54,selected?gold:dim);
                 }
-                Fill(x+76,top+64,206,1,A(line,selected?.85f:.39f));
-                Face(i,x+19,top+7,50,selected);
-                Text(x+82,top+5,205,30,names[i],i==2?19:21,ivory,-1,true);
-                Text(x+82,top+34,204,23,locked?"LOCKED   /   REWORK":roles[i],14,selected?gold:dim,-1);
+                Fill(x+76,top+54,206,1,A(line,selected?.85f:.39f));
+                Face(i,x+19,top+4,46,selected);
+                Text(x+82,top+1,205,30,names[i],i==2?19:21,ivory,-1,true);
+                Text(x+82,top+28,204,23,locked?"LOCKED   /   REWORK":roles[i],14,selected?gold:dim,-1);
                 if(!locked && !ready && Press(rect)) Feature(i);
             }
             x=w-326+80*Exp(-sceneAge*9);
@@ -95,7 +112,7 @@ namespace ChudSelect.Frontend
             label.wordWrap=true;
             Text(x+13,y+233,274,43,tips[index],16,ivory,0,false,false);
             label.wordWrap=false;
-            Text(x+9,y+277,282,25,"Click an ability to preview",14,dim);
+            Text(x+9,y+277,282,25,featured==5?"VOICEVOX: Kasukabe Tsumugi":"Click an ability to preview",14,dim);
         }
     }
 }

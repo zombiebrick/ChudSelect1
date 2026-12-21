@@ -154,7 +154,7 @@ namespace ChudSelect.Frontend
                     if(cast)
                     {
                         voice.slot=p.Skill;
-                        if(audible && p.Champion!="kaiser")
+                        if(audible && p.Champion!="kaiser" && p.Champion!="zombiebrick")
                         {
                             voice.motion.pitch=1+.074f*Sin(p.Cast*2.41f);
                             Windup(voice.motion,p.Champion,voice.slot);
@@ -163,7 +163,7 @@ namespace ChudSelect.Frontend
                     }
                     // Instant sweeps can update both counters on the same tick.
                     // Separate those transients slightly, never delay a timed impact.
-                    if(audible && p.Champion!="kaiser" && p.Hits>voice.hits && now>=voice.earliest && voice.contactAt<0)
+                    if(audible && p.Champion!="kaiser" && p.Champion!="zombiebrick" && p.Hits>voice.hits && now>=voice.earliest && voice.contactAt<0)
                     {
                         voice.contactSlot=voice.slot;
                         voice.contactAt=now+(cast && p.Champion!="pickle"?.046f:0);

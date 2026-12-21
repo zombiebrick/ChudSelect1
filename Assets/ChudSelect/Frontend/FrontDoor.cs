@@ -22,20 +22,20 @@ namespace ChudSelect.Frontend
         }
 
         readonly List<GameObject> world=new List<GameObject>();
-        readonly Texture2D[] faces=new Texture2D[5];
+        readonly Texture2D[] faces=new Texture2D[ids.Length];
         static readonly string[] ids=new List<string>(PartySession.Heroes).ToArray();
-        static readonly string[] names={"Daniel the Rat","Ben Burgerbuns","Sloan the Briarbound","Kacper","Crickykaiser"};
-        static readonly string[] roles={"MELEE ASSASSIN","RAPID-FIRE SKIRMISHER","BRIAR KNIGHT","RANGED MAGE","IRON JUGGERNAUT"};
+        static readonly string[] names={"Daniel the Rat","Ben Burgerbuns","Sloan the Briarbound","Kacper","Crickykaiser","The Kawaii Brickmancer"};
+        static readonly string[] roles={"MELEE ASSASSIN","RAPID-FIRE SKIRMISHER","BRIAR KNIGHT","RANGED MAGE","IRON JUGGERNAUT","TANK / BATTLEMAGE"};
         static readonly string[] modes=new List<string>(PartySession.Modes).ToArray();
         static readonly string[] titles={"Training Ground","ARAM Mayhem","Titan Hunt"};
         const string AramGoal="Push past two towers and destroy the nexus.";
         static readonly string[] descriptions={"Practise your kit against a moving target.",AramGoal,"Hunt a titan solo. Learn its attacks and strike back."};
-        static int Hero(string id)=>Max(0,System.Array.IndexOf(ids,id));
+        internal static int Hero(string id)=>Max(0,System.Array.IndexOf(ids,id));
 #if UNITY_EDITOR
         public static void CheckGallery()
         {
             // These indices also select poses, locks, icons and transformed forms.
-            if(string.Join(",",ids)!="rat,burger,pickle,crab,kaiser" ||
+            if(string.Join(",",ids)!="rat,burger,pickle,crab,kaiser,zombiebrick" ||
                names.Length!=ids.Length || roles.Length!=ids.Length || strips.Length!=ids.Length ||
                abilityNames.Length!=4*ids.Length || tips.Length!=abilityNames.Length)
                 throw new System.InvalidOperationException("Review gallery slots and champion order");
@@ -97,7 +97,7 @@ namespace ChudSelect.Frontend
             clearFocus=true;
         }
         // Keep saved IDs and the editor's character review path intact during reworks.
-        bool LockedPick(int index)=>!review && (ids[index]=="burger" || ids[index]=="crab");
+        bool LockedPick(int index)=>!review && ids[index]=="crab";
         public void Feature(int i)
         {
             preview=0;
@@ -105,6 +105,8 @@ namespace ChudSelect.Frontend
             int direction=i<featured?-1:1;
             featured=(i+ids.Length)%ids.Length;
             if(LockedPick(featured))featured=(featured+ids.Length+direction)%ids.Length;
+            if(!demo && !review && ids[featured]=="zombiebrick")
+                sound.PlayOneShot(Resources.Load<AudioClip>("ZombieBrick/FX/Chan0"),.8f);
             if(party.Connected) party.Pick(ids[featured]);
             if(!review && !demo) PlayerPrefs.SetString("Front.hero",ids[featured]);
         }

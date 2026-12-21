@@ -147,8 +147,8 @@ namespace ChudSelect.Frontend
         // These weights only sort choices. Never use them for pricing or damage.
         int Value(AramItem item)
         {
-            int phys=champion=="crab"?14:champion=="burger"?44:53;
-            int magic=champion=="crab"?51:champion=="burger"?32:champion=="pickle"?0:7;
+            int phys=champion=="zombiebrick" || champion=="crab"?14:champion=="burger"?44:53;
+            int magic=champion=="zombiebrick" || champion=="crab"?51:champion=="burger"?32:champion=="pickle"?0:7;
             int essence=champion=="kaiser"?45:champion=="pickle" || champion=="crab"?31:12;
             return item.Physical*phys+item.Magic*magic+item.Essence*essence+
                 item.Health*2+item.Ward*46+item.Drain*93+item.Aid*(champion=="crab"?41:21)+
@@ -304,6 +304,7 @@ namespace ChudSelect.Frontend
             bool basic=skill==0 || skill==5;
             magic=essence=0;
             if(skill==6) magic=1;
+            else if(champion=="zombiebrick") magic=1;
             else if(champion=="crab") magic=basic?.65f:skill==3?.4f:1;
             else if(champion=="kaiser" && !basic && skill!=1) essence=1;
             else if(champion=="burger" && !basic) magic=skill==2?0:.5f;

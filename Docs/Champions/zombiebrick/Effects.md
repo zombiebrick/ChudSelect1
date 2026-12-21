@@ -1,0 +1,20 @@
+# Zombie Brick casting presentation
+
+Baseline evidence is [Sugar](Review/Sugar/Ult.png) single paw and [revival](Review/Sugar/Revive.png). The goal at ticks 1-10 is both floating bricks visible until one separates from the throwing hand, with no duplicate projectile. At C ticks 1-24 field bricks gather into the scaled boulder, recast sends that mass to the replicated target, blast shows fractured paving and debris which clear. R should land six paw beats with no duplicate impact on repeated network snapshots. The local dream should reveal the center after the Tab and keep the old mascot out. Shared state and coverage are owned by meteor. Root owns the only isolated worker and will compare offline captures. No player editor or live inputs.
+## Caster effect pass
+
+Exported the existing BrickCaster.blend props through Authoring/BrickCasterEffects/Casting.py in Blender 5.3.1. Ran preview, then publish with byte equality enforced. A separate reader checked every triangle index, end of stream, and identical preview and published output. Kiln hand mesh 3,018 vertices / 5,372 triangles, field brick 24 / 12, paw 7,380 / 14,720 and paving 24 / 12. Nya.wav copied unchanged from Authoring/Source/BrickCaster, SHA-256 13A9EFE6D2C320239C85B5230497CF378BA423640458CC81B09D10C485A9B544.
+
+ZombieBrickEffects uses the palm transforms and consumes the battle state. The projectile leaves at 175 ms. The three supplied slide clips rotate on release. The shared field mesh batches up to 1,023 instances per draw, filtered by camera and layer. Recall interpolates the field into a rotating spiral shell and dives to the remote target on the second C. Fractures are temporary presentation in ordinary arenas. Only the Titan rules own collision changes. The six R impacts use PawDrop, the Blender pad, and the StreetShow particle rig. The local revival draws the existing real paw sequence twice over a mirrored rainbow of the Candy atlas, leaving the aiming region open.
+
+The first worker compile exposed a duplicate take field. Renamed the sound counter to slideTake. The next runtime assembly compiled and the worker continued to editor compilation. The integration owner's log covers worker evidence and shared checks. Audibility, non-instancing devices, remote guest playback, full 4,096-brick GPU timings and simultaneous casts by several players remain unverified.
+
+## First isolated Play review
+
+Inspected [Front](Review/Caster/Front.png), [Pull](Review/Caster/Pull.png), [Reach](Review/Caster/Reach.png) and [Portrait](Review/Caster/Portrait.png). Two floating props line up over the palms. A small orange sliver is visible in each bottom corner of the portrait, clear of the face. [ARAM paw](Review/Caster/aram-paw.png) shows the pad facing the camera during descent. [Prism](Review/Caster/Prism.png) shows the old paw recording and moving rainbow border around a central tablet and [Clear](Review/Caster/Clear.png) clears the overlay. The [trace](Review/Caster/trace.txt) demonstrates a 4,096-piece burst staged at capacity and transfer from field into the projectile.
+
+The first Ready and Blast frames placed the orbit low over the reticle and expanded the R star into the center of the view. Changed the orbit height by 0.6 m, added warm seams on the charging brick edges and varied the pavement tilt. Split the C impact into its own group drawn from five painted StreetShow emitters. The paw star now belongs to R alone.
+
+## Revised isolated Play review
+
+Reviewed [reel clock](Review/Caster/reel.txt) with the integration owner's CasterFilm images. Frames 25, 28, 30, 35 show arm loaded, release, throw trail and palm resupply. Frames 190, 203, 210, 219 show gathering, ember seams and launch. Frames 229, 231, 235, 242 show separate clay and pavement breakup with no central star. The dummy partly hides this landing. The [Edit](Review/Caster/Edit.txt) tests pass spell library, masonry, slide samples and checklist assets. No effect exception or shader error appeared in the isolated log during this capture. The worker is muted.

@@ -37,6 +37,11 @@ namespace ChudSelect.Frontend
                     earL=Find("EarL");earR=Find("EarR");
                     upper=Find("Spine2");head=Find("Head");
                     break;
+                case "zombiebrick":
+                    left=Find("ArmL");right=Find("ArmR");
+                    leftEnd=Find("HandL");rightEnd=Find("HandR");
+                    head=Find("Head");upper=Find("Chest");
+                    break;
                 case "burger":
                     left=Find("Arm-1");right=Find("Arm1");
                     leftEnd=Find("Fist-1");rightEnd=Find("Fist1");

@@ -56,7 +56,7 @@ namespace ChudSelect.Frontend
         internal static string Pack(string text) => Convert.ToBase64String(Encoding.UTF8.GetBytes(text));
         internal static string Unpack(string text) => Encoding.UTF8.GetString(Convert.FromBase64String(text));
         public static readonly IReadOnlyList<string> Modes=Array.AsReadOnly(new[]{"training","aram","titan"});
-        public static readonly IReadOnlyList<string> Heroes=Array.AsReadOnly(new[]{"rat","burger","pickle","crab","kaiser"});
+        public static readonly IReadOnlyList<string> Heroes=Array.AsReadOnly(new[]{"rat","burger","pickle","crab","kaiser","zombiebrick"});
         internal static bool ValidMode(string mode) => System.Linq.Enumerable.Contains(Modes,mode);
         static bool Hero(string id) => System.Linq.Enumerable.Contains(Heroes,id);
 

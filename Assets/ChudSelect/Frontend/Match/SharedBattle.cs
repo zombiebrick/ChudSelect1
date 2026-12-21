@@ -22,7 +22,16 @@ namespace ChudSelect.Frontend
         }
     }
 
-    public sealed class BattlePlayer
+    public readonly struct SightLine
+    {
+        // Camera offset projected onto the plane perpendicular to the reticle ray.
+        public readonly float Pitch,Side,Lift;
+        public readonly bool Scoped;
+        public SightLine(float pitch,float side,float lift,bool scoped=false){Pitch=pitch;Side=side;Lift=lift;Scoped=scoped;}
+        public bool Valid=>Pitch>=-36 && Pitch<=86 && Abs(Side)<=3 && Abs(Lift)<=5;
+    }
+
+    public sealed partial class BattlePlayer
     {
         public AramBuild Build;
         public int Venom;
@@ -43,6 +52,10 @@ namespace ChudSelect.Frontend
         internal int GripTicks;
         internal float Mantle,LandingX,LandingZ,GripBase,GripX,GripZ;
         internal int ClimbAge;
+        public bool Gunner=>Champion=="zombiebrick";
+        public V ShotPoint;
+        public float ShotHeight;
+        internal SightLine Sight;
         public float X,Y,Z,Yaw,Hp,MaxHp,Respawn,Stun,Slow,Burn,Shield,Speed,Flash,Damage,Buff;
         internal int AirTicks,AirDuration;
         internal int RecoveryCast,RecoveryTicks;
@@ -115,7 +128,7 @@ namespace ChudSelect.Frontend
                 (MaceSwing!=0 || ChainedQ || MaceFrame>SharedBattle.ChargeFrame));
         public int GuardStamina,GuardTicks,GuardCooldown,ClashTicks,ClashPartner;
         public bool Defending;
-        public bool Protected=>Evading || Rat?.Invincible==true || ClashTicks>0 || Ritual>0 || Return>0 || Id<0 && Respawn>.35f;
+        public bool Protected=>TabGrace || Evading || Rat?.Invincible==true || ClashTicks>0 || Ritual>0 || Return>0 || Id<0 && Respawn>.35f;
         public readonly float[] Cd = new float[5];
 
         internal float BaseX,BaseZ,BaseYaw,Vertical,MoveX,MoveZ,Timeout,Pose,ShieldTime,Pending,OriginX,OriginZ,Aim;
@@ -137,7 +150,7 @@ namespace ChudSelect.Frontend
         internal void Spawn(bool keepGroundPosition=false)
         {
             if(!keepGroundPosition){X=BaseX;Z=BaseZ;Yaw=InputYaw=BaseYaw;}
-            Y=Respawn=Pose=0;
+            Y=Respawn=Pose=0; if(Champion=="zombiebrick")ResetBricks();
             Hp=MaxHp;
             if(Champion=="rat")
                 Rat=new RatCombat { Boundary=float.MaxValue, N={ Pack=Rat?.N.Pack??20,Lungs=Rat?.N.Lungs??0 } };
@@ -223,7 +236,7 @@ namespace ChudSelect.Frontend
                 {
                     Id=m.Id,Name=m.Name,Champion=m.Champion,Team=team,Build=new AramBuild(m.Champion),
                     MaxHp=m.Champion=="rat"?1670:m.Champion=="pickle"?2160:m.Champion=="kaiser"?1950:
-                          m.Champion=="crab"?1780:1520,
+                          m.Champion=="crab"?1780:m.Champion=="zombiebrick"?1880:1520,
                     BaseX=(column%2==0?-1:1)*4*(int)((column+1)/2),
                     BaseZ=Titan?-14:team==0?-6:6,BaseYaw=team*180
                 };
@@ -332,7 +345,7 @@ namespace ChudSelect.Frontend
             }
         }
 
-        public void Step(float dt,float x,float z,float yaw,bool attack,bool sprint,bool jump,int skill,float throwRange=Rootstock.Reach,bool click=false,V? point=null,bool spin=false,bool guard=false,bool holdQ=false,bool crouch=false)
+        public void Step(float dt,float x,float z,float yaw,bool attack,bool sprint,bool jump,int skill,float throwRange=Rootstock.Reach,bool click=false,V? point=null,bool spin=false,bool guard=false,bool holdQ=false,bool crouch=false,SightLine? sight=null)
         {
             if(disposed || party.Phase!=PartyPhase.Playing) return;
             dt=Min(.25f,Max(0,dt));
@@ -345,12 +358,13 @@ namespace ChudSelect.Frontend
                 {
                     if(Titan)ForgetHunter(i);
                     Players.RemoveAt(i);
-                    if(Titan && Winner<0 && party.IsHost && !Players.Exists(q=>q.Build!=null && q.Hp>0))
+                    if(Titan && Winner<0 && party.IsHost && !Players.Exists(q=>q.Build!=null && (q.Hp>0 || q.TabDown>0)))
                         Winner=1;
                 }
                 else p.Name=member.Name;
             }
-            Me.HoldQ=Winner<0 && Me.Champion=="kaiser" && holdQ;
+            Me.Sight=sight.HasValue && sight.Value.Valid?sight.Value:new SightLine(0,0,1.35f);
+            Me.HoldQ=Winner<0 && (Me.Champion=="kaiser" || Me.Champion=="zombiebrick") && holdQ;
             Me.LowHeld=Winner<0 && (Me.Champion=="kaiser" || Me.Champion=="rat") && crouch;
             if(party.IsHost)Me.RollInput(Winner<0 && guard,x,z,yaw);
             else Me.GuardHeld=Winner<0 && guard;
@@ -386,6 +400,8 @@ namespace ChudSelect.Frontend
                 }
                 // Start all rolls before resolving any contacts, regardless of roster order.
                 foreach(var fighter in Players)TickRoll(fighter);
+                foreach(var fighter in Players)
+                    if(fighter.Champion=="zombiebrick")AdvanceBrickDeath(fighter);
                 TickMatch();
                 if(Titan)
                 {
@@ -890,7 +906,7 @@ namespace ChudSelect.Frontend
             p.Deaths++;
             p.RidingTine=false;
             sendTimer=0;
-            if(!Players.Exists(q=>q.Build!=null && q.Hp>0))Winner=1;
+            if(!Players.Exists(q=>q.Build!=null && (q.Hp>0 || q.TabDown>0)))Winner=1;
         }
 
         static bool Helping(BattlePlayer ally,BattlePlayer fallen)=>
@@ -903,7 +919,7 @@ namespace ChudSelect.Frontend
         {
             foreach(var fallen in Players)
             {
-                if(fallen.Build==null || fallen.Hp>0)continue;
+                if(fallen.Build==null || fallen.Hp>0 || fallen.TabDown>0)continue;
                 fallen.Deck=WalkingFloor(fallen.X,fallen.Z);
                 bool helping=false;
                 foreach(var ally in Players)
@@ -919,9 +935,12 @@ namespace ChudSelect.Frontend
 
         void Simulate(BattlePlayer p)
         {
+            if(p.StormCharge>0 && (p.Hp<=0 || p.RollTicks>0 || p.Stun>0 || p.Timeout<=Dt))
+                p.StormCharge=0;
 
             if(p.Hp<=0)
             {
+                if(p.TabDown>0)return;
                 p.Respawn=Down(p.Respawn);
                 if(p.Respawn<=0) p.Spawn();
                 return;
@@ -946,6 +965,7 @@ namespace ChudSelect.Frontend
             if(p.slam?.Active==true)AdvanceSlam(p);
             if(p.Build!=null){p.Build.Tick(Dt);p.Augments.Tick(p);}
             p.Chill=Down(p.Chill); p.Stun=Down(p.Stun); p.Slow=Down(p.Slow); p.Flash=Down(p.Flash);
+            if(p.Champion=="zombiebrick")TickBricks(p);
             p.Buff=Down(p.Buff); p.ShieldTime=Down(p.ShieldTime); p.Pose=Down(p.Pose);
             if(p.Canopy>0)
             {
@@ -1049,9 +1069,32 @@ namespace ChudSelect.Frontend
             p.Jump=false;
             bool sprint=p.Sprint && !p.Attack;
             float pace=p.Champion=="kaiser"?(p.Crouching?2.35f:sprint?8.4f:4.4f):(sprint?12:8);
-            Move(p,pace*(p.Buff>0?1.25f:1));
+            if(p.SurfTicks>0)pace=16;
+            Move(p,pace*(p.Buff>0 || p.Overdrive?1.25f:1));
             int choice=p.Command;
             p.Command=0;
+            if(p.SurfTicks>0)SurfRoad(p);
+            if(p.Champion=="zombiebrick" && p.Pending<=0)
+            {
+                if(choice==3 && p.Cd[3]<=0){CastBrick(p,3);choice=0;}
+                if(p.StormCharge>0)
+                {
+                    p.AttackBuffer=0;
+                    if(p.HoldQ)p.StormCharge=Min(BattlePlayer.FullStorm,p.StormCharge+1);
+                    else
+                    {
+                        bool charged=p.StormCharge>=BattlePlayer.HoldThreshold && p.Bricks>=3;
+                        CastBrick(p,0,charged);
+                        p.StormCharge=0;
+                    }
+                    return;
+                }
+                if(choice==0 && p.HoldQ && p.Cd[0]<=0 && p.PawTicks==0 && p.BrickRecall==0 && p.Bricks>=3)
+                {
+                    p.StormCharge=1;p.AttackBuffer=0;sendTimer=0;
+                    return;
+                }
+            }
             if(p.Pending>0) return;
             if(choice>0 && p.Cd[choice]<=0) Cast(p,choice);
             else if((p.Attack || p.AttackBuffer>0) && p.Cd[0]<=0) Cast(p,0);
@@ -1627,6 +1670,7 @@ namespace ChudSelect.Frontend
         void Cast(BattlePlayer p,int s)
         {
             if(p.Champion=="kaiser" && (s==4 || s==3))return;
+            if(p.Champion=="zombiebrick"){CastBrick(p,s);return;}
             if(!p.Build.Spend(s))return;
             // Flush the first accepted threat with this host step instead of
             // waiting for the next periodic 30 Hz snapshot.
@@ -1707,6 +1751,61 @@ namespace ChudSelect.Frontend
             }
         }
 
+        readonly List<(float distance,BattlePlayer unit,int plate,float run)> tommyLine =
+            new List<(float,BattlePlayer,int,float)>();
+        void Shoot(BattlePlayer p,bool glide)
+        {
+
+            float range=14,x=Dx(p.Yaw),z=Dz(p.Yaw);
+            var sight=p.Sight;
+            float ox=p.X+z*sight.Side,oz=p.Z-x*sight.Side;
+            float slope=-(float)Tan(sight.Pitch*Rad);
+            float height=p.Deck+p.Y+sight.Lift/(float)Cos(sight.Pitch*Rad);
+            float end=range;
+            if(slope<0 && !Titan)end=Min(end,Max(0,-height/slope));
+            tommyLine.Clear();
+            foreach(var q in Targets)
+            {
+                if(q.Team==p.Team || q.Hp<=0 || q.Protected)continue;
+                int plate=-1;
+                float run=float.NaN;
+                var point=ContactPoint(q,ox,oz);
+                float bottom=q.Deck+q.Y,top=bottom+(q.Structure?5:q.Crouching?1.68f:2.55f);
+                float radius=ContactRadius(q,q.Champion=="dummy"?1f:.58f);
+                if(Titan && Trial==0 && q==Claw)
+                {
+                    if(!BridgeDown)continue;
+                    plate=RangedPlate(ox,oz,p.Yaw,range);
+                    float at=plate>=0?ox+x*(AimZ-oz)/z:ox;
+                    run=Max(0,Min(jawFloor.Length-1,(at-AimX)*Side));
+                    if(plate<0)plate=PlateAt(at);
+                    point=new V(AimX+Side*run,AimZ);
+                    radius=2.3f;
+                    int cell=Min((int)run,jawFloor.Length-2);
+                    bottom=AimY+jawFloor[cell]+(run-cell)*(jawFloor[cell+1]-jawFloor[cell]);
+                    top=TineTop(run);
+                }
+                // Intersect horizontal cylinder and vertical slab intervals on the same ray.
+                float dx=point.X-ox,dz=point.Y-oz,along=dx*x+dz*z,side=dx*z-dz*x;
+                if(Abs(side)>radius)continue;
+                float chord=(float)Sqrt(Max(0,radius*radius-side*side));
+                float entry=Max(0,along-chord),exit=Min(end,along+chord);
+                if(Abs(slope)<.00001f)
+                {
+                    if(height<bottom || height>top)continue;
+                }
+                else
+                {
+                    float a=(bottom-height)/slope,b=(top-height)/slope;
+                    entry=Max(entry,Min(a,b));exit=Min(exit,Max(a,b));
+                }
+                if(entry>exit)continue;
+                int index=tommyLine.Count;
+                while(index>0 && tommyLine[index-1].distance>entry)index--;
+                tommyLine.Insert(index,(entry,q,plate,run));
+            }
+            ThrowBrick(p,ox,oz,x,z,height,slope,end);
+        }
         bool HitArea(BattlePlayer q,float x,float z,float yaw,float range,float cosine)
         {
             var point=ContactPoint(q,x,z);
@@ -1786,12 +1885,12 @@ namespace ChudSelect.Frontend
                     q.Slow=Max(q.Slow,slow);
                 }
                 if(burn>0) { if(q==Claw)burningPlate=section>=0?section:PlateAt(p.X); q.FireFrom=p; q.Burn=Max(q.Burn,burn); }
-                Hurt(p,q,amount*(p.Buff>0?1.15f:1),section:section);
+                Hurt(p,q,amount*(p.Buff>0 && p.Champion!="zombiebrick"?1.15f:1),section:section);
             }
         }
 
         void Hurt(BattlePlayer source,BattlePlayer target,float amount,bool direct=true,int slot=-1,int marks=0,DamageKind? type=null,
-            BriarImpact briar=BriarImpact.None,bool titanCounter=false,bool broodSplash=false,int section=-1)
+            BriarImpact briar=BriarImpact.None,bool titanCounter=false,bool broodSplash=false,int section=-1,float run=float.NaN)
         {
             if((Trial==3 || Trial==0 && Titan) && target.Id<=-201 && target.Id>=-200-BroodLimit && target.Hp<=0)return;
             if(Titan && JointDamage(source,target,amount,direct,slot))return;
@@ -1833,13 +1932,14 @@ namespace ChudSelect.Frontend
                 source.CanUndo=target.CanUndo=false;
                 if(source.Build!=null)
                 {
+                    if(source.Overdrive && direct)amount*=1.35f;
                     amount=source.Build.Deal(amount,direct?skill:6,target.Hp/target.MaxHp,target.Structure);
                     if(direct)amount=source.Augments.Hit(source,target,skill,amount);
                 }
                 if(target.Build!=null)
                 {
-                    if(kind!=DamageKind.True)amount=target.Build.Take(amount);
-                    if(bonus>0)bonus=target.Build.Take(bonus);
+                    if(kind!=DamageKind.True)amount=target.Build.Take(amount)*target.BrickFactor;
+                    if(bonus>0)bonus=target.Build.Take(bonus)*target.BrickFactor;
                 }
             }
             float baseAmount=amount;
@@ -1920,6 +2020,11 @@ namespace ChudSelect.Frontend
                 source.Hp=Min(source.MaxHp,source.Hp+source.Build.Restore(dealt));
             if(direct) { source.Hits++; target.Flash=.18f; }
             if(target.Hp>0) return;
+            if(target.Champion=="zombiebrick")
+            {
+                target.BrickRecall=target.PawTicks=0;
+                if(CollapseBricks(target))return;
+            }
             target.Bark=target.Canopy=0;target.Charges=target.SlamTicks=0;
             target.AirTicks=0;target.BriarLaunch=false;
             target.Speed=target.Y=0;
@@ -1945,7 +2050,7 @@ namespace ChudSelect.Frontend
                 }
                 if(Titan && target.Build!=null)DownHunter(target);
                 else AwardKill(source,target);
-                if(Titan && Players.TrueForAll(q=>q.Id==0 || q.Hp<=0)) Winner=1;
+                if(Titan && Players.TrueForAll(q=>q.Id==0 || q.Hp<=0 && q.TabDown==0)) Winner=1;
                 return;
             }
             if(Titan)
@@ -1979,6 +2084,7 @@ namespace ChudSelect.Frontend
                 Coord(Me.ThrowPoint.Value.X);Coord(Me.ThrowPoint.Value.Y);
             }
             else Unit(Me.ThrowRange);
+            if(Me.Gunner){Coord(Me.Sight.Pitch);Coord(Me.Sight.Side);Coord(Me.Sight.Lift);}
             Me.ThrowPoint=null;
             lastAttack=Me.Attack;
             lastGuard=Me.GuardHeld;lastHoldQ=Me.HoldQ;
@@ -2014,7 +2120,8 @@ namespace ChudSelect.Frontend
                 // Fixed-width extension keeps the chain bits independent of C/R cooldowns.
                 foreach(float cooldown in p.Cd)Unit(cooldown);
                 // Daniel uses the same 17 bytes as the sword and mace poses.
-                if(p.Rat!=null)WriteDaniel(p);
+                if(p.Champion=="zombiebrick")WriteBricks(p);
+                else if(p.Rat!=null)WriteDaniel(p);
                 else
                 {
                 // Warden and mace state are mutually exclusive. Preserve the 87-byte record.
@@ -2059,7 +2166,7 @@ namespace ChudSelect.Frontend
                 output.Write((short)Round(p.RollZ*32000));
             }
             Send();
-            if(party.Members.Count>1)SendProgress();
+            if(party.Members.Count>1){SendBricks();SendProgress();}
             SendImpacts();
             if(Titan && party.Members.Count>1)SendScars();
         }
@@ -2150,7 +2257,7 @@ namespace ChudSelect.Frontend
 
         void Receive(int sender,string packet)
         {
-            if(disposed || packet.Length>(party.IsHost?16:960)) return;
+            if(disposed || packet.Length>(party.IsHost?20:960)) return;
             byte[] bytes;
             try { bytes=Convert.FromBase64String(packet); }
             catch(FormatException) { return; }
@@ -2158,17 +2265,19 @@ namespace ChudSelect.Frontend
             using(var r=new BinaryReader(new MemoryStream(bytes)))
             {
                 int kind=r.ReadByte();
+                if(kind==8){ReadBrickPoints(sender,r,bytes.Length);return;}
                 if(kind==6){ReadScars(sender,r,bytes.Length);return;}
                 if(kind==5){ReadImpacts(sender,r,bytes.Length);return;}
                 if(kind>=3){ReceiveProgress(sender,kind,r,bytes.Length);return;}
                 if(party.IsHost)
                 {
-                    if(kind!=1 || (bytes.Length!=9 && bytes.Length!=11) || Winner>=0) return;
+                    if(kind!=1 || (bytes.Length!=9 && bytes.Length!=11 && bytes.Length!=15) || Winner>=0) return;
                     BattlePlayer p=Players.Find(q=>q.Id==sender);
                     if(p==null || p.Id==0 || p.Hp<=0) return;
                     float x=r.ReadSByte()*.01f,z=r.ReadSByte()*.01f,yaw=r.ReadInt16()/80f;
                     byte buttons=r.ReadByte(),skill=r.ReadByte();
-                    if((buttons&64)!=0 && p.Champion!="kaiser" || (buttons&128)!=0 && p.Champion!="kaiser" && p.Champion!="rat" || skill>4 || Abs(x)>1 || Abs(z)>1 || Abs(yaw)>360) return;
+                    if(p.Gunner!=(bytes.Length==15))return;
+                    if((buttons&64)!=0 && p.Champion!="kaiser" && p.Champion!="zombiebrick" || (buttons&128)!=0 && p.Champion!="kaiser" && p.Champion!="rat" || skill>4 || Abs(x)>1 || Abs(z)>1 || Abs(yaw)>360) return;
                     V? point=null;
                     if(bytes.Length==11)
                     {
@@ -2176,6 +2285,12 @@ namespace ChudSelect.Frontend
                         point=new V(r.ReadInt16()*.01f,r.ReadInt16()*.01f);
                     }
                     float range=point.HasValue?V.Distance(point.Value,new V(p.X,p.Z)):r.ReadUInt16()*.01f;
+                    if(p.Gunner)
+                    {
+                        var sight=new SightLine(r.ReadInt16()*.01f,r.ReadInt16()*.01f,r.ReadInt16()*.01f);
+                        if(!sight.Valid)return;
+                        p.Sight=sight;
+                    }
                     p.RollInput((buttons&32)!=0,x,z,yaw);
                     p.HoldQ=(buttons&64)!=0;p.LowHeld=(buttons&128)!=0;
                     if((buttons&16)!=0 && p.Champion=="pickle" && p.Life==0)p.Spin=true;
@@ -2212,7 +2327,8 @@ namespace ChudSelect.Frontend
                     p.Kills=r.ReadInt32(); p.Deaths=r.ReadInt32();
                     for(int j=0;j<p.Cd.Length;j++)p.Cd[j]=r.ReadUInt16()*.01f;
 
-                    if(p.Rat!=null)ReadDaniel(p,r);
+                    if(p.Champion=="zombiebrick")ReadBricks(p,r);
+                    else if(p.Rat!=null)ReadDaniel(p,r);
                     else
                     {
                     if(p.Champion=="kaiser")
@@ -2253,7 +2369,7 @@ namespace ChudSelect.Frontend
                     r.ReadByte();
                     p.RollX=r.ReadInt16()/32000f;
                     p.RollZ=r.ReadInt16()/32000f;
-                    p.BriarLaunch=(flags&32768)!=0;
+                    if(p.Champion!="zombiebrick")p.BriarLaunch=(flags&32768)!=0;
                     if(p.Champion=="pickle")
                     {
                         p.NextQ=(flags>>8)&3;p.Stage=(flags>>10)&3;p.Window=flags&255;

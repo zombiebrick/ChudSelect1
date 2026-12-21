@@ -267,8 +267,9 @@ public class Illuminator
             "rat 180f10 33211c 8c502b d7a164 fa4c22 fdd099",
             "burger 160f14 2e1c1b 973521 d15121 ff9e2e fff89d",
             "crab 090e1d 18213d 44519c 98bff2 61efef f2fff4",
-            "kaiser 110e1a 2a1e32 66547a c4b6cf c370ff fbe3ff"};
-        using(var sheet=new Bitmap(740,734))
+            "kaiser 110e1a 2a1e32 66547a c4b6cf c370ff fbe3ff",
+            "zombiebrick 170f1d 321e32 954267 ff94ba 6df4cd fff0bc"};
+        using(var sheet=new Bitmap(740,4+146*palettes.Length))
         using(var screen=Graphics.FromImage(sheet)){
             screen.Clear(C("404744"));
             int j=0;

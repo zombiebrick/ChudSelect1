@@ -115,10 +115,11 @@ namespace ChudSelect.Editor
         static void Primary(SharedBattle game)
         {
             var p=game.Me;
+            if(p.Champion=="zombiebrick")game.Step(1f/60,0,0,0,true,false,false,0,click:true);
             int before=p.Cast;
             Step(game,8,1);
             // Upheaval is encoded as blade stroke 5. The embedded follow-up uses Skill 1.
-            Require(p.Cast>before && p.Skill==(p.Champion=="pickle"?5:1),"Q onset");
+            Require(p.Cast>before && p.Skill==(p.Champion=="pickle"?5:p.Champion=="zombiebrick"?3:1),"Q onset");
             if(p.Champion=="kaiser")Require(p.MaceWindup && p.MaceSwing==0,"Fault Line windup");
             if(p.Champion=="pickle")Require(p.Cd[1]>0,"Upheaval cooldown");
         }
@@ -195,7 +196,7 @@ namespace ChudSelect.Editor
                     {
                         p.X=game.PlateX(section);p.Z=game.AimZ-1.6f;p.Venom=3;
                         p.Deck=section==6?game.TineTop(26,1.6f):game.WalkingFloor(p.X,p.Z);
-                        game.Step(1f/60,0,0,0,i%30<15,false,false,p.Champion=="pickle" && i==0?1:0,click:i%30==0);
+                        game.Step(1f/60,0,0,0,i%30<15,false,false,p.Champion=="pickle" && i==0?1:0,click:i%30==0,sight:new SightLine(60,0,.8f));
                     }
                     Require(Array.Exists(game.Meat,m=>m.Born>0 && m.Plate==6),"no edible wrist fragment");
                     Require(game.PlateHealth(section)<1 && game.PlateHealth(3)==1 && game.PlateHealth(6)==0 && game.ShellOpen,
@@ -211,7 +212,7 @@ namespace ChudSelect.Editor
                 for(int i=0;i<130 && !game.Mutating;i++)
                 {
                     p.X=game.PlateX(6);p.Z=game.AimZ-1.6f;p.Deck=game.TineTop(26,1.6f);
-                    game.Step(1f/60,0,0,0,i%30<15,false,false,0,click:i%30==0);
+                    game.Step(1f/60,0,0,0,i%30<15,false,false,0,click:i%30==0,sight:new SightLine(60,0,.8f));
                 }
                 Require(game.Mutating && game.SecondClaw && game.Side==-1 && !game.Exposed,"mutation missing");
                 Step(game,SharedBattle.MutationTicks-1);
@@ -389,9 +390,214 @@ namespace ChudSelect.Editor
                 game.BeginProcession(true);
                 Require(!game.EnteringCourt && game.HuntTick==112,"rematch repeated procession");
                 game.Me.Hp=1;
+                if(game.Me.Champion=="zombiebrick")game.Me.Cd[2]=18;
                 Step(game,500);
                 Require(game.Winner==1 && game.RetryHunt() && !game.RetryHunt(),"wipe must allow exactly one restart");
             });
+            Rule(report,"Brickmancer shared dream clock ends with the buff",game=>{
+                var p=game.Me;
+                if(game.Titan)Step(game,1-game.HuntTick);
+                Step(game,1,2);
+                Require(p.Overdrive && p.MusicAge<.02f,"missing activation");
+                Step(game,60);
+                Require(p.Overdrive && Math.Abs(p.MusicAge-1)<.03f,"dream drift");
+                p.Buff=.01f;Step(game,2);
+                Require(!p.Overdrive,"lingering public aura");
+            },"zombiebrick");
+            Rule(report,"Brickmancer gait and landing preserve combat timing",game=>{
+                var p=game.Me;
+                if(game.Titan)Step(game,1-game.HuntTick);
+                game.Step(1f/60,0,1,0,false,false,false,0);
+                Require(p.Speed==8,"walk pace");
+                game.Step(1f/60,0,1,0,false,true,true,0);
+                Require(p.Speed==12,"sprint pace");
+                Step(game,22);
+                Require(p.Y>1 && p.SurfTicks==0,"jump apex");
+                Step(game,34);
+                Require(p.Y==0 && p.Bricks==20 && p.Cd[0]==0,"landing");
+            },"zombiebrick");
+            Rule(report,"Brick Surf keeps its board and does not fire on jump",game=>{
+                if(game.Titan)Step(game,1-game.HuntTick);
+                var p=game.Me;
+                Step(game,1,3);
+                for(int i=0;i<4;i++)game.Step(1f/60,0,0,0,true,false,false,0,holdQ:true);
+                Step(game,1);
+                Require(p.FieldCount==18 && p.SurfTicks>0 && p.Bricks==17,"short click");
+                Step(game,30); // Let the previous short click finish its attack cooldown.
+                game.Step(1f/60,0,0,0,false,false,true,0);
+                Step(game,5);
+                Require(p.Y>0 && p.SurfTicks>0 && p.FieldCount==18 && p.Bricks==17,"lost board or fired on jump");
+                for(int i=0;i<14;i++)game.Step(1f/60,0,.45f,0,true,false,false,0,holdQ:true);
+                Require(p.Y>0 && p.SurfTicks>0 && p.FieldCount==18 && p.StormCharge==14,"airborne road or interrupted charge");
+                Step(game,40);
+                Require(p.Y==0 && p.SurfTicks>0 && p.FieldCount>18,"landing or release");
+            },"zombiebrick");
+            Rule(report,"Brick Surf carries a held attack and Q gathers the road",game=>{
+                var p=game.Me;
+                if(game.Titan)Step(game,1-game.HuntTick);
+                Step(game,1,3);
+                Require(p.SurfTicks>0 && p.Bricks==18,"C failed to mount");
+                for(int i=0;i<30;i++)game.Step(1f/60,.5f,0,0,true,false,false,0,holdQ:true);
+                int road=p.FieldCount;
+                Require(road>12 && p.StormCharge==30 && p.SurfTicks>0,"missing paving or held shot");
+                Step(game,1);
+                Require(p.FieldCount==road+630 && p.SurfTicks>0,"lost road or early dismount");
+                Step(game,1,1);Step(game,24);
+                Require(p.BoulderCount==road+631 && p.SurfTicks==0 && p.Bricks==20,"Q missed road");
+            },"zombiebrick");
+            Rule(report,"Zombie Brick holds past full charge and pays once on release",game=>{
+                if(!game.Practice || game.Titan)return;
+                var p=game.Me;
+                for(int i=0;i<120;i++)game.Step(1f/60,0,0,0,true,false,false,0,holdQ:true);
+                Require(p.StormCharge==90 && p.Bricks==20 && p.FieldCount==0 && p.Cd[1]==0,"early storm");
+                game.Step(1f/60,0,0,90,false,false,false,0);
+                Require(p.StormCharge==0 && p.StormPower==90 && p.StormCenter.X>p.X+4 && p.Bricks==17 && p.FieldCount==930,"release or retarget");
+                Step(game,8);
+                Require(p.FieldCount==930 && p.Bricks==17,"double debit");
+            },"zombiebrick");
+            Rule(report,"Zombie Brick aims the storm and recalls every wave",game=>{
+                if(!game.Practice || game.Titan)return;
+                var p=game.Me;
+                var dummy=game.Players.Find(a=>a.Champion=="dummy");
+                dummy.X=p.X+1;dummy.Z=p.Z+17;
+                int hits=p.Hits;
+                for(int i=0;i<10;i++)game.Step(1f/60,0,0,0,true,false,false,0,holdQ:true);
+                game.Step(1f/60,0,0,0,false,false,false,0,sight:new SightLine(5,1,1.48f));
+                Require(Math.Abs(p.StormCenter.Y-dummy.Z)<.1f && Math.Abs(p.StormCenter.X-dummy.X)<.01f &&
+                    p.FieldCount==530 && p.Bricks==17,"LMB ignored crosshair");
+                Step(game,43);
+                Require(p.Hits==hits,"storm landed before flight");
+                Step(game,41);
+                Require(p.Hits==hits+3,"three targeted rain waves");
+                Step(game,1,1);Step(game,24);
+                Require(p.BoulderCount==531 && p.BoulderReady,"storm recall mass");
+            },"zombiebrick");
+            Rule(report,"Zombie Brick unlimited throws after armour runs out",game=>{
+                var p=game.Me;
+                foreach(int level in new[]{20,15,10,5,1})
+                {
+                    p.Bricks=level;
+                    p.Cd[0]=0;
+                    float before=p.BrickFactor,hp=p.Hp;
+                    game.Step(1f/60,0,0,0,true,false,false,0,click:true);
+                    Require(p.Bricks==level-1 && p.BrickFactor>before,"release from "+level);
+                    Require(Math.Abs(p.Cd[0]-.48f)<.001f,"auto tempo");
+                    Require(p.Hp==hp,"spend damaged owner");
+                }
+                Require(p.Bricks==0 && p.BrickFactor==1 && p.TabReady && p.TabDown==0 && p.Deaths==0,"empty armour preserves Tab");
+                int casts=p.Cast;
+                for(int i=0;i<24;i++)
+                {
+                    p.Cd[0]=0;
+                    game.Step(1f/60,0,0,180,true,false,false,0,click:true);
+                }
+                Require(p.Cast==casts+24 && p.Bricks==0 && p.FieldCount==29*BattlePlayer.AutoPieces && p.Hp>0,"empty armour blocked throws");
+                Step(game,1,1);
+                Require(p.BrickRecall==24,"free recall at zero");
+                Step(game,24);
+                Require(p.Bricks==20 && p.Hp>0 && p.TabReady && p.BoulderReady && p.BoulderCount==29*BattlePlayer.AutoPieces,"rebuilt");
+            },"zombiebrick");
+            Rule(report,"Zombie Brick mass recall and second Q",game=>{
+                var p=game.Me;
+                if(game.Titan)Step(game,1-game.HuntTick); // Opening cinematics protect the courtyard.
+                p.Bricks=0;
+                p.FieldCount=2048;
+                for(int i=0;i<p.FieldCount;i++)p.BrickPoints[i]=new System.Numerics.Vector2(p.X,p.Z);
+                Step(game,1,1);
+                Step(game,30);
+                Require(p.BoulderReady && p.BoulderCount==2048 && p.FieldCount==0 && p.Bricks==20 &&
+                        p.Cd[1]<=0 && p.BlastRadius>11 && p.BoulderRadius>2.9f,"charged meteor");
+                Step(game,1,1);
+                Require(p.BoulderTicks==36 && !p.BoulderReady && p.Cd[1]>7 && p.Bricks==20,"recast");
+                var q=game.Players.Find(u=>u.Champion=="dummy");
+                if(q!=null){q.X=p.BoulderPoint.X;q.Z=p.BoulderPoint.Y;}
+                int hits=p.Hits;
+                Step(game,35);
+                Require(p.BoulderTicks==1 && p.BlastTicks==0 && p.Hits==hits,"early meteor");
+                Step(game,1);
+                Require(p.BoulderTicks==0 && p.BlastTicks==45 && (q==null || p.Hits>hits),"meteor missed");
+                if(game.Titan)Require(game.Scars.Exists(s=>s.X==p.BoulderPoint.X &&
+                    s.Z==p.BoulderPoint.Y && s.Radius==8),"meteor missed the Titan court");
+                hits=p.Hits;
+                Step(game,45);
+                Require(p.BoulderCount==0 && p.BlastTicks==0 && p.Hits==hits,"meteor applied twice");
+            },"zombiebrick");
+            Rule(report,"Last recall with spent Pickle Tab",game=>{
+                var p=game.Me;
+                p.Bricks=1;p.Cd[2]=15;
+                Step(game,1,1);
+                Require(p.Bricks==0 && p.Hp>0 && p.TabDown==0 && p.Deaths==0 && game.Winner<0,"safe last recall");
+                Step(game,24);
+                Require(p.Bricks==20 && p.Hp>0 && !p.TabReady,"recall without revival");
+            },"zombiebrick");
+            Rule(report,"Zombie Brick spends armour and recalls into a boulder",game=>{
+                var p=game.Me;
+                Require(p.Bricks==20 && Math.Abs(p.BrickFactor-.625f)<.001f,"fresh armour");
+                game.Step(1f/60,0,0,0,true,false,false,0,click:true);
+                Require(p.Skill==5 && p.Bricks==19 && p.BrickFactor>.625f && p.ShotPoint==p.BrickPoints[0],"one sliding auto removes one piece and reduces defence");
+                Step(game,1,2);
+                Require(p.Bricks==17 && p.Overdrive && p.Buff>9.98f,"ten second pickle tab");
+                Step(game,30);
+                for(int i=0;i<10;i++)game.Step(1f/60,0,0,0,true,false,false,0,holdQ:true);
+                Step(game,1);
+                Require(p.Bricks==14 && p.Overdrive && p.FieldCount==548,"Brick Storm yields 530 plus 16 auto and two tab bricks");
+                Step(game,1,4);
+                Require(p.Bricks==6 && p.PawTicks==172,"paw windup");
+                int locked=p.Cast;
+                game.Step(1f/60,0,0,0,true,false,false,0,click:true);
+                Require(p.Cast==locked,"auto interrupted paw sequence");
+                Step(game,171);
+                Require(p.PawTicks==0,"resolve");
+                Step(game,1,1);
+                Require(p.Bricks==5 && p.BrickRecall==24,"recall costs a brick");
+                int recallCast=p.Cast;
+                Step(game,23);
+                Require(p.Bricks==5 && p.BrickRecall==1 && p.Cast==recallCast,"return flight keeps exposed defence until latch");
+                Step(game,1);
+                Require(p.Bricks==20 && p.BrickRecall==0,"restored");
+                p.Bricks=8;p.Cd[4]=0;
+                Step(game,1,4);
+                Require(p.Bricks==0 && p.TabDown==0 && p.Buff>0 && p.PawTicks==172,"final ult preserves active tab");
+                Step(game,172);
+                Require(p.PawTicks==0 && p.Hp>0 && p.TabReady,"final ult resolves without collapse");
+                Step(game,6);
+                if(game.Titan)return; // Hunt uses rescue, not a respawn timer.
+                p.Hp=0;p.Respawn=0;Step(game,1);
+                Require(p.Bricks==20 && p.BrickPoints[0]==System.Numerics.Vector2.Zero && p.Buff==0,"spawn cleared loose bricks");
+            },"zombiebrick");
+            Rule(report,"Zombie Brick return path, paw and stun",game=>{
+                if(!game.Practice || game.Titan)return;
+                var p=game.Me;
+                var q=game.Players.Find(u=>u.Champion=="dummy");
+                q.Z=p.Z+8;q.X=p.X+4;
+                game.Step(1f/60,0,0,0,true,false,false,0,click:true);
+                q.X=p.X;
+                Step(game,1,1);
+                int hits=p.Hits;
+                Step(game,24);
+                Require(p.Hits==hits+1 && q.LastKind==DamageKind.Magic,"return crosses enemy once");
+                Step(game,1,4);
+                Step(game,41);
+                Require(p.Hits==hits+1,"paw landed early");
+                Step(game,1);
+                Require(p.Hits==hits+2 && q.Airborne,"paw failed to launch");
+                for(int i=1;i<6;i++)
+                {
+                    Step(game,25);
+                    Require(p.Hits==hits+1+i,"extra paw");
+                    Step(game,1);
+                    Require(p.Hits==hits+2+i && q.Airborne,"missing paw "+(i+1));
+                }
+                Step(game,60);
+                q.Z=p.Z+10;
+                Step(game,1,1);
+                Require(q.Z==p.Z+10 && q.Stun<=0,"Q hit before the bricks arrived");
+                Step(game,35);
+                game.Step(1f/60,0,0,0,true,false,false,0,click:true);
+                Step(game,36);
+                game.Step(1f/60,0,0,0,true,false,false,0,click:true);
+                Require(q.Stun>0,"third brick stun");
+            },"zombiebrick");
             Rule(report,"Q cast",Primary);
             Rule(report,"Jump beside exposed claw",JumpTitan);
             Rule(report,"Choir ascent from crater",ScarStair);
@@ -413,11 +619,11 @@ namespace ChudSelect.Editor
                 float before=b.ShellHealth;
                 p.Venom=3;
                 for(int i=0;i<90 && p.Venom>0;i++)
-                    b.Step(1f/60,0,0,90*b.Side,i<12,false,false,0);
+                    b.Step(1f/60,0,0,90*b.Side,i<12,false,false,0,sight:new SightLine(60,0,.8f));
                 Require(p.Venom==0 && b.ShellHealth<before,"loaded strike failed "+p.Venom+" shell "+b.ShellHealth);
             });
             Rule(report,"Melee requires vertical contact with the pincer",b=>{
-                if(!b.Titan || b.Me.Champion=="burger" || b.Me.Champion=="crab")return;
+                if(!b.Titan || b.Me.Gunner || b.Me.Champion=="burger" || b.Me.Champion=="crab")return;
                 Step(b,b.Impact+94-b.HuntTick);
                 Step(b,-b.Age+25);
                 var p=b.Me;

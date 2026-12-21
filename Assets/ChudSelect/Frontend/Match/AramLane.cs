@@ -32,7 +32,7 @@ namespace ChudSelect.Frontend
             }
         }
         static int SignOf(BattlePlayer p)=>p.Team==0?-1:1;
-        public static bool Market(BattlePlayer p)=>p.Hp<=0 || (p.Depth>21?p.Z*SignOf(p)>=79:DistanceFromSpawn(p)<=4);
+        public static bool Market(BattlePlayer p)=>p.TabDown==0 && (p.Hp<=0 || (p.Depth>21?p.Z*SignOf(p)>=79:DistanceFromSpawn(p)<=4));
         static float DistanceFromSpawn(BattlePlayer p)=>Length(p.X-p.BaseX,p.Z-p.BaseZ);
         public bool Locked(BattlePlayer u)=>u.Structure && u.Id!=-1 && u.Id!=-4 && Units[-u.Id-2].Hp>0;
         public BattlePlayer Objective(int team)
@@ -151,9 +151,20 @@ namespace ChudSelect.Frontend
             }
             var q=Nearest(p,24)??Objective(0);
             float dx=q.X-p.X,dz=q.Z-p.Z,d=Max(.01f,Length(dx,dz));
-            bool fight=d<4;
+            bool fight=d<(p.Champion=="zombiebrick"?10:4);
             bool wait=q.Structure && d<22 && !Units.Exists(a=>!a.Structure && a.Team==p.Team && a.Hp>0 && Distance(a,q)<16);
             int skill=!fight?0:p.Champion=="kaiser"?(p.CanFlex?3:p.Cd[2]<=0 && !p.Divine?2:p.Cd[1]<=0?1:0):p.Cd[2]<=0?2:p.Cd[3]<=0?3:p.Cd[4]<=0?4:0;
+            if(p.Champion=="zombiebrick")
+            {
+                skill=p.BoulderReady?(fight?3:0):
+                    p.Bricks<=6 && p.BoulderCount==0 && p.Cd[3]<=0?3:!fight?0:
+                    p.Bricks>=2 && p.Cd[2]<=0?2:p.Bricks>=8 && p.Cd[4]<=0?4:p.Bricks>=3 && d<6 && p.Cd[1]<=0?1:0;
+                // Pitch toward the floor only for ground casts. Throw straight
+                // through the enemy torso for the rest of the rotation.
+                float pitch=skill==4 || skill==3 && p.BoulderReady?
+                    (float)Asin(1.35f/Max(2,d))/Rad:0;
+                p.Sight=new SightLine(pitch,0,1.35f);
+            }
             float pace=wait?(d<20?-1:0):fight?0:1;
             p.Controls(dx/d*pace,dz/d*pace,(float)Atan2(dx,dz)/Rad,fight,d>25,false,skill,0,false);
         }

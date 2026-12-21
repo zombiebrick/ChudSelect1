@@ -1,0 +1,11 @@
+idle 60 Idle 60 0
+c 17 Ride 77 97
+jump 17 Air 94 123
+idle 40 Land 134 123
+hold 96 Charged 230 123
+idle 125 Field 355 1053
+idle 100  455 1053
+r 27 Ult 482 1061
+idle 155  637 1061
+e 92 Dance 729 1063
+idle 142 Late 871 1063

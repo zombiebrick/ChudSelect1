@@ -11,7 +11,7 @@ namespace ChudSelect.Frontend
         readonly Vector4[] clip;
         readonly Transform[] joints;
         readonly Quaternion[] rest;
-        readonly bool rat;
+        readonly bool rat,brick;
         readonly float height;
         Vector3 origin;
         Quaternion facing;
@@ -22,12 +22,14 @@ namespace ChudSelect.Frontend
             root=actor;
             rat=id=="rat";
             bool king=id=="kaiser";
-            height=rat?2.34f:king?3.15f:2.65f;
+            brick=id=="zombiebrick";
+            height=brick?2.28f:rat?2.34f:king?3.15f:2.65f;
             clip=rat?Rat:king?Kaiser:Pickle;
             var all=actor.GetComponentsInChildren<Transform>(true);
             Transform Bone(string name)=>System.Array.Find(all,t=>t.name==name);
-            joints=new[]{
-                Bone(rat?"Spine2":king?"Chest":"Body"), Bone(rat?"Head":king?"Helm":"Portrait"),
+            joints=brick?new[]{Bone("Spine"),Bone("Head"),Bone("Thigh.L"),Bone("Shin.L"),Bone("Foot.L"),
+                Bone("Thigh.R"),Bone("Shin.R"),Bone("Foot.R"),Bone("UpperArm.L"),Bone("Hand.L"),Bone("UpperArm.R"),Bone("Hand.R")}:new[]{
+                Bone(rat?"Spine2":king?"Chest":"Body"), Bone(rat || id=="burger"?"Head":king?"Helm":"Portrait"),
                 Bone(rat?"RearL":"Hip-1"),Bone(rat?"RearLShin":"Knee-1"),Bone(rat?"RearLPaw":"Foot-1"),
                 Bone(rat?"RearR":"Hip1"),Bone(rat?"RearRShin":"Knee1"),Bone(rat?"RearRPaw":"Foot1"),
                 Bone(rat?"ForeL":"Arm-1"),Bone(rat?"ForeLPaw":king?"Hand-1":"Fist-1"),
@@ -65,9 +67,10 @@ namespace ChudSelect.Frontend
             origin=root.position;facing=root.rotation;
             for(int i=0;i<rest.Length;i++)if(joints[i])rest[i]=joints[i].localRotation;
             var axis=root.right;
-            if(joints[0])joints[0].rotation=Quaternion.AngleAxis((rat?24:36)*tuck,axis)*joints[0].rotation;
-            if(joints[1])joints[1].rotation=Quaternion.AngleAxis(22*tuck,axis)*joints[1].rotation;
-            for(int side=0;side<2;side++)
+            // ZombieBrickView already poses the skinned rig. Use them only for floor contact.
+            if(!brick && joints[0])joints[0].rotation=Quaternion.AngleAxis((rat?24:36)*tuck,axis)*joints[0].rotation;
+            if(!brick && joints[1])joints[1].rotation=Quaternion.AngleAxis(22*tuck,axis)*joints[1].rotation;
+            for(int side=0;!brick && side<2;side++)
             {
                 int thigh=2+3*side,arm=8+2*side;
                 Aim(thigh,thigh+1,new Vector3(side==0?-.17f:.17f,.26f,1),tuck);
@@ -87,7 +90,7 @@ namespace ChudSelect.Frontend
             for(int i=0;i<joints.Length;i++)
             {
                 if(!joints[i] || !joints[i].gameObject.activeInHierarchy)continue;
-                float radius=i<2?.15f:i==4 || i==7?.05f:.085f;
+                float radius=brick && i==1?.13f:i<2?.15f:i==4 || i==7?.05f:.085f;
                 bottom=Min(bottom,joints[i].position.y-origin.y-height*radius);
             }
             root.position+=Vector3.up*Clamp(-bottom,-height*.18f,height*.28f)*tuck;
