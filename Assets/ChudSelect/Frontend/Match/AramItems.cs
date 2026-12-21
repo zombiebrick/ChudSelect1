@@ -23,18 +23,22 @@ namespace ChudSelect.Frontend
             Ward=ward; Drain=drain; Aid=aid; Finish=finish; Open=open;
             Siege=siege; Auto=auto; Spell=spell; Ultimate=ult; Haste=haste;
             var lines=new List<string>();
-            Add(lines,phys,"% phys");
-            Add(lines,magic,"% magic");
-            Add(lines,essence,"% essence");
+            Add(lines,phys,"% attack damage");
+            if(magic>0 && magic==essence) Add(lines,magic,"% ability power");
+            else
+            {
+                Add(lines,magic,"% magic");
+                Add(lines,essence,"% essence");
+            }
             Add(lines,hp," HP");
             Add(lines,mana," mana");
-            Add(lines,ward," ward");
-            Add(lines,drain,"% leech");
+            Add(lines,ward," armor");
+            Add(lines,drain,"% lifesteal");
             Add(lines,aid,"% heal/shield");
-            Add(lines,finish,"% vs <40% HP");
-            Add(lines,open,"% vs >75% HP");
-            Add(lines,siege,"% siege");
-            Add(lines,auto,"% basics");
+            Add(lines,finish,"% vs targets below 40% HP");
+            Add(lines,open,"% vs targets above 75% HP");
+            Add(lines,siege,"% vs towers");
+            Add(lines,auto,"% basic attacks");
             Add(lines,spell,"% abilities");
             Add(lines,ult,"% ultimate");
             Add(lines,haste,"% move speed");
@@ -49,55 +53,92 @@ namespace ChudSelect.Frontend
 
     public static class AramItems
     {
-        // Append only. Slot zero represents an empty pocket on the wire.
+        // Parody shop: well-known League of Legends item names with slimmed-down
+        // stats on this game's channels. Ability power items raise magic and essence
+        // equally, so every champion's ability mix scales the same way.
+        // Slot zero represents an empty pocket on the wire. Both builds in a party
+        // must carry the same table.
         public static readonly AramItem[] All={
             new AramItem(0,"Empty",0),
-            new AramItem(1,"Greasy Cleaver",350,phys:6),
-            new AramItem(2,"Chapel Primer",350,magic:7),
-            new AramItem(3,"Crickykaiser's Seal",350,essence:8),
-            new AramItem(4,"Sesame Plate",350,hp:125),
-            new AramItem(5,"Sea Glass",250,mana:100),
-            new AramItem(6,"Onion Cloak",350,ward:6),
-            new AramItem(7,"Daniel's Fang Pendant",400,drain:3),
-            new AramItem(8,"Briar Poultice",300,aid:8),
 
-            new AramItem(9,"Brine Blade",950,1,7,phys:10,drain:4),
-            new AramItem(10,"Kacper's Atlas",900,2,5,magic:14,mana:130),
-            new AramItem(11,"Book of Eight Vows",950,3,8,essence:16,aid:10),
-            new AramItem(12,"Chuddle Carapace",950,4,6,hp:200,ward:10),
-            new AramItem(13,"Timber Hatchet",1000,1,4,phys:8,hp:150,siege:18),
-            new AramItem(14,"Mourning Censer",950,2,3,magic:11,essence:12),
-            new AramItem(15,"Vicar's Cup",850,5,8,mana:160,aid:17),
-            new AramItem(16,"Gem Alarm",1000,1,2,phys:8,magic:9,auto:5),
-            new AramItem(17,"Rootstock Helm",950,6,8,ward:11,aid:14),
-            new AramItem(18,"Black Reliquary",1050,3,7,essence:15,drain:5),
-            new AramItem(19,"Grillmaster's Bib",950,4,7,hp:230,drain:5),
-            new AramItem(20,"Tidewarden's Key",850,5,6,mana:140,ward:12),
+            // Basic components (1-16).
+            new AramItem(1,"Long Sword",350,phys:6),
+            new AramItem(2,"Amplifying Tome",400,magic:6,essence:6),
+            new AramItem(3,"Ruby Crystal",400,hp:150),
+            new AramItem(4,"Cloth Armor",300,ward:6),
+            new AramItem(5,"Null-Magic Mantle",400,ward:7),
+            new AramItem(6,"Dagger",300,auto:6),
+            new AramItem(7,"Sapphire Crystal",300,mana:120),
+            new AramItem(8,"Faerie Charm",250,aid:8),
+            new AramItem(9,"Vampiric Scepter",900,phys:6,drain:5),
+            new AramItem(10,"B. F. Sword",1300,phys:16),
+            new AramItem(11,"Needlessly Large Rod",1200,magic:16,essence:16),
+            new AramItem(12,"Giant's Belt",900,hp:350),
+            new AramItem(13,"Chain Vest",800,ward:14),
+            new AramItem(14,"Cloak of Agility",600,auto:10),
+            new AramItem(15,"Blasting Wand",850,magic:11,essence:11),
+            new AramItem(16,"Pickaxe",875,phys:11),
 
-            new AramItem(21,"Mace of the Eighth Son",2450,9,12,phys:21,hp:240,ward:12,drain:6),
-            new AramItem(22,"Tome of the Drowned",2350,10,18,magic:25,essence:19,mana:160,drain:6),
-            new AramItem(23,"Crickykaiser's Gospel",2300,11,10,magic:18,essence:26,mana:150,aid:23),
-            new AramItem(24,"Crown of the Tides",2250,12,15,hp:490,mana:175,ward:14,aid:20),
-            new AramItem(25,"Bober's Mill Axe",2450,13,14,phys:17,magic:14,essence:16,hp:180,siege:45),
-            new AramItem(26,"Moderator Badge",2500,9,14,phys:15,magic:12,essence:14,drain:5,finish:30),
-            new AramItem(27,"Sloan's Rootguard",2400,13,17,phys:14,hp:335,ward:16,aid:25,siege:20),
-            new AramItem(28,"Ben's Double Axe",2450,16,19,phys:15,magic:15,hp:270,drain:6,auto:19),
-            new AramItem(29,"The Eighth Bell",2350,14,20,magic:16,essence:21,mana:170,ward:14,ult:35),
-            new AramItem(30,"Rat King's Ledger",2400,9,11,phys:18,essence:20,drain:6,aid:12,spell:12),
-            new AramItem(31,"Lantern of First Light",2250,10,17,magic:21,mana:175,ward:13,aid:16,open:25),
-            new AramItem(32,"Thornbound Psalter",2350,11,12,hp:305,ward:18,essence:25,aid:25),
-            new AramItem(33,"Vesper Shroud",2450,17,18,ward:17,essence:22,drain:9,aid:22),
-            new AramItem(34,"Saint's Last Supper",2350,19,15,hp:380,mana:200,drain:9,aid:24),
-            new AramItem(35,"Abbey Gatebreaker",2500,13,18,phys:19,hp:245,essence:21,drain:6,siege:32),
-            new AramItem(36,"Processional Pike",2500,16,18,phys:13,magic:15,essence:17,drain:6,auto:14),
+            // Attack damage (17-26).
+            new AramItem(17,"Infinity Edge",3400,10,14,phys:24,auto:16),
+            new AramItem(18,"The Bloodthirster",3400,10,9,phys:22,drain:12),
+            new AramItem(19,"Kraken Slayer",3100,16,6,phys:13,auto:20),
+            new AramItem(20,"Black Cleaver",3000,16,3,phys:14,hp:300,siege:25),
+            new AramItem(21,"Trinity Force",3333,1,6,phys:11,hp:200,auto:10,spell:10),
+            new AramItem(22,"Lord Dominik's Regards",3000,1,14,phys:14,auto:8,open:28),
+            new AramItem(23,"Youmuu's Ghostblade",2900,16,1,phys:19,finish:22),
+            new AramItem(24,"Death's Dance",3300,16,13,phys:15,ward:15,drain:4),
+            new AramItem(25,"Blade of the Ruined King",3200,9,6,phys:10,auto:14,drain:8),
+            new AramItem(26,"Sterak's Gage",3200,1,12,phys:10,hp:420,aid:14),
 
-            // Boots. Only one pair fits in the inventory; upgrades consume the sandals.
-            new AramItem(37,"Pilgrim's Sandals",300,haste:8),
-            new AramItem(38,"Warden's Greaves",1000,37,6,haste:12,ward:12),
-            new AramItem(39,"Bloodrunner Boots",1050,37,7,haste:12,drain:4),
-            new AramItem(40,"Spellstride Slippers",1000,37,5,haste:12,mana:120,magic:6),
-            new AramItem(41,"Berserker's Treads",1050,37,1,haste:12,auto:12)
+            // Ability power (27-36).
+            new AramItem(27,"Rabadon's Deathcap",3600,11,15,magic:32,essence:32),
+            new AramItem(28,"Luden's Companion",2900,2,7,magic:17,essence:17,mana:220,spell:10),
+            new AramItem(29,"Zhonya's Hourglass",3250,2,13,magic:15,essence:15,ward:18),
+            new AramItem(30,"Void Staff",3000,15,2,magic:20,essence:20,open:20),
+            new AramItem(31,"Liandry's Torment",3000,11,3,magic:19,essence:19,hp:300),
+            new AramItem(32,"Rylai's Crystal Scepter",2600,2,3,magic:14,essence:14,hp:350),
+            new AramItem(33,"Shadowflame",3200,11,2,magic:22,essence:22,finish:22),
+            new AramItem(34,"Archangel's Staff",2900,15,7,magic:17,essence:17,mana:360,aid:8),
+            new AramItem(35,"Malignance",2700,15,7,magic:15,essence:15,mana:200,ult:32),
+            new AramItem(36,"Nashor's Tooth",3000,15,6,magic:15,essence:15,auto:15),
+
+            // Tank (37-46).
+            new AramItem(37,"Sunfire Aegis",2700,12,13,hp:380,ward:16,spell:8),
+            new AramItem(38,"Thornmail",2450,3,13,hp:220,ward:24),
+            new AramItem(39,"Warmog's Armor",3000,12,3,hp:820,aid:10),
+            new AramItem(40,"Heartsteel",3000,12,4,hp:600,ward:7,open:15),
+            new AramItem(41,"Randuin's Omen",2700,3,4,hp:360,ward:17),
+            new AramItem(42,"Force of Nature",2800,12,5,hp:380,ward:20),
+            new AramItem(43,"Spirit Visage",2900,3,5,hp:400,ward:12,aid:22),
+            new AramItem(44,"Frozen Heart",2500,4,7,ward:20,mana:300),
+            new AramItem(45,"Jak'Sho, The Protean",3200,13,5,hp:200,ward:28),
+            new AramItem(46,"Iceborn Gauntlet",2600,13,7,ward:16,mana:200,auto:10),
+
+            // Support (47-56).
+            new AramItem(47,"Moonstone Renewer",2200,8,3,hp:200,aid:26),
+            new AramItem(48,"Redemption",2300,8,12,hp:300,aid:20,ult:15),
+            new AramItem(49,"Mikael's Blessing",2300,8,5,ward:10,aid:22),
+            new AramItem(50,"Locket of the Iron Solari",2200,5,4,ward:18,aid:15),
+            new AramItem(51,"Ardent Censer",2300,8,2,magic:10,essence:10,aid:22),
+            new AramItem(52,"Staff of Flowing Water",2300,8,15,magic:13,essence:13,aid:18),
+            new AramItem(53,"Knight's Vow",2300,3,13,hp:300,ward:12,aid:12),
+            new AramItem(54,"Zeke's Convergence",2200,4,7,ward:12,mana:200,auto:10),
+            new AramItem(55,"Shurelya's Battlesong",2200,8,7,mana:250,aid:18,spell:8),
+            new AramItem(56,"Echoes of Helia",2300,8,9,phys:5,drain:9,aid:18),
+
+            // Boots (57-62). Only one pair fits in the inventory; upgrades consume Boots.
+            new AramItem(57,"Boots",300,haste:8),
+            new AramItem(58,"Berserker's Greaves",1100,57,6,haste:12,auto:12),
+            new AramItem(59,"Plated Steelcaps",1100,57,4,haste:12,ward:12),
+            new AramItem(60,"Mercury's Treads",1250,57,5,haste:12,ward:9,hp:120),
+            new AramItem(61,"Sorcerer's Shoes",1100,57,2,haste:12,magic:9,essence:9),
+            new AramItem(62,"Ionian Boots of Lucidity",950,57,7,haste:12,mana:120,ult:15)
         };
+
+        // Shop classes: 0 basic, 1 attack, 2 mage, 3 tank, 4 support, 5 boots.
+        public static readonly string[] Classes={"Basic","Attack","Mage","Tank","Support","Boots"};
+        public static int Class(int id)=>id<=16?0:id<=26?1:id<=36?2:id<=46?3:id<=56?4:5;
     }
 
     public sealed class AramBuild

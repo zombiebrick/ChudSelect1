@@ -17,33 +17,36 @@ namespace ChudSelect.Frontend
         string query="",tipAction;
         static Font titleFont,bodyFont;
         static readonly string[] Tabs={"Recommended","All items","Item sets"};
-        static readonly string[] Filters={"All","Offense","Magic","Defense","Sustain","Utility","Boots"};
-        static readonly string[] SetTitles={"Siegebreaker","High priest","Front line"};
+        // Filter n>0 shows AramItems.Class n-1.
+        static readonly string[] Filters={"All","Basic","Attack","Mage","Tank","Support","Boots"};
+        static readonly string[] SetTitles={"Crit carry","Archmage","Juggernaut"};
         static readonly int[][] Sets={
-            new[]{41,25,35,27,28,21},new[]{40,22,23,29,31,33},new[]{38,24,32,27,21,34}
+            new[]{58,17,25,22,18,24},new[]{61,28,27,33,30,29},new[]{59,37,38,43,39,45}
         };
         static readonly int[][] Picks={
-            new[]{30,21,35},new[]{28,26,36},new[]{27,30,32},new[]{23,22,31},new[]{32,33,29},new[]{22,32,24}
+            new[]{17,25,23},new[]{21,19,24},new[]{26,24,31},new[]{28,27,34},new[]{21,33,43},new[]{27,29,31}
         };
         static int[] Recommended(string id)=>Picks[id=="rat"?0:id=="burger"?1:id=="pickle"?2:id=="crab"?3:id=="zombiebrick"?5:4];
         static string Hero(string id)=>id=="rat"?"Daniel":id=="burger"?"Ben":id=="pickle"?"Sloan":id=="crab"?"Kacper":id=="zombiebrick"?"The Kawaii Brickmancer":"Crickykaiser";
-        static string Purpose(AramItem t)=>t.Boots?"Move faster":t.Siege>0?"Break towers":t.Auto>0?"Basic attacks":t.Finish>0?"Finish weak enemies":
-            t.Ultimate>0?"Ultimate damage":t.Spell>0?"Ability damage":t.Open>0?"Opening burst":
-            t.Aid>=20?"Healing and shields":t.Health>0?"Survive fights":"Drain health";
+        static string Purpose(AramItem t)=>t.Boots?"Move faster":t.Siege>0?"Break towers":t.Drain>=8?"Lifesteal":t.Auto>=14?"Basic attacks":t.Finish>0?"Finish weak enemies":
+            t.Ultimate>0?"Ultimate damage":t.Open>0?"Opening burst":t.Magic>=20?"Raw ability power":t.Spell>0?"Ability damage":
+            t.Aid>=20?"Healing and shields":t.Ward>=15?"Armor up":t.Health>0?"Survive fights":"All-round power";
         Texture2D rose;
         readonly byte[] seenSlots=new byte[6];
         bool initialized;
         string trade;
         float messageUntil;
         GUIStyle style;
-        // Dark enchanted surfaces, burnished gold and a cool arcane accent. No green.
-        static readonly Color Gold=new Color32(240,198,116,255),Ivory=new Color32(255,245,226,255),
-            Teal=new Color32(132,188,255,255),Dim=new Color32(150,158,178,255),Line=new Color32(98,82,56,255),
-            Ink=new Color32(9,10,18,255),Blue=new Color32(18,19,32,255),Glow=new Color32(42,38,64,255),
-            Warn=new Color32(255,122,110,255);
+        // Bright hextech surfaces: sapphire panels, burnished gold trim and an
+        // azure accent. Kept light enough that icons and text read at a glance.
+        static readonly Color Gold=new Color32(255,214,128,255),Ivory=new Color32(255,248,232,255),
+            Teal=new Color32(140,210,255,255),Dim=new Color32(178,192,216,255),Line=new Color32(150,120,70,255),
+            Ink=new Color32(20,34,60,255),Blue=new Color32(30,52,88,255),Glow=new Color32(58,92,140,255),
+            Warn=new Color32(255,132,118,255),Sky=new Color32(44,82,132,255),Active=new Color32(96,72,26,255);
         static readonly Color Physical=new Color32(240,160,96,255),Arcane=new Color32(150,150,255,255),
-            Essence=new Color32(214,130,255,255),Guard=new Color32(150,196,232,255),Swift=new Color32(120,220,226,255);
-        static readonly string[] TierNames={"Component","Advanced","Legendary","Boots"};
+            Essence=new Color32(214,130,255,255),Guard=new Color32(150,196,232,255),Swift=new Color32(120,220,226,255),
+            Mend=new Color32(130,232,170,255);
+        static readonly string[] TierNames={"Basic","Advanced","Legendary","Boots"};
 
         public void Close() { if(Opening)return; Open=false; typing=false; submittedAt=-1; }
 
@@ -126,7 +129,9 @@ namespace ChudSelect.Frontend
         {
             active &= enabled;
             bool hot=enabled && Hover(r);
-            Frame(r,hot?Ivory:active?Gold:Line,hot?Glow:active?(Color)new Color32(17,83,80,255):Blue);
+            Frame(r,hot?Ivory:active?Gold:Line,hot?Glow:active?Active:Blue);
+            Textures();
+            Paint(new Rect(r.x+1,r.y+1,r.width-2,r.height*.55f),new Color(1,1,1,hot?.16f:.08f),fade);
             if(active || hot)Paint(new Rect(r.x+4,r.yMax-4,r.width-8,1),hot?Ivory:Gold);
             var captionBox=r;
             captionBox.y-=1;
@@ -157,11 +162,18 @@ namespace ChudSelect.Frontend
                 GUI.color=saved;
                 return;
             }
-            Paint(new Rect(0,0,w,h),new Color(.01f,.012f,.03f,.72f));
+            Textures();
+            Paint(new Rect(0,0,w,h),new Color(.02f,.05f,.1f,.5f));
             var panel=new Rect(Mathf.Round((w-1100)/2),Mathf.Round((h-624)/2),1100,624);
+            Paint(new Rect(panel.x-90,panel.y-90,panel.width+180,panel.height+180),new Color(.35f,.6f,1,.22f),soft);
             GUI.BeginGroup(panel);
             Frame(new Rect(0,0,1100,624),Gold,Ink);
-            Paint(new Rect(5,5,1090,64),new Color(.07f,.19f,.22f,.51f));
+            // Sky gradient from the header down, a soft centre bloom and drifting motes.
+            Paint(new Rect(1,1,1098,622),new Color(Sky.r,Sky.g,Sky.b,.95f),fade);
+            Paint(new Rect(150,40,800,560),new Color(.55f,.75f,1,.12f),soft);
+            Motes(new Rect(0,0,1100,624),Gold,.35f);
+            Paint(new Rect(5,5,1090,64),new Color(.55f,.4f,.12f,.32f));
+            Paint(new Rect(5,5,1090,64),new Color(1,.85f,.5f,.18f),fade);
             RatHud.Stamp(1,13,4,62,62,Blue);
             RatHud.Stamp(2,13,4,62,62,Gold);
             if(vows)AugmentIcon(new Rect(25,16,38,38),p.Augments.Owned(Math.Max(0,p.Augments.Count-1)));
@@ -182,34 +194,41 @@ namespace ChudSelect.Frontend
             GUI.color=saved;
         }
 
-        static Texture2D atlas,boots;
+        static Texture2D atlas;
         static bool checkedAtlas;
+        // Original painted icons from Authoring/AramItems/Icons.py, 8 x 8 cells, item 1 top left.
         public static void Icon(Rect rect,int id)
         {
             if(id<1 || id>=AramItems.All.Length || Event.current.type!=EventType.Repaint)return;
             if(!checkedAtlas)
             {
-                atlas=ParishAssets.ItemPhotos();
-                boots=Resources.Load<Texture2D>("Aram/ItemBoots");
+                atlas=ParishAssets.ItemIcons();
                 checkedAtlas=true;
             }
-            if(id>36)
-            {
-                // Painted by Authoring/AramItems/Boots.py, four columns by two rows.
-                if(!boots)return;
-                int cell=id-37;
-                var keep=GUI.color;
-                GUI.color=Color.white;
-                GUI.DrawTextureWithTexCoords(rect,boots,new Rect(cell%4/4f,1-(cell/4+1)/2f,.25f,.5f));
-                GUI.color=keep;
-                return;
-            }
             if(!atlas)return;
-            int col=(id-1)%6,row=(id-1)/6;
+            int col=(id-1)%8,row=(id-1)/8;
             var saved=GUI.color;
             GUI.color=Color.white;
-            GUI.DrawTextureWithTexCoords(rect,atlas,new Rect((col+.02f)/6,(5-row+.02f)/6,.96f/6,.96f/6));
+            GUI.DrawTextureWithTexCoords(rect,atlas,new Rect(col/8f,1-(row+1)/8f,1/8f,1/8f));
             GUI.color=saved;
+        }
+
+        // Slow golden motes rising through a panel.
+        void Motes(Rect area,Color tint,float strength)
+        {
+            if(Event.current.type!=EventType.Repaint)return;
+            Textures();
+            for(int i=0;i<22;i++)
+            {
+                float seed=i*12.9898f;
+                float fx=Mathf.Repeat(Mathf.Sin(seed)*43758.55f,1);
+                float speed=.025f+.03f*Mathf.Repeat(seed*.37f,1);
+                float fy=1-Mathf.Repeat(Time.unscaledTime*speed+fx*3.1f,1);
+                float x=area.x+fx*area.width+Mathf.Sin(Time.unscaledTime*.7f+i)*12,y=area.y+fy*area.height;
+                float size=10+8*Mathf.Repeat(seed*.13f,1);
+                float a=strength*Mathf.Sin(fy*Mathf.PI);
+                Paint(new Rect(x-size/2,y-size/2,size,size),new Color(tint.r,tint.g,tint.b,a),soft);
+            }
         }
 
         int consumed;
@@ -220,15 +239,21 @@ namespace ChudSelect.Frontend
             foreach(int child in AramItems.All[id].Parts)MarkParts(b,child);
         }
 
-        static int Group(int id)=>id<=8 || id==37?0:id<=20 || id>=38?1:2;
-        static int Tier(int id)=>id>=37?3:Group(id);
+        static int Tier(int id)=>AramItems.All[id].Boots?3:AramItems.All[id].Parts.Length==0?0:2;
         static Color TierColor(int id)=>Tier(id)==2?Gold:Tier(id)==1?Arcane:Tier(id)==3?Swift:Dim;
         static Color Accent(AramItem item)
         {
-            if(item.Boots)return Swift;
-            if(item.Essence>0)return Essence;
-            if(item.Magic+item.Mana>0)return Arcane;
+            switch(AramItems.Class(item.Id))
+            {
+                case 1:return Physical;
+                case 2:return Essence;
+                case 3:return Guard;
+                case 4:return Mend;
+                case 5:return Swift;
+            }
+            if(item.Magic>0)return Arcane;
             if(item.Physical>0 || item.Auto>0)return Physical;
+            if(item.Aid>0)return Mend;
             return Guard;
         }
 
@@ -266,14 +291,12 @@ namespace ChudSelect.Frontend
         {
             var accent=Accent(AramItems.All[id]);
             var tier=TierColor(id);
-            Paint(new Rect(r.x-1,r.y-1,r.width+2,r.height+2),new Color(0,0,0,.8f));
-            Frame(r,focus?Ivory:Color.Lerp(Line,tier,.55f),Ink);
-            Paint(new Rect(r.x+2,r.y+2,r.width-4,r.height-4),new Color(accent.r*.22f,accent.g*.22f,accent.b*.28f));
-            if(focus)
-            {
-                Textures();
-                Paint(new Rect(r.x-r.width*.3f,r.y-r.height*.3f,r.width*1.6f,r.height*1.6f),new Color(tier.r,tier.g,tier.b,.25f),soft);
-            }
+            Textures();
+            if(focus)Paint(new Rect(r.x-r.width*.35f,r.y-r.height*.35f,r.width*1.7f,r.height*1.7f),new Color(tier.r,tier.g,tier.b,.45f),soft);
+            Paint(new Rect(r.x-1,r.y-1,r.width+2,r.height+2),new Color(0,0,0,.6f));
+            Frame(r,focus?Ivory:Color.Lerp(Line,tier,.7f),Ink);
+            Paint(new Rect(r.x+2,r.y+2,r.width-4,r.height-4),new Color(accent.r*.42f,accent.g*.42f,accent.b*.5f));
+            Paint(new Rect(r.x+2,r.y+2,r.width-4,r.height-4),new Color(accent.r,accent.g,accent.b,.35f),fade);
             Icon(new Rect(r.x+3,r.y+3,r.width-6,r.height-6),id);
             Paint(new Rect(r.x+2,r.y+2,r.width-4,1),new Color(tier.r,tier.g,tier.b,focus?.9f:.5f));
             if(Tier(id)==2)Corners(new Rect(r.x+2,r.y+2,r.width-4,r.height-4),focus?Ivory:Gold,Mathf.Max(5,Mathf.RoundToInt(r.width*.14f)));
@@ -421,12 +444,12 @@ namespace ChudSelect.Frontend
         {
             var b=p.Build;
             Label(new Rect(23,129,630,33),"Recommended for "+Hero(p.Champion),21,Ivory,true);
-            string focus=p.Champion=="zombiebrick"?"Magic for damage. Buy defence to survive between recalls.":
-                p.Champion=="crab"?"Build magic for attacks and spells. Essence also boosts C.":
-                p.Champion=="kaiser"?"Physical attacks and Q. Essence strengthens C and R.":
-                p.Champion=="burger"?"Physical Tommy gun and heavy rounds. Magic for Q, C and burns.":
-                p.Champion=="pickle"?"Physical attacks. Mix physical and essence for abilities.":
-                "Physical attacks, Q and E. Essence strengthens R.";
+            string focus=p.Champion=="zombiebrick"?"Ability power for damage. Buy armor to survive between recalls.":
+                p.Champion=="crab"?"Ability power for attacks and spells. Mana items keep the ink flowing.":
+                p.Champion=="kaiser"?"Attack damage for basics and Q. Ability power strengthens C and R.":
+                p.Champion=="burger"?"Attack damage for the Tommy gun. Hybrid items help Q, C and burns.":
+                p.Champion=="pickle"?"Attack damage for basics. Ability power helps the abilities.":
+                "Attack damage for basics, Q and E. Ability power strengthens R.";
             Label(new Rect(23,162,631,25),focus,15,Dim);
             for(int i=0;i<3;i++)
             {
@@ -454,23 +477,18 @@ namespace ChudSelect.Frontend
                 t.Description.IndexOf(query,StringComparison.OrdinalIgnoreCase)<0)return false;
             switch(filter)
             {
-                case 1:return t.Physical+t.Auto+t.Siege+t.Finish+t.Open>0;
-                case 2:return t.Magic+t.Essence>0;
-                case 3:return t.Ward+t.Health>0;
-                case 4:return t.Drain+t.Aid>0;
-                case 5:return t.Mana+t.Spell+t.Ultimate+t.Siege>0;
-                case 6:return t.Boots;
-                default:return true;
+                case 0:return true;
+                default:return AramItems.Class(t.Id)==filter-1;
             }
         }
 
-        void SmallItem(AramBuild b,int id,float x,float y,float size)
+        void SmallItem(AramBuild b,int id,float x,float y,float size,int text=13)
         {
-            var r=new Rect(x,y,size,size+20);
+            var r=new Rect(x,y,size,size+(text<13?14:20));
             Art(new Rect(x,y,size,size),id,id==selected || Hover(r));
             int cost=b.Price(id);
             if(b.Owns(id))Held(new Rect(x,y,size,size));
-            Center(new Rect(x-3,y+size,size+6,20),Cost(b,id),13,b.Owns(id)?Teal:cost>=0 && cost<=b.Gold?Gold:Dim);
+            Center(new Rect(x-8,y+size,size+16,text<13?14:20),Cost(b,id),text,b.Owns(id)?Teal:cost>=0 && cost<=b.Gold?Gold:Dim);
             if(Inspect(r,id))selected=id;
         }
 
@@ -519,11 +537,17 @@ namespace ChudSelect.Frontend
             for(int i=0;i<Filters.Length;i++)
                 if(Filter(new Rect(21+i*78,130,75,32),Filters[i],filter==i))filter=i;
             if(Filter(new Rect(568,130,91,32),"Affordable",affordable))affordable=!affordable;
+            int total=0;
+            foreach(var t in AramItems.All)if(t.Id!=0 && Match(t,b))total++;
+            // Nine large tiles per row, or a compact twelve-column grid for the full list.
+            bool compact=total>36;
+            int columns=compact?12:9;
+            float stepX=compact?53:71,stepY=compact?51:77,size=compact?36:50;
             int n=0;
             foreach(var t in AramItems.All)
             {
                 if(t.Id==0 || !Match(t,b))continue;
-                SmallItem(b,t.Id,31+(n%9)*71,172+(n/9)*77,50);
+                SmallItem(b,t.Id,compact?30+(n%columns)*stepX:31+(n%columns)*stepX,170+(n/columns)*stepY,size,compact?11:13);
                 n++;
             }
             if(n==0)
@@ -540,7 +564,7 @@ namespace ChudSelect.Frontend
                 float y=141+110*i;
                 Frame(new Rect(22,y,636,101),Line,Blue);
                 Label(new Rect(35,y+13,160,42),SetTitles[i],19,Gold,true);
-                Label(new Rect(35,y+54,155,27),i==0?"Towers and damage":i==1?"Magic and essence":"Health and ward",14,Dim);
+                Label(new Rect(35,y+54,155,27),i==0?"Crits and lifesteal":i==1?"Ability power":"Health and armor",14,Dim);
                 for(int j=0;j<6;j++)SmallItem(b,Sets[i][j],201+75*j,y+11,56);
             }
         }
@@ -600,21 +624,26 @@ namespace ChudSelect.Frontend
             const float mid=881;
             Frame(new Rect(684,83,394,516),Line,Ink);
             Corners(new Rect(688,87,386,508),Gold,14);
-            bool relic=Group(item.Id)==2;
+            bool relic=Tier(item.Id)==2;
             if(!relic)
             {
                 Label(new Rect(702,95,122,58),"Builds into",17,Gold,true);
                 int count=0;
                 foreach(var t in AramItems.All)
                     if(Array.IndexOf(t.Parts,item.Id)>=0)count++;
-                float x=808,size=Mathf.Min(49,250f/Math.Max(1,count)-4);
+                // One row of large icons, or two rows of smaller ones for popular parts.
+                int perRow=count<=5?Math.Max(1,count):(count+1)/2;
+                float size=count<=5?46:Mathf.Min(32,250f/perRow-4);
+                int n=0;
                 foreach(var t in AramItems.All)
                 {
                     if(Array.IndexOf(t.Parts,item.Id)<0)continue;
-                    var r=new Rect(x,124-size/2,size,size);
+                    float x=808+(n%perRow)*(size+4);
+                    float y=count<=5?124-size/2:94+(n/perRow)*(size+4);
+                    var r=new Rect(x,y,size,size);
                     Art(r,t.Id,Hover(r));
                     if(Inspect(r,t.Id,"View upgrade"))selected=t.Id;
-                    x+=size+4;
+                    n++;
                 }
                 Rule(705,165,352);
             }

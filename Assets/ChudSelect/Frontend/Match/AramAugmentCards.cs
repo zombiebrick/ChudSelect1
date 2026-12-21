@@ -15,10 +15,12 @@ namespace ChudSelect.Frontend
         AramCard flourish;
         float alpha=1;
 
-        static readonly Color SilverEdge=new Color32(206,222,240,255),SilverDeep=new Color32(64,80,104,255),SilverGlow=new Color32(140,192,255,255);
-        static readonly Color GoldEdge=new Color32(250,212,124,255),GoldDeep=new Color32(120,70,18,255),GoldGlow=new Color32(255,168,58,255);
-        static readonly Color PrismEdge=new Color32(206,170,255,255),PrismDeep=new Color32(56,26,104,255),PrismGlow=new Color32(150,110,255,255);
-        static readonly Color CardInk=new Color32(9,10,18,255),CardPanel=new Color32(17,18,31,255);
+        // Bright, saturated rarity bodies: steel blue silver, warm amber gold and violet prismatic.
+        static readonly Color SilverEdge=new Color32(226,240,255,255),SilverDeep=new Color32(104,140,190,255),SilverGlow=new Color32(150,210,255,255);
+        static readonly Color GoldEdge=new Color32(255,222,140,255),GoldDeep=new Color32(196,124,34,255),GoldGlow=new Color32(255,184,70,255);
+        static readonly Color PrismEdge=new Color32(226,196,255,255),PrismDeep=new Color32(140,72,226,255),PrismGlow=new Color32(190,120,255,255);
+        static readonly Color CardInk=new Color32(30,40,66,255),CardPanel=new Color32(24,30,52,255);
+        static Color RarityBody(AugmentRarity r)=>r==AugmentRarity.Prismatic?new Color32(62,30,118,255):r==AugmentRarity.Gold?new Color32(92,52,16,255):new Color32(38,56,88,255);
 
         public static Color RarityColor(AugmentRarity r)=>r==AugmentRarity.Prismatic?PrismEdge:r==AugmentRarity.Gold?GoldEdge:SilverEdge;
         static Color RarityDeep(AugmentRarity r)=>r==AugmentRarity.Prismatic?PrismDeep:r==AugmentRarity.Gold?GoldDeep:SilverDeep;
@@ -153,6 +155,58 @@ namespace ChudSelect.Frontend
             Wash(new Rect(at.x-2,at.y-2,4,4),Color.white);
         }
 
+        // Moving rainbow bands across prismatic cards, like a holographic foil.
+        void Holo(Rect r)
+        {
+            GUI.BeginGroup(r);
+            var saved=GUI.matrix;
+            GUIUtility.RotateAroundPivot(-24,new Vector2(r.width/2,r.height/2));
+            for(int i=0;i<6;i++)
+            {
+                float x=Repeat(Time.unscaledTime*40+i*r.width/3,r.width*2)-r.width/2;
+                Wash(new Rect(x-30,-r.height*.3f,60,r.height*1.6f),Spectrum(i*.17f)*new Color(1,1,1,.2f),soft);
+            }
+            GUI.matrix=saved;
+            GUI.EndGroup();
+        }
+
+        // Face-down side shown during the flip: rarity body, big crest and rays.
+        void CardBack(Rect r,AugmentRarity rarity)
+        {
+            var body=RarityBody(rarity);var deep=RarityDeep(rarity);var glow=RarityGlow(rarity);
+            Wash(new Rect(r.x+6,r.y+12,r.width,r.height),new Color(0,0,0,.4f));
+            Wash(r,body);
+            Wash(new Rect(r.x,r.y,r.width,r.height),new Color(deep.r,deep.g,deep.b,1),fade);
+            var saved=GUI.matrix;
+            GUIUtility.RotateAroundPivot(Time.unscaledTime*20,r.center);
+            Wash(new Rect(r.center.x-200,r.center.y-200,400,400),new Color(glow.r,glow.g,glow.b,.7f),rays);
+            GUI.matrix=saved;
+            Halo(new Rect(r.center.x-110,r.center.y-110,220,220),Color.Lerp(glow,Color.white,.4f),.9f);
+            Gem(r.center.x,r.center.y,64,Edge(rarity,0),true);
+            Label(new Rect(r.x,r.center.y+56,r.width,30),rarity.ToString().ToUpperInvariant(),18,Color.white*new Color(1,1,1,alpha),true,TextAnchor.MiddleCenter);
+            Bevel(r,rarity,false);
+        }
+
+        // Rarity-coloured sparks drifting up behind the cards.
+        void Sparkles(float w,float h,AugmentRarity rarity)
+        {
+            if(Event.current.type!=EventType.Repaint)return;
+            var glow=RarityGlow(rarity);
+            for(int i=0;i<40;i++)
+            {
+                float seed=i*7.137f;
+                float fx=Repeat(Sin(seed)*9631.7f,1);
+                float speed=.05f+.07f*Repeat(seed*.29f,1);
+                float fy=1-Repeat(Time.unscaledTime*speed+fx*5.3f,1);
+                float x=fx*w+Sin(Time.unscaledTime*.8f+i)*18,y=fy*h;
+                float size=8+16*Repeat(seed*.17f,1);
+                Color c=rarity==AugmentRarity.Prismatic?Spectrum(fx):Color.Lerp(glow,Color.white,.3f);
+                c.a=.75f*Sin(fy*PI)*alpha;
+                Paint(new Rect(x-size/2,y-size/2,size,size),c,soft);
+                Paint(new Rect(x-1,y-1,2,2),new Color(1,1,1,c.a));
+            }
+        }
+
         static string RoundTitle(int round)=>round==0?"Opening blessing":"Blessing "+(round+1)+" of "+AramAugments.Slots;
 
         void AugmentCard(Rect r,AramCard card,bool hot,float lift,bool chosen,float sincePick)
@@ -164,11 +218,16 @@ namespace ChudSelect.Frontend
             float aura=(rarity==AugmentRarity.Prismatic?.55f+.2f*pulse:rarity==AugmentRarity.Gold?.42f:.22f)+(hot?.25f:0);
             Halo(new Rect(r.x-70,r.y-70,r.width+140,r.height+140),rarity==AugmentRarity.Prismatic?Spectrum(.1f):glow,aura);
             // Drop shadow and body.
-            Wash(new Rect(r.x+6,r.y+12,r.width,r.height),new Color(0,0,0,.55f));
-            Wash(r,CardInk);
+            Wash(new Rect(r.x+6,r.y+12,r.width,r.height),new Color(0,0,0,.4f));
+            var body=RarityBody(rarity);
+            Wash(r,body);
             var deep=RarityDeep(rarity);
-            Wash(new Rect(r.x,r.y,r.width,r.height*.62f),new Color(deep.r,deep.g,deep.b,.85f),fade);
-            Wash(new Rect(r.x,r.y+r.height*.45f,r.width,r.height*.55f),new Color(CardPanel.r,CardPanel.g,CardPanel.b,.9f));
+            // Bright top half fading into the body, a glowing art window and a lighter text panel.
+            Wash(new Rect(r.x,r.y,r.width,r.height*.62f),new Color(deep.r,deep.g,deep.b,1),fade);
+            Halo(new Rect(r.x-20,r.y-10,r.width+40,r.height*.62f),Color.Lerp(glow,Color.white,.35f),.55f);
+            if(rarity==AugmentRarity.Prismatic)Holo(r);
+            Wash(new Rect(r.x+8,r.y+r.height*.47f,r.width-16,r.height*.53f-8),new Color(body.r*.7f,body.g*.7f,body.b*.75f,.82f));
+            Wash(new Rect(r.x+8,r.y+r.height*.47f,r.width-16,2),new Color(edge.r,edge.g,edge.b,.8f));
             float cx=r.center.x;
 
             // Rarity ribbon.
@@ -180,12 +239,11 @@ namespace ChudSelect.Frontend
             // Emblem with burst rays.
             float iconSize=126+(hot?8:0);
             Rect icon=new Rect(cx-iconSize/2,r.y+44-lift*.2f,iconSize,iconSize);
-            if(rarity!=AugmentRarity.Silver || hot)
             {
                 var saved=GUI.matrix;
                 GUIUtility.RotateAroundPivot(Time.unscaledTime*(rarity==AugmentRarity.Prismatic?14:6),icon.center);
                 Color ray=rarity==AugmentRarity.Prismatic?Spectrum(.4f):glow;
-                ray.a=(rarity==AugmentRarity.Prismatic?.75f:.45f)+(hot?.2f:0);
+                ray.a=(rarity==AugmentRarity.Prismatic?.85f:rarity==AugmentRarity.Gold?.65f:.45f)+(hot?.2f:0);
                 Wash(new Rect(icon.x-60,icon.y-60,icon.width+120,icon.height+120),ray,rays);
                 GUI.matrix=saved;
             }
@@ -207,20 +265,20 @@ namespace ChudSelect.Frontend
             y+=30;
             Ornament(r.x+28,y,r.width-56,Edge(rarity,.5f));
             y+=9;
-            Label(new Rect(r.x+20,y,r.width-40,86),card.Description,14,new Color(.86f,.88f,.93f,alpha),false,TextAnchor.UpperCenter);
+            Label(new Rect(r.x+20,y,r.width-40,86),card.Description,14,new Color(.97f,.97f,1,alpha),false,TextAnchor.UpperCenter);
             y+=88;
             // Numeric highlights.
             int n=Math.Min(3,card.Stats.Length);
             for(int i=0;i<n;i++)
             {
                 Rect chip=new Rect(r.x+22,y+i*24,r.width-44,21);
-                Wash(chip,new Color(edge.r*.16f,edge.g*.16f,edge.b*.2f,.95f));
+                Wash(chip,new Color(edge.r*.32f,edge.g*.32f,edge.b*.38f,.95f));
                 Wash(new Rect(chip.x,chip.y,2,chip.height),Edge(rarity,.15f*i));
                 Label(new Rect(chip.x+10,chip.y,chip.width-14,chip.height),card.Stats[i],13,new Color(edge.r,edge.g,edge.b,alpha),true,TextAnchor.MiddleLeft);
             }
-            Label(new Rect(r.x+16,r.yMax-34,r.width-32,24),card.Flavor,12,new Color(.6f,.62f,.7f,.9f*alpha),false,TextAnchor.MiddleCenter);
+            Label(new Rect(r.x+16,r.yMax-34,r.width-32,24),card.Flavor,12,new Color(.82f,.84f,.92f,.95f*alpha),false,TextAnchor.MiddleCenter);
 
-            if(rarity!=AugmentRarity.Silver)Sheen(r,r.x*.003f,rarity==AugmentRarity.Prismatic?.18f:.12f);
+            Sheen(r,r.x*.003f,rarity==AugmentRarity.Prismatic?.3f:rarity==AugmentRarity.Gold?.24f:.16f);
             Bevel(r,rarity,hot);
             if(rarity==AugmentRarity.Prismatic)
             {
@@ -258,13 +316,25 @@ namespace ChudSelect.Frontend
 
             // Backdrop: deep vignette and a rarity-coloured bloom behind the cards.
             alpha=Clamp01(age/.25f);
-            Wash(new Rect(0,0,w,h),new Color(.01f,.012f,.03f,Opening?.9f:.78f));
-            Halo(new Rect(w/2-620,h/2-380,1240,760),RarityGlow(rarity),.22f);
-            Wash(new Rect(0,0,w,120),new Color(0,0,0,.6f),fade);
+            var tint=RarityBody(rarity);
+            Wash(new Rect(0,0,w,h),new Color(tint.r*.55f,tint.g*.55f,tint.b*.6f,Opening?.88f:.72f));
+            Halo(new Rect(w/2-700,h/2-420,1400,840),RarityGlow(rarity),.5f);
+            Halo(new Rect(w/2-420,h/2-260,840,520),Color.Lerp(RarityGlow(rarity),Color.white,.4f),.3f);
+            {
+                var saved=GUI.matrix;
+                GUIUtility.RotateAroundPivot(Time.unscaledTime*4,new Vector2(w/2,h/2+30));
+                Color beam=rarity==AugmentRarity.Prismatic?Spectrum(.3f):RarityGlow(rarity);
+                beam.a=.28f;
+                Wash(new Rect(w/2-760,h/2+30-760,1520,1520),beam,rays);
+                GUI.matrix=saved;
+            }
+            Sparkles(w,h,rarity);
 
             // Header.
             alpha=Clamp01((age-.05f)/.3f);
-            Label(new Rect(0,20,w,40),"CHOOSE AN AUGMENT",30,new Color(1,.94f,.8f,alpha),true,TextAnchor.MiddleCenter);
+            Halo(new Rect(w/2-260,4,520,76),RarityGlow(rarity),.6f*alpha);
+            Label(new Rect(2,22,w,40),"CHOOSE AN AUGMENT",32,new Color(0,0,0,.6f*alpha),true,TextAnchor.MiddleCenter);
+            Label(new Rect(0,20,w,40),"CHOOSE AN AUGMENT",32,new Color(1,.97f,.88f,alpha),true,TextAnchor.MiddleCenter);
             Ornament(w/2-210,66,420,Edge(rarity,0));
             string sub=RoundTitle(a.Count)+"   •   "+first.Tier+" round"+(Opening?"   •   Choose to leave the fountain":"");
             Label(new Rect(0,74,w,26),sub,15,Edge(rarity,.2f)*new Color(1,1,1,alpha),true,TextAnchor.MiddleCenter);
@@ -287,6 +357,9 @@ namespace ChudSelect.Frontend
                 if(card==null)continue;
                 float t=Clamp01((age-.18f-i*.11f)/.42f);
                 float enter=1-Pow(1-t,3);
+                // Each card lands face down, then flips over to reveal itself.
+                float flip=Clamp01((age-.45f-i*.16f)/.4f);
+                float turn=Abs(Cos(flip*PI));
                 bool hot=over==i && pickedSlot<0;
                 bool chosen=pickedSlot==i;
                 float hover=hot?SmoothStep(0,1,(Time.unscaledTime-hoverSince)/.15f):0;
@@ -294,11 +367,16 @@ namespace ChudSelect.Frontend
                 var rect=new Rect(left+i*(width+gap),top-lift+(1-enter)*0,width,height);
                 alpha=enter*(pickedSlot>=0 && !chosen?.35f:1);
                 var saved=GUI.matrix;
-                float scale=1+.05f*hover+(chosen?.06f:0);
-                if(Abs(scale-1)>.001f)GUIUtility.ScaleAroundPivot(new Vector2(scale,scale),rect.center);
-                AugmentCard(rect,card,hot,lift,chosen,Time.unscaledTime-flourishAt);
+                float scale=1+.06f*hover+(chosen?.06f:0);
+                GUIUtility.ScaleAroundPivot(new Vector2(scale*Max(.03f,turn),scale),rect.center);
+                if(flip<.5f)CardBack(rect,card.Rarity);
+                else
+                {
+                    if(flip<1)Halo(new Rect(rect.x-80,rect.y-80,rect.width+160,rect.height+160),Color.white,.8f*(1-flip));
+                    AugmentCard(rect,card,hot,lift,chosen,Time.unscaledTime-flourishAt);
+                }
                 GUI.matrix=saved;
-                if(enter>.6f && pickedSlot<0 && Press(new Rect(left+i*(width+gap),top-10,width,height+20)))
+                if(flip>=1 && pickedSlot<0 && Press(new Rect(left+i*(width+gap),top-10,width,height+20)))
                 {
                     if(submittedAt<0 || Time.unscaledTime>=retryAt)
                     {
@@ -321,7 +399,7 @@ namespace ChudSelect.Frontend
             }
             alpha=Clamp01((age-.6f)/.3f);
             string hint=Opening?"Click a card to choose.":"Click a card to choose   •   G or Esc to decide later";
-            Label(new Rect(0,top+height+14,w,24),hint,14,new Color(.62f,.66f,.76f,alpha),false,TextAnchor.MiddleCenter);
+            Label(new Rect(0,top+height+14,w,24),hint,14,new Color(.86f,.9f,1,alpha),false,TextAnchor.MiddleCenter);
             alpha=1;
             if(!Opening && over<0 && Event.current.type==EventType.MouseDown && Event.current.button==0)
             {

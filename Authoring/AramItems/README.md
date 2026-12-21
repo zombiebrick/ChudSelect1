@@ -2,13 +2,19 @@
 
 Run `./Authoring/AramItems/Check.ps1` from the project root to compile the item rules and fixtures under Unity's bundled Mono. This standalone test does not launch Unity.
 
-Six pockets can each hold a different item. The first eight entries are ingredients, 9–20 are intermediate goods and 21–36 are relics and 37–41 are boots. Buy any entry outright or work up its recipe. The price includes a 100% credit for each owned part consumed, even if the intermediate is missing. For example, the Mace of the Eighth Son costs 2450. A Brine Blade, Sesame Plate and Onion Cloak bring it down to 800. An extra Greasy Cleaver stays in the inventory because the owned Brine Blade already covers it. The merchant pays back 70% on sale.
+Six pockets can each hold a different item. The shop is a parody: it uses well-known League of Legends item names with slimmed-down stats on this game's channels. Items 1–16 are basic components, 17–26 attack damage, 27–36 ability power, 37–46 tank, 47–56 support (ten finished items per class) and 57–62 boots. `AramItems.Class(id)` returns that class and drives the shop filters. Every finished item is built from exactly two basic components. Buy any entry outright or work up its recipe. The price includes a 100% credit for each owned part consumed. The merchant pays back 70% on sale.
 
-The host checks shopping access before applying transactions. After a successful trade, apply the change in bonus health to both current and maximum HP. The build handles mana capacity changes. Snapshot slots hold item IDs with 0 for empty. Append new IDs and use matching builds. Recipe parents must precede their upgrades. Keep branches disjoint so all ingredients can coexist in unique slots.
+Ability power items raise magic and essence by the same amount, so every champion's ability mix scales the same way. Ward is shown as armor in descriptions.
+
+The host checks shopping access before applying transactions. After a successful trade, apply the change in bonus health to both current and maximum HP. The build handles mana capacity changes. Snapshot slots hold item IDs with 0 for empty. Both sides of a party must run the same table. Recipe parts must precede their upgrades and the table must stay at 64 entries or fewer (purchase plans use a 64-bit mask).
+
+## Icons
+
+`python3 Authoring/AramItems/Icons.py` paints all 62 icons into `Assets/ChudSelect/Frontend/Resources/Aram/ItemIcons.png` (8 x 8 cells of 128 px, item 1 top left). The icons are original vector paintings on class-coloured tiles. No Riot artwork is used or traced.
 
 ## Boots
 
-Items 37–41 are boots. Pilgrim's Sandals (300) give 8% movement speed and upgrade with one component into Warden's Greaves (ward), Bloodrunner Boots (leech), Spellstride Slippers (mana and magic) or Berserker's Treads (basic attacks), each 12% movement speed. Only one pair fits in the inventory: the quote refuses any boots while another pair is held outside the recipe. Equipment haste multiplies with augment haste and the total stays below +50%. Icons come from `python3 Authoring/AramItems/Boots.py`. `Stubs.cs` supplies `DamageKind` for the standalone harness.
+Items 57–62 are boots. Boots (300) give 8% movement speed and upgrade with one component into Berserker's Greaves, Plated Steelcaps, Mercury's Treads, Sorcerer's Shoes or Ionian Boots of Lucidity, each 12% movement speed. Only one pair fits in the inventory: the quote refuses any boots while another pair is held outside the recipe. Equipment haste multiplies with augment haste and the total stays below +50%. `Stubs.cs` supplies `DamageKind` for the standalone harness.
 
 ## Damage and sustain
 
@@ -24,4 +30,4 @@ The three power percentages scale shares of base damage. Add situational bonuses
 
 Burn uses magic regardless of source. Magic damage from gear, ammunition or a burning target costs no additional mana. Kacper starts at 350 mana and spends 35 / 40 / 65 / 90 on Q / E / C / R. Crickykaiser starts at 260 and spends 0 / 45 / 50 / 85. Both regenerate 2 plus 0.8% of maximum mana per second and refill on spawn. Other champions stay manaless. No basic attack costs mana.
 
-The component recipes, hybrid channels, costs and balance are new for this prototype. Some names come from the original Mayhem shop. Effects and prices have changed.
+Prices loosely follow League. Stats are simplified to this game's channels and are a first balance pass.

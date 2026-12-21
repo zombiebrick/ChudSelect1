@@ -474,18 +474,18 @@ namespace ChudSelect.Editor
                 if(frame==19)Shot("Sets");
                 if(frame==20)typeof(AramMarket).GetField("tab",Private).SetValue(market,0);
                 if(frame==21)Shot("Shop");
-                if(frame==22)typeof(AramMarket).GetField("selected",Private).SetValue(market,23);
+                if(frame==22)typeof(AramMarket).GetField("selected",Private).SetValue(market,28);
                 if(frame==24)Shot("Recipe");
                 if(frame==23)
                 {
                     var click=new Event{type=EventType.MouseDown,button=1,mousePosition=new Vector2(20,20)};
                     int gold=sim.Me.Build.Gold;
                     typeof(AramMarket).GetMethod("BuyPart",BindingFlags.Static|BindingFlags.NonPublic)
-                        .Invoke(null,new object[]{sim,new Rect(0,0,44,66),5,true,click});
-                    if(!sim.Me.Build.Owns(5) || !sim.Me.CanUndo || (int)typeof(AramMarket).GetField("selected",Private).GetValue(market)!=23 ||
-                        !sim.Request(3,0) || sim.Me.Build.Gold!=gold || sim.Me.Build.Owns(5))throw new System.Exception("Right click / undo");
+                        .Invoke(null,new object[]{sim,new Rect(0,0,44,66),7,true,click});
+                    if(!sim.Me.Build.Owns(7) || !sim.Me.CanUndo || (int)typeof(AramMarket).GetField("selected",Private).GetValue(market)!=28 ||
+                        !sim.Request(3,0) || sim.Me.Build.Gold!=gold || sim.Me.Build.Owns(7))throw new System.Exception("Right click / undo");
                     File.AppendAllText(Report," RightClickUndo");
-                    if(!sim.Request(4,23) || sim.Me.Build.Gold>=gold || !sim.Request(3,0) || sim.Me.Build.Gold!=gold)
+                    if(!sim.Request(4,28) || sim.Me.Build.Gold>=gold || !sim.Request(3,0) || sim.Me.Build.Gold!=gold)
                         throw new System.Exception("Quick basket");
                     File.AppendAllText(Report," BasketUndo");
                 }

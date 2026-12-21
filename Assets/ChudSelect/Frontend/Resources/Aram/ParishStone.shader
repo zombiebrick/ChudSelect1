@@ -96,70 +96,80 @@ Shader "ChudSelect/Aram/Parish"
                 }
                 if(_Kind==1)
                 {
-                    // Crooked courses of hand-set cobbles. Vary both ends of a stone
-                    // using shared joints so adjacent sets never overlap.
+                    // Whimsical woodland floor: painterly two-tone grass, a winding
+                    // packed-earth path, scattered wildflowers and soft glowing motes.
+                    // No cobbles. A river crosses the middle of the lane and splits it.
                     float lip=verge(p.z)-abs(p.x);
-                    bool kerb=p.z>0 && lip<.85 && lip>-.6;
-                    float2 bed=kerb?float2(lip+.6,p.z):p.xz;
-                    float2 size=kerb?float2(.725,.93):float2(.365,.246);
-                    float2 q=bed/size;
-                    float footprint=max(length(ddx(q)),length(ddy(q)));
-                    float detail=1-smoothstep(.24,.98,footprint);
-                    if(!kerb)
-                    {
-                        q+=.135*(grain.rb-.5)+.076*(pits.gr-.5);
-                        q.y+=.25*sin(.86*p.x+.39*p.z)+.055*sin(3.16*p.x);
-                        q.x+=floor(q.y)*.5+hashSet(float2(8,floor(q.y)))*.61;
-                    }
-                    float2 cell=floor(q);
-                    float jitter=kerb?0:.32;
-                    float left=jitter*hashSet(cell);
-                    if(frac(q.x)<left)cell.x-=1;
-                    left=jitter*hashSet(cell);
-                    float right=1+jitter*hashSet(cell+float2(1,0));
-                    float variation=hashSet(cell+float2(33,71));
-                    float warm=hashSet(cell+float2(17,11));
-                    float2 local=float2((q.x-cell.x-left)/(right-left),frac(q.y))-.5;
-                    float2 extent=float2((right-left)*size.x,size.y);
-                    float radius=kerb?.02:.047+.039*warm;
-                    float2 bevel=abs(local)*extent-.5*extent+radius;
-                    float edge=radius-length(max(bevel,0))-min(0,max(bevel.x,bevel.y));
-                    float seam=1-smoothstep(.001,.026+.009*variation,edge);
-                    float2 slope=normalize(max(.00001,bevel))*sign(local)*(1-smoothstep(.004,.06,edge));
-                    float2 tilt=(float2(warm,variation)-.5)*.22+local*.35+slope*.84;
-                    tilt=kerb?float2(-sign(p.x)*tilt.x,tilt.y)*.47:tilt;
-                    float3 cobble=lerp(float3(.105,.106,.121),float3(.256,.19,.13),warm);
-                    cobble*=lerp(.62,1.44,variation)*(1-.72*seam);
-                    c=lerp(float3(.137,.126,.113),cobble,detail)*(.54+.82*wear);
-                    if(kerb)c*=1.51;
-                    float radiusPlaza=length(p.xz);
-                    float needle=abs(sin(atan2(p.x,p.z+.0001)*8))*radiusPlaza;
-                    float brass=min(abs(radiusPlaza-8.1),abs(radiusPlaza-8.54));
-                    brass=min(brass,needle+max(0,abs(radiusPlaza-7.6)-.45));
-                    float inlay=1-smoothstep(.026,.067,brass);
-                    c=lerp(c,float3(.49,.27,.089)*(.34+wear),inlay*(1-seam*.45));
-                    // The encroaching carpet ends at the compass. On the town side
-                    // only damp joints, gutters and shaded corners have taken root.
-                    float wild=smoothstep(-.6,1.7,-p.z+3.2*(grain.g-.5));
-                    float damp=tide.b*.56+grain.g*.31+pits.g*.13;
-                    float vergeWet=1-smoothstep(.0,4.8,lip);
-                    float joint=lerp(.16,seam,detail);
-                    float moss=smoothstep(.59,.77,damp+.26*joint+.21*vergeWet+.094*wild-
-                        .10*(1-smoothstep(.0,4,abs(p.x))));
-                    moss*=lerp(saturate(.15+.8*joint+.58*vergeWet),1,wild);
-                    c=lerp(c,lerp(float3(.023,.043,.012),float3(.167,.226,.058),wear),moss);
-                    c*=.71+.29*smoothstep(.0,2.2,lip);
-                    tilt=tilt*detail*(1-.68*moss)+(grain.rg+pits.gb-1)*(.19+.32*moss);
-                    n=normalize(float3(tilt.x,1,tilt.y));
-                    spec=(.036+.22*smoothstep(.42,.65,tide.g)+.24*inlay)*(1-moss);
                     float2 moorUV=p.xz/38+.5;
                     float3 humus=SAMPLE_TEXTURE2D(_Moor,sampler_Patina,moorUV).rgb;
                     float2 bumps=LinearToSRGB(SAMPLE_TEXTURE2D(_Relief,sampler_Patina,moorUV).rgb).rg*2-1;
-                    float wood=wild*saturate(.48*moss+(1-smoothstep(-4,4,lip))*.83+
-                        smoothstep(8,56,-p.z)*smoothstep(.32,.68,damp)*.57);
-                    c=lerp(c,humus*float3(.72,1,.61),wood);
-                    n=normalize(n+wood*.65*float3(bumps.x,0,bumps.y));
+                    float3 broad=salt(p.xz*.031);
+                    float patch=broad.g*.6+grain.g*.4;
+                    float3 grass=lerp(float3(.13,.31,.06),float3(.27,.5,.09),smoothstep(.36,.66,patch));
+                    grass=lerp(grass,float3(.44,.62,.15),.65*smoothstep(.6,.82,pits.g*.5+tide.r*.5));
+                    float blades=salt(p.xz*2.3).r;
+                    float footprint=length(fwidth(p.xz*2.3));
+                    grass*=.84+.32*lerp(blades,.5,saturate(footprint*1.4));
+                    // Lush, darker moss toward the walls, a little humus where it is damp.
+                    float edgeMoss=1-smoothstep(0,3.5,lip);
+                    grass=lerp(grass,float3(.06,.2,.07),.55*edgeMoss);
+                    grass=lerp(grass,humus*float3(.62,.92,.5),.25*smoothstep(.55,.8,tide.b));
+                    // Winding path down the lane centre.
+                    float pathX=2.3*sin(p.z*.061)+1.1*sin(p.z*.17+1.3);
+                    float pathW=3.1+.8*sin(p.z*.11+.4)+.6*(grain.r-.5);
+                    float onPath=1-smoothstep(pathW-.8,pathW+.35,abs(p.x-pathX));
+                    float3 dirt=lerp(float3(.33,.22,.12),float3(.55,.41,.24),saturate(wear*.8+pits.r*.4));
+                    float2 pebbleCell=floor(p.xz*2.1);
+                    float2 pebbleAt=frac(p.xz*2.1)-.5-(float2(hashSet(pebbleCell),hashSet(pebbleCell+9))-.5)*.5;
+                    float pebble=(1-smoothstep(.08,.14,length(pebbleAt)))*step(.7,hashSet(pebbleCell+3));
+                    dirt=lerp(dirt,float3(.62,.58,.52),pebble*.8);
+                    float tuft=smoothstep(.55,.75,grain.g)*(1-smoothstep(.2,.9,onPath));
+                    c=lerp(grass,dirt,onPath*(1-tuft*.7));
+                    // Wildflowers: sparse hashed cells, pink, butter yellow and lavender.
+                    float2 flowerCell=floor(p.xz*1.7);
+                    float pick=hashSet(flowerCell+float2(5,13));
+                    float2 petalAt=frac(p.xz*1.7)-.5-(float2(hashSet(flowerCell+1),hashSet(flowerCell+2))-.5)*.55;
+                    float petals=1-smoothstep(.05+.025*sin(atan2(petalAt.y,petalAt.x)*5),.1,length(petalAt));
+                    float detail=1-smoothstep(.25,.9,length(fwidth(p.xz*1.7)));
+                    float bloom=step(.84,pick)*petals*(1-onPath)*detail;
+                    float3 flower=pick>.95?float3(1,.5,.72):pick>.9?float3(1,.86,.28):float3(.72,.6,1);
+                    flower=lerp(flower,float3(1,.95,.6),1-smoothstep(.0,.035,length(petalAt)));
+                    c=lerp(c,flower,bloom);
+                    glow+=bloom*flower*.06;
+                    // Floating firefly motes that pulse slowly above the grass.
+                    float2 moteCell=floor(p.xz*.45);
+                    float moteSeed=hashSet(moteCell+float2(21,4));
+                    float2 moteAt=frac(p.xz*.45)-.5-.3*float2(sin(_Time.y*.4+moteSeed*6.3),cos(_Time.y*.33+moteSeed*4.1));
+                    float mote=step(.88,moteSeed)*exp(-dot(moteAt,moteAt)*320)*(.6+.4*sin(_Time.y*2.1+moteSeed*30));
+                    glow+=mote*float3(.9,1,.45)*.9;
+                    float3 tiltN=float3(bumps.x,0,bumps.y)*(.35+.3*(1-onPath))+float3(grain.r-.5,0,pits.g-.5)*.25;
+                    n=normalize(float3(0,1,0)+tiltN);
+                    spec=.02+.05*onPath;
                     c*=1-.50*exp(-dot(p.xz-_Actor.xz,p.xz-_Actor.xz)*2.2)*saturate(1-_Actor.y);
+                    // The middle river. It meanders across the full lane width and splits it
+                    // into two halves. Sandy banks, bright turquoise water, foam and glints.
+                    float midChannel=p.z-(1.6*sin(p.x*.21)+.8*sin(p.x*.53+2));
+                    float midBank=3.5+.45*sin(p.x*.37+1)-abs(midChannel)+.3*(grain.r-.5);
+                    if(midBank>-1.3)
+                    {
+                        float sand=smoothstep(-1.3,-.2,midBank);
+                        c=lerp(c,lerp(float3(.66,.56,.36),float3(.8,.72,.5),wear),sand*.85);
+                        float wet=smoothstep(-.1,.2,midBank);
+                        float2 drift=float2(0,_Time.y*.35);
+                        float3 wave=salt((p.xz-drift.yx)*float2(.5,.2));
+                        float3 chop=salt((p.zx+drift*.7)*float2(.3,.9));
+                        float2 ripple=wave.rg+chop.gb-1;
+                        float depth=smoothstep(0,2.6,midBank);
+                        float3 water=lerp(float3(.14,.6,.62),float3(.03,.26,.38),depth);
+                        water*=1+.35*ripple.x;
+                        float froth=smoothstep(.6,.85,wave.r*.6+chop.g*.4)*(1-depth*.7);
+                        float shore=(1-smoothstep(0,.45,midBank))*wet;
+                        float glint=pow(saturate(wave.b*chop.r*2.1),9)*depth;
+                        c=lerp(c,water,wet);
+                        glow+=wet*(float3(.02,.09,.1)+froth*float3(.5,.75,.75)*.35+shore*float3(.5,.8,.8)*.4+glint*float3(1,1,.9)*1.6);
+                        n=normalize(lerp(n,float3(.3*ripple.x,1,.5*ripple.y),wet));
+                        spec=lerp(spec,.8,wet);
+                    }
                     // A shallow ford crosses the moss road below the nature nexus.
                     float channel=p.z+79-.46*sin(.45*p.x);
                     float bank=2.92+.39*sin(.78*p.x)-abs(channel)+.28*(grain.r-.5);

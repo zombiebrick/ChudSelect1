@@ -87,6 +87,30 @@ namespace ChudSelect.Editor
             return (float)Math.Sqrt((p.X-x)*(p.X-x)+(p.Z-z)*(p.Z-z));
         }
 
+        // Parody League shop: ten finished items per class, boots upgrade in place
+        // and ability power items raise every champion's ability damage.
+        static void AramShop(SharedBattle game)
+        {
+            if(!game.Lane)return;
+            var p=game.Me;
+            for(int role=1;role<5;role++)
+            {
+                int count=0;
+                for(int id=1;id<AramItems.All.Length;id++)if(AramItems.Class(id)==role)count++;
+                Require(count==10,"class "+role+" has "+count+" items");
+            }
+            Require(SharedBattle.Market(p),"spawn is not a shop");
+            p.Build.Gold=9000;
+            Require(game.Request(0,57) && p.Build.Owns(57) && p.Build.Haste==8,"boots");
+            Require(game.Request(0,61) && p.Build.Owns(61) && !p.Build.Owns(57) && p.Build.Haste==12,"boots upgrade");
+            float before=p.Build.Deal(100,2,1);
+            Require(game.Request(0,27) && p.Build.Owns(27),"Rabadon's Deathcap");
+            float after=p.Build.Deal(100,2,1);
+            // Daniel's and Ben's E are pure physical; every other kit's E scales with ability power.
+            bool physicalE=p.Champion=="rat" || p.Champion=="burger";
+            Require(physicalE?after>=before:after>before*1.1f,"ability power ignored "+before+" -> "+after);
+        }
+
         static void AugmentPace(SharedBattle game)
         {
             if(!game.Lane)return;
@@ -807,6 +831,7 @@ namespace ChudSelect.Editor
                 game.Step(1f/60,0,0,0,true,false,false,0,click:true);
                 Require(q.Stun>0,"third brick stun");
             },"zombiebrick");
+            Rule(report,"ARAM shop sells League-style items, boots and ability power",AramShop);
             Rule(report,"ARAM augments change pace and health on the host",AugmentPace);
             Rule(report,"ARAM augment blasts hit enemies only",AugmentBlast);
             Rule(report,"Q cast",Primary);

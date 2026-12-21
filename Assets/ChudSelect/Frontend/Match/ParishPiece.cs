@@ -43,6 +43,6 @@ namespace ChudSelect.Frontend
         }
         public static AudioClip Sound(string name)=>Resources.Load<AudioClip>("ParishFoley/"+name);
         public static Texture2D Hud(string champion)=>Resources.Load<Texture2D>("Aram/Hud/"+champion);
-        public static Texture2D ItemPhotos()=>Resources.Load<Texture2D>("Aram/ItemPhotos");
+        public static Texture2D ItemIcons()=>Resources.Load<Texture2D>("Aram/ItemIcons");
     }
 }

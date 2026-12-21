@@ -66,7 +66,7 @@ static partial class OnlineChecks
         var p=sim.Me;
         int card=p.Augments.Offer(p,1,0)?.Id??0;
         return !sim.Request(0,1) && !sim.Request(1,0,1) && !sim.Request(2,0,card) &&
-            !sim.Request(3,0) && !sim.Request(4,23) && Bare(p);
+            !sim.Request(3,0) && !sim.Request(4,28) && Bare(p);
     }
     static void Start(string mode,string h,string g)
     {

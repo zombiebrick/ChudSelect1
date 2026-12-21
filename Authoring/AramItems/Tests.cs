@@ -54,11 +54,11 @@ class Tests
             }
         }
         var full=Start("rat",1,2,3,4,5,6);
-        Check(!full.Buy(8) && full.Buy(9) && !full.Owns(1),"upgrade at capacity");
+        Check(!full.Buy(8) && full.Buy(21) && !full.Owns(1) && !full.Owns(6),"upgrade at capacity");
         Check(!full.Sell(-1) && !full.Sell(6) && !full.Buy(0) && !full.Buy(-1) && !full.Buy(256),"bounds");
-        var overlap=Start("rat",9,1,12);
-        Check(overlap.Buy(21) && overlap.Owns(1) && !overlap.Owns(9) && !overlap.Owns(12),"parent first");
-        foreach(string champ in new[]{"burger","rat","pickle","crab","kaiser"})
+        var pair=Start("rat",10,14,1);
+        Check(pair.Price(17)==3400-1900 && pair.Buy(17) && pair.Owns(1) && !pair.Owns(10) && !pair.Owns(14),"both parts consumed");
+        foreach(string champ in new[]{"burger","rat","pickle","crab","kaiser","zombiebrick"})
         {
             var b=Start(champ,5);
             Check(b.Cost(0)==0 && b.Cost(5)==0,"autos");
@@ -77,37 +77,49 @@ class Tests
             }
         }
         Near(Start("rat",1).Deal(100,5,1),106,"physical");
-        Near(Start("crab",2).Deal(100,1,1),107,"magic");
-        Near(Start("kaiser",3).Deal(100,4,1),108,"essence");
-        Near(Start("burger",2).Deal(100,1,1),103.5f,"hybrid");
-        Near(Start("pickle",3).Deal(100,1,1),102,"sword");
-        Near(Start("rat",25).Deal(100,0,1,true),162,"siege");
-        Near(Start("rat",26).Deal(100,0,.4f),115,"threshold");
-        Near(Start("rat",26).Deal(100,0,.39f),145,"execute");
-        Near(Start("rat",6).Take(106),100,"ward");
-        Near(Start("rat",7).Restore(100),3,"leech");
-        Near(Start("crab",3,8).Support(100),112,"support");
+        Near(Start("crab",2).Deal(100,1,1),106,"magic");
+        Near(Start("kaiser",2).Deal(100,4,1),106,"essence");
+        Near(Start("burger",2).Deal(100,1,1),103,"hybrid");
+        Near(Start("burger",21).Deal(100,1,1),115.5f,"hybrid ability");
+        Near(Start("pickle",2).Deal(100,1,1),101.5f,"sword");
+        Near(Start("rat",20).Deal(100,0,1,true),139,"siege");
+        Near(Start("rat",23).Deal(100,0,.4f),119,"threshold");
+        Near(Start("rat",23).Deal(100,0,.39f),141,"execute");
+        Near(Start("rat",22).Deal(100,0,.8f),150,"opener");
+        Near(Start("rat",4).Take(106),100,"ward");
+        Near(Start("rat",9).Restore(100),5,"leech");
+        Near(Start("rat",18,9).Restore(100),17,"leech stacks");
+        Near(Start("rat",18,25,9).Restore(100),25,"leech cap");
+        Near(Start("crab",2,8).Support(100),111,"support");
         Check(AramItems.All.Length<=64,"recipe mask capacity");
-        var walker=Start("rat",38);
-        Check(walker.Haste==12 && walker.Price(39)==-1 && walker.Price(37)==-1 && !walker.Buy(37),"one pair of boots");
-        var sandals=Start("rat",37);
-        Check(sandals.Haste==8 && sandals.Price(41)==750 && sandals.Buy(41) && sandals.Haste==12 && !sandals.Owns(37),"boots upgrade");
+        var walker=Start("rat",59);
+        Check(walker.Haste==12 && walker.Price(60)==-1 && walker.Price(57)==-1 && !walker.Buy(57),"one pair of boots");
+        var sandals=Start("rat",57);
+        Check(sandals.Haste==8 && sandals.Price(58)==800 && sandals.Buy(58) && sandals.Haste==12 && !sandals.Owns(57),"boots upgrade");
         var first=Start("rat");
         first.Gold=350;
-        Check(first.QuickBuy(16) && first.Owns(1),"Daniel prefers physical");
+        Check(first.QuickBuy(21) && first.Owns(1),"Daniel prefers attack damage");
         var caster=Start("crab");
         caster.Gold=350;
-        Check(caster.QuickBuy(16) && caster.Owns(2),"Kacper prefers magic");
-        var pinned=Start("rat",9);
+        Check(caster.QuickBuy(21) && caster.Owns(6),"Kacper prefers basic attacks over attack damage");
+        var pinned=Start("rat",14);
         pinned.Gold=500;
-        Check(pinned.QuickBuy(21) && !pinned.Owns(1) && !pinned.Owns(7) && pinned.Owns(9),"owned branch pruned");
-        var combine=Start("rat",1,7,2,3,5,8);
-        combine.Gold=550;
-        Check(combine.QuickBuy(21) && combine.Owns(9) && combine.Owns(6) && combine.Gold==0,"freed slot and exact credit");
-        Check(!combine.QuickBuy(-1) && !combine.QuickBuy(99) && !combine.QuickBuy(9),"quick bounds");
-        foreach(string champion in new[]{"rat","burger","crab","pickle","kaiser"})
+        Check(!pinned.QuickBuy(17) && pinned.Owns(14) && pinned.Gold==500,"owned part kept when nothing is affordable");
+        var combine=Start("rat",1,6,2,3,5,8);
+        combine.Gold=3333-650;
+        Check(combine.QuickBuy(21) && combine.Owns(21) && !combine.Owns(1) && !combine.Owns(6) && combine.Gold==0,"freed slots and exact credit");
+        Check(!combine.QuickBuy(-1) && !combine.QuickBuy(99) && !combine.QuickBuy(21),"quick bounds");
         for(int id=1;id<AramItems.All.Length;id++)
-        for(int gold=0;gold<=2600;gold+=50)
+        {
+            int role=AramItems.Class(id);
+            var item=AramItems.All[id];
+            Check(role==0?item.Parts.Length==0 && !item.Boots:role==5?item.Boots:item.Parts.Length==2 && item.Parts.All(p=>AramItems.Class(p)==0),"class "+id);
+        }
+        for(int role=1;role<5;role++)
+            Check(Enumerable.Range(1,AramItems.All.Length-1).Count(i=>AramItems.Class(i)==role)==10,"ten items per class "+role);
+        foreach(string champion in new[]{"rat","burger","crab","pickle","kaiser","zombiebrick"})
+        for(int id=1;id<AramItems.All.Length;id++)
+        for(int gold=0;gold<=3700;gold+=50)
         {
             var buyer=new AramBuild(champion){Gold=gold};
             var plan=buyer.QuickPlan(id);
