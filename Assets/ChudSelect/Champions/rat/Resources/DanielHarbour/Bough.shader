@@ -9,6 +9,7 @@ Shader "ChudSelect/Daniel/Bough"
         HLSLINCLUDE
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
         #include "Grove.hlsl"
+        #include "Assets/ChudSelect/Art/ArenaFinish.hlsl"
         TEXTURE2D(_BaseMap);
         SAMPLER(sampler_BaseMap);
         CBUFFER_START(UnityPerMaterial)
@@ -53,7 +54,7 @@ Shader "ChudSelect/Daniel/Bough"
                 clip(coverFade(p,_Actor.xyz+float3(0,1,0))-.48);
                 Light sun=GetMainLight(TransformWorldToShadowCoord(p));
                 half thru=pow(saturate(dot(sun.direction,normalize(p-_WorldSpaceCameraPos))),3);
-                half3 albedo=i.col*(.21+leaf.r*1.42)*(.56+.57*i.uv.y);
+                half3 albedo=arenaLeaf(i.col)*(.21+leaf.r*1.42)*(.56+.57*i.uv.y);
                 half3 fill=half3(.31,.39,.51)+sun.color*(.48+.49*thru)*sun.shadowAttenuation;
                 half3 lit=albedo*(fill+lantern(p,half3(0,1,0),_Lamp.xyz));
                 half3 tinted=horizon(p,lit,sun.direction);

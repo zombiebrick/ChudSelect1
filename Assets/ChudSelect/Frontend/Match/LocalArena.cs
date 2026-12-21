@@ -92,7 +92,7 @@ namespace ChudSelect.Frontend
                 previousCast=partner.Cast;
                 previousContact=partner.Hits;
             }
-            if(DrillTick==ContactAt-(Drill==1?DrillBiteTicks:Drill==2?MaceAutoContact:MaceQContact))
+            if(DrillTick==ContactAt-(Drill==1?DrillBiteTicks:Drill==2?MaceAutoTicks:MaceQContact))
                 partner.Controls(0,0,partner.BaseYaw,Drill==2,false,false,Drill==2?0:1,0,false);
             else partner.Controls(0,0,partner.BaseYaw,false,false,false,0,0,false);
             if(DrillTick==ContactAt+1)
@@ -299,17 +299,205 @@ namespace ChudSelect.Frontend
         // The two claws have independent HP pools. Each landing preserves the
         // plate state on that side, with a fresh shell only after mutation.
         public bool SecondClaw=>Trial==0 && FrenzyTick>0;
+        // Opening beats share the authoritative 60 Hz procession clock.
+        public const int RidgeShot=-402, FirstRise=-220, SecondRise=-116, CrownShot=-12;
+        public const int RiseStagger=10;
+        // Only the leading left wrist is moving alone. SecondRise is the
+        // outer crest of the paired lift, not a second camera cut.
+        public static int RisingSide(float tick)=>tick>=FirstRise && tick<FirstRise+RiseStagger?-1:0;
         public int MutationAge=>SecondClaw?HuntTick-FrenzyTick:-1;
-        public const int MutationTicks=360;
+        public const int MutationHandoff=720, MutationTicks=MutationHandoff+78, BellCrash=576,
+            HardenStart=252, HardenEnd=462, BellDrop=520, HammerWindup=110;
+        // Keep the authored jaw, eye and rupture keys in sync with the bell.
+        // The playable lead-in retains its original one-frame-per-tick clock.
+        public float MoltFrame
+        {
+            get
+            {
+                int age=MutationAge;
+                if(age<0)return -1;
+                if(age<=HardenStart)return age*44f/HardenStart;
+                if(age<=HardenEnd)return 44+(age-HardenStart)*32f/(HardenEnd-HardenStart);
+                if(age<=BellDrop)return 76+(age-HardenEnd)*2f/(BellDrop-HardenEnd);
+                if(age<=BellCrash)return 78+(age-BellDrop)*6f/(BellCrash-BellDrop);
+                if(age<=MutationHandoff)return 84+(age-BellCrash)*48f/(MutationHandoff-BellCrash);
+                return 132+age-MutationHandoff;
+            }
+        }
+        public bool MutationCinematic=>Mutating && MutationAge<MutationHandoff;
+        public bool MutationBreaksTower=>SecondClaw && (RuinTick[11]==0 || RuinTick[11]==FrenzyTick+BellCrash);
         public bool Mutating=>SecondClaw && MutationAge<MutationTicks;
         public const int ShellSections=8;
         public float PlateLength=>4f;
-        readonly float[] removed=new float[ShellSections];
-        float PlateCapacity=>160+Claw.MaxHp/40;
+        int reactionStart;
+        public const int ReactionTicks=240;
+        public bool SecondGreen=>reactionStart>0 && !SecondClaw;
+        public bool Reacting=>SecondGreen && HuntTick-reactionStart<ReactionTicks;
+        public int ReactionAge=>Reacting?HuntTick-reactionStart:-1;
+        public bool Cinematic=>Reacting || MutationCinematic;
+        int redSide=-1;
+        public int ActiveCell=>Side<0?0:1;
+        int ShellBank=>(SecondClaw?2:0)+ActiveCell;
+        readonly float[][] supports={new float[ShellSections],new float[ShellSections],new float[ShellSections],new float[ShellSections]};
+        float[] removed=>supports[ShellBank];
+        public float HandShellHealth(int side)
+        {
+            if(side==Side)return ShellHealth;
+            if(!party.IsHost)return remoteShell;
+            var bank=supports[(SecondClaw?2:0)+(side<0?0:1)];
+            float sum=0;
+            for(int i=0;i<ShellSections;i++)sum+=bank[i];
+            return Max(0,1-sum/(ShellSections*PlateCapacity));
+        }
+        float remoteShell=1;
+        float PlateCapacity=>(float)Round((160+Claw.MaxHp/40)*(SecondClaw?1.4f:1));
+        // Seven eighths of the supports must buckle. A hunter can chase
+        // intact armour directly or spread fractures out from a breach.
+        public bool BareEnough=>Titan && Trial==0 && ShellHealth<=.125f;
+        public const int DrainTicks=180, RetreatTicks=340;
+        public const float AmuletX=0, AmuletZ=0, PickupRadius=2;
+        int finaleStart;
+        readonly float[] cells={1,1};
+        public int FinaleAge=>finaleStart==0?-1:HuntTick-finaleStart;
+        public bool Draining=>FinaleAge>=0 && FinaleAge<DrainTicks;
+        public bool Retreating=>FinaleAge>=DrainTicks && FinaleAge<DrainTicks+RetreatTicks;
+        public bool AmuletReady=>FinaleAge>=DrainTicks+RetreatTicks && Winner<0;
+        public bool BlueCellsVisible=>SecondClaw && BareEnough && cells[ActiveCell]>0 && finaleStart==0;
+        public float CellHealth(int i)=>cells[i];
+        public float BlueCellX(int i)=>AimX+Side*1.5f;
+        public float BlueCellZ(int i)=>AimZ-1.42f;
+        int CellTarget(BattlePlayer source)
+        {
+            // Each grounded hand carries its own relay, reachable from either flank.
+            return cells[ActiveCell]>0?ActiveCell:-1;
+        }
+
+        internal float DamageCell(int socket,float amount)
+        {
+            float dealt=Min(amount,cells[socket]*Claw.MaxHp*.25f);
+            cells[socket]=Max(0,cells[socket]-dealt*4/Claw.MaxHp);
+            if(cells[socket]<.000001f)cells[socket]=0;
+            return dealt;
+        }
+
+        internal float BreakSupport(int section,int region,int cell,float amount)
+        {
+            int support=section;
+            if(removed[section]>=PlateCapacity)
+            {
+                for(int d=1;d<ShellSections;d++)
+                {
+                    if(section>=d && removed[section-d]<PlateCapacity){support=section-d;break;}
+                    if(section+d<ShellSections && removed[section+d]<PlateCapacity){support=section+d;break;}
+                }
+                // Support HP can spill over. Surface damage stays at the contact.
+            }
+            float dealt=Min(amount,PlateCapacity-removed[support]);
+            removed[support]+=dealt;
+            if(dealt>0)
+            {
+                ChipShell(region,cell,(int)Ceiling(20*dealt/PlateCapacity));
+                if(removed[support]>=PlateCapacity)Shed(support,true);
+            }
+            return dealt;
+        }
+
+        void BeginDrain()
+        {
+            finaleStart=HuntTick;
+            Claw.Burn=0;Claw.FireFrom=null;
+            clearOfCrest=0;
+            foreach(var q in Brood)q.Hp=0;
+            foreach(var p in Players)
+            {
+                p.ClashTicks=p.ClashPartner=p.RollTicks=0;
+                p.Defending=p.RidingTine=false;
+                if(p.Build!=null)p.Deck=WalkingFloor(p.X,p.Z);
+            }
+            sendTimer=0;
+        }
+
+        void TickFinale()
+        {
+            if(!AmuletReady)return;
+            if(RelicTick==0)RelicTick=HuntTick;
+            foreach(var p in Players)
+            {
+                if(p.Build==null || p.Hp<=0 || p.Y>.75f || Abs(p.Deck-WalkingFloor(AmuletX,AmuletZ))>1.4f ||
+                    Length(p.X-AmuletX,p.Z-AmuletZ)>PickupRadius)continue;
+                Winner=p.Team;
+                Scores[p.Team]++;
+                sendTimer=0;
+                return;
+            }
+        }
         public int HitPlate {get;private set;}
-        int burningPlate;
+        public int HitCell {get;private set;}
+        public int HitSection {get;private set;}
+        int burningPlate,burningCell,burningSection;
+        public const int ShellRegions=16;
+        readonly ulong[][] scarsByHand={new ulong[ShellRegions],new ulong[ShellRegions],new ulong[ShellRegions],new ulong[ShellRegions]};
+        ulong[] brokenShell=>scarsByHand[ShellBank];
+        readonly uint[] dirtyShell=new uint[4];
+        public ulong GreenMask(int side,int section)=>scarsByHand[side<0?0:1][section];
+        public ulong RedMask(int side,int section)=>scarsByHand[side<0?2:3][section];
+        public ulong ShellMask(int section)=>brokenShell[section];
+        public bool ShellGone(int section,int row,int spoke)=>
+            (brokenShell[section]&(1UL<<(row*16+spoke)))!=0;
+        int ShellContact(BattlePlayer source,int section,float run)
+        {
+            // The last section ends at 30 m. Its four bands are half-width.
+            float start=section<8?section*4:30+(section-8)*4;
+            int row=Max(0,Min(3,(int)((run-start)*(section==7?2:1))));
+            // A ranged hit can cross the forearm beyond the shooter's
+            // nearest point. Take the tangent at the actual hit station.
+            var centre=JawPoint(Max(0,run));
+            var axis=run<=30?jawAxis:JawPoint(run+.1f)-JawPoint(Max(30.001f,run-.1f));
+            float across=((source.Z-centre.Z)*axis.X-(source.X-centre.X)*axis.Z)/
+                Max(.001f,Length(axis.X,axis.Z));
+            float up=source.Deck+source.Y+1-centre.Y;
+            int spoke=(int)Round(Atan2(up,across)*8/PI)&15;
+            return row*16+spoke;
+        }
+        // Walk outward from the actual strike on one continuous 64 x 16
+        // cylinder. The 64-bit packet boundaries have no geometric meaning.
+        void ChipShell(int section,int cell,int count,bool workshop=false)
+        {
+            int origin=section*4+(cell>>4),spoke=cell&15;
+            int seed=unchecked(HuntTick*7919+origin*271+spoke*53);
+            var mask=brokenShell;
+            int first=workshop?section*4:0,end=workshop?section*4+3:63;
+            // Bias the advancing edge toward one of two diagonal faults.
+            // A fresh impact always opens its own cell first. Repeated blows
+            // extend the nearest lip instead of cutting a rectangular band.
+            int rake=(seed&4)==0?1:-1;
+            for(int radius=0;radius<=74 && count>0;radius++)
+            {
+                int lo=Max(first,origin-radius),hi=Min(end,origin+radius);
+                for(int y=lo;y<=hi && count>0;y++)
+                {
+                    int word=y>>2,dy=y-origin;
+                    if(mask[word]==ulong.MaxValue)continue;
+                    int span=Min(8,radius-Abs(dy));
+                    for(int dx=-span;dx<=Min(7,span) && count>0;dx++)
+                    {
+                        int x=(spoke+dx)&15;
+                        ulong bit=1UL<<((y&3)*16+x);
+                        if((mask[word]&bit)!=0)continue;
+                        uint hash=unchecked((uint)(seed+y*977+x*3571)*2654435761u);
+                        int delay=(int)(hash>>30);
+                        if(dx==0 && dy==0)delay=0;
+                        else if(dx*dy*rake>0)delay/=2;
+                        if(Abs(dx)+Abs(dy)+delay!=radius)continue;
+                        mask[word]|=bit;
+                        dirtyShell[ShellBank]|=1u<<word;
+                        count--;
+                    }
+                }
+            }
+        }
         float ClawBase=>SecondClaw?0:Claw.MaxHp*.5f;
-        public float PlateHealth(int i)=>Titan && i>=0 && i<ShellSections?1-removed[i]/PlateCapacity:1;
+        public float PlateHealth(int i)=>Titan && i>=0 && i<ShellSections?Max(0,1-removed[i]/PlateCapacity):1;
         public int PlateAt(float x)=>Max(0,Min(ShellSections-1,(int)((x-AimX)*Side/PlateLength)));
         public float PlateX(int i)=>AimX+Side*(i+.5f)*PlateLength;
         public bool ShellOpen
@@ -332,16 +520,29 @@ namespace ChudSelect.Frontend
         public float FleshHealth=>Titan?Max(0,Min(1,(Claw.Hp-ClawBase)*2/Claw.MaxHp)):0;
         public float WeakX=>PlateX(HitPlate);
         public float WeakZ=>AimZ;
-#if UNITY_EDITOR
+#if UNITY_EDITOR || !UNITY_5_3_OR_NEWER
+        public void WorkshopReadyQ()
+        {
+            if(party.IsHost && party.Members.Count==1 && Me.SwordKit!=null)Me.SwordKit.Cd[0]=0;
+        }
+        public void WorkshopCell(int index,float fraction)
+        {
+            if(!SecondClaw || !party.IsHost || party.Members.Count!=1 || index<0 || index>1 || finaleStart!=0)return;
+            cells[index]=Max(0,Min(1,fraction));
+            Claw.Hp=(cells[0]+cells[1])*.25f*Claw.MaxHp;
+        }
         public void WorkshopPlate(int index,float fraction)
         {
             if(!Titan || Trial!=0 || !party.IsHost || party.Members.Count!=1 || index<0 || index>=ShellSections)return;
             removed[index]=PlateCapacity*(1-Max(0,Min(1,fraction)));
-            HitPlate=index;
+            HitSection=HitPlate=index;
+            HitCell=Side>0?8:0;
+            brokenShell[index]=0;
+            ChipShell(index,HitCell,(int)Ceiling(56*removed[index]/PlateCapacity),true);
         }
 #endif
         public bool BrokenBrace=>Trial==0 && Strike>0 && Severed(Side<0?2:3) && CutTick(Side<0?2:3)<Impact;
-        public int ExposureTicks=>Trial==0?(SecondClaw?267:318):(BrokenBrace?42:0)+
+        public int ExposureTicks=>Trial==0?(Strike>0 && SweepAttack?BacklashAt:SecondClaw?210:255):(BrokenBrace?42:0)+
             (FoldsDown?202:FrenzyTick>0 && FrenzyTick<=Impact?92:RelicTick>0 && RelicTick<=Impact?105:120);
         // A committed vertical strike creates a short ramp. Never rotate a sweep.
         public bool FoldsDown=>Trial==3 || Trial==0 && Strike>0 && !SweepAttack;
@@ -442,8 +643,10 @@ namespace ChudSelect.Frontend
 
         public float ScarHeight(float x,float z)
         {
-            // Overlapping cuts keep the deepest floor. Ejecta never fills a previous cut.
-            float height=0;
+            // The lowest bowl clips every overlapping rim up to the crest.
+            // Switching from minimum to maximum at sea level instead would
+            // create a vertical .4 m step where the planted claw cuts twice.
+            float rim=0,bowl=.4f,bank=Relief(x,z);
             foreach(var scar in Scars)
             {
                 float dx=x-scar.X,dz=z-scar.Z,d2=dx*dx+dz*dz;
@@ -451,16 +654,32 @@ namespace ChudSelect.Frontend
                 float r=(float)Sqrt(d2)/scar.Radius;
                 float t=r<.8f?r/.8f:(1-r)*5;
                 float depth=r<.8f?Min(1.35f,.6f+.12f*scar.Radius):0;
+                if(scar.Radius==NaveRadius)
+                {
+                    // Cut through the raised orchard too. Keep a walkable lip
+                    // and a single shared height for actors and the terrain.
+                    bank*=Grade((r-.27f)/.73f);
+                    if(r<.8f)depth=4.8f;
+                }
                 float h=(depth+.4f)*t*t*(3-2*t)-depth;
-                height=h<0 || height<0?Min(h,height):Max(h,height);
+                if(r<.8f)bowl=Min(bowl,h);
+                rim=Max(rim,h);
             }
-            return Relief(x,z)+height;
+            return bank+Min(bowl,rim);
         }
 
         public float WalkingFloor(float x,float z)
         {
             float h=Floor(x,z,RuinTick);
             return h>0?h:ScarHeight(x,z);
+        }
+
+        public const float NaveRadius=17;
+        void CollapseNave()
+        {
+            Crater(SiteX(11),SiteZ(11),NaveRadius);
+            // The long tine rakes the arcade beyond the wrist's impact circle.
+            if(RuinTick[12]==0)RuinTick[12]=HuntTick;
         }
 
         void Crater(float x,float z,float radius)
@@ -506,6 +725,7 @@ namespace ChudSelect.Frontend
 
         void PlanStrike()
         {
+            bool afterSweep=Strike>1 && SweepAttack;
             var target=PickHunter();
             int windup=FrenzyTick>0?60:RelicTick>0?78:104;
             if(target==null)Pattern=0;
@@ -532,8 +752,34 @@ namespace ChudSelect.Frontend
             }
             if(Trial==0)
             {
-                Pattern=SecondClaw || Pattern==3?3:1;
-                Heading=0;
+                // The first hit always presents a climb. Rake the hunter's escape
+                // lane between landings. Never repeat a rake without a punish.
+                bool opener=MutationAge==MutationTicks || SecondGreen && HuntTick-reactionStart==ReactionTicks;
+                // A hunter still running or perched above the last impact
+                // draws a second overhead. Stationary groups get a low rake.
+                bool chase=SecondClaw && target!=null &&
+                    (Length(target.RunX,target.RunZ)>.085f || target.Deck>1.5f);
+                bool rake=!opener && (!SecondClaw || cells[ActiveCell]>0) && Strike>1 && !afterSweep &&
+                    (SecondClaw?!chase || Pattern==3:Pattern!=3 || Strike%3==0);
+                if(rake)
+                {
+                    Pattern=Side>0?0:2;
+                    windup=SecondClaw?68:86;
+                }
+                else
+                {
+                    // Alternate planted strikes, so a rake cannot consume a
+                    // hand's damage window. A drained hand stays withdrawn.
+                    if(SecondClaw && !opener && cells[1-ActiveCell]>0)
+                    {
+                        redSide=-redSide;
+                        Claw.Burn=0;Claw.FireFrom=null;
+                        HitPlate=HitCell=HitSection=0;
+                    }
+                    Pattern=SecondClaw?(opener || afterSweep?3:1):Pattern==3?3:1;
+                    Heading=0;
+                    if(SecondClaw)windup=opener?HammerWindup:afterSweep?76:65;
+                }
             }
             if(Trial==4)Pattern=3;
             if(Trial==5)Pattern=Strike%2==0?0:2;
@@ -636,9 +882,9 @@ namespace ChudSelect.Frontend
             return false;
         }
 
-        public int Side=>Trial==0?(SecondClaw?-1:1):Pattern==2?-1:Pattern==0 && Strike>0?1:Strike%2==0?-1:1;
+        public int Side=>Trial==0?(SecondClaw?redSide:SecondGreen?-1:1):Pattern==2?-1:Pattern==0 && Strike>0?1:Strike%2==0?-1:1;
         public bool SweepAttack=>Pattern==0 || Pattern==2;
-        public bool Exposed=>Titan && !Mutating && Strike>0 && Age>=0 && Age<ExposureTicks;
+        public bool Exposed=>Titan && finaleStart==0 && !Mutating && !Reacting && Strike>0 && (Trial!=0 || !SweepAttack) && Age>=0 && Age<ExposureTicks;
         public bool Danger(float x,float z)
         {
             float dx=x-AimX,dz=z-AimZ;
@@ -862,8 +1108,17 @@ namespace ChudSelect.Frontend
         void TickTitan()
         {
             HuntTick++;
-            if(Mutating)return;
-            if(MutationAge==MutationTicks)
+            if(finaleStart!=0){TickFinale();return;}
+            if(Reacting)return;
+            if(Mutating)
+            {
+                // Collapse is scenery during the cut. Its rubble becomes cover
+                // without resolving unseen falling-stone hits on the party.
+                // Even a belfry broken earlier takes a fresh, replicated ground hit.
+                if(MutationAge==BellCrash)CollapseNave();
+                return;
+            }
+            if(MutationAge==MutationTicks || SecondGreen && HuntTick-reactionStart==ReactionTicks)
             {
                 Strike++;
                 PlanStrike();
@@ -879,8 +1134,8 @@ namespace ChudSelect.Frontend
             TickBacklash();
             TickBrood();
             if(Winner>=0)return;
-            // The amulet is optional. There is no extraction or survival timer.
-            if(RelicTick>0 && BlessingTick==0)
+            // Optional blessing remains exclusive to the alternate trials.
+            if(Trial!=0 && RelicTick>0 && BlessingTick==0)
             {
                 foreach(var p in Players)
                 {
@@ -888,7 +1143,7 @@ namespace ChudSelect.Frontend
                     if(p.Build==null || p.Hp<=0 || p.X*p.X+dz*dz>9)continue;
                     BlessingTick=HuntTick;
                     foreach(var ally in Players)
-                        if(ally.Build!=null && ally.Hp>0)ally.Hp=Min(ally.MaxHp,ally.Hp+ally.MaxHp*.4f);
+                        if(ally.Build!=null && ally.Hp>0)ally.Hp=Min(ally.MaxHp,ally.Hp+ally.MaxHp*(Trial==0?.25f:.4f));
                     break;
                 }
             }
@@ -958,11 +1213,23 @@ namespace ChudSelect.Frontend
             {
                 if(side<0?HuntTick>=360:RuinTick[11]>0)continue;
                 float dx=p.X-x,dz=p.Z-z,rx=x-(side<0?-23:13),rz=z-13;
-                float t=Max(0,Min(1,-(rx*dx+rz*dz)/Max(.00001f,dx*dx+dz*dz)));
-                if(Length(rx+t*dx,rz+t*dz)<3.45f){p.X=x;p.Z=z;}
+                // Sweep to first contact and retain the tangential part of the
+                // remaining stride. Even a displaced hunter can walk back out.
+                const float radius=3.45f;
+                float approach=-(rx*dx+rz*dz);
+                if(approach<=0)continue;
+                float stride2=dx*dx+dz*dz;
+                float gap=Max(0,rx*rx+rz*rz-radius*radius);
+                float discriminant=approach*approach-stride2*gap;
+                if(discriminant<=0)continue;
+                float t=gap/(approach+(float)Sqrt(discriminant));
+                if(t>=1)continue;
+                float nx=rx+t*dx,nz=rz+t*dz;
+                float push=-(1-t)*(nx*dx+nz*dz)/Max(.000001f,nx*nx+nz*nz);
+                p.X+=nx*push;p.Z+=nz*push;
             }
         }
-        public const int BroodLimit=12;
+        public const int BroodLimit=12, ScoutTick=180;
         public struct Morsel
         {
             public float X,Z;
@@ -1023,12 +1290,13 @@ namespace ChudSelect.Frontend
                 if(HuntTick-food.Born<FeedingAge)return true;
                 Meat[pick].Eaten=true;
                 q.Feeds++;
-                q.MaxHp=q.Hp=48+59*q.Feeds;
+                q.MaxHp=q.Hp=BroodBaseHp+59*q.Feeds;
                 q.Bite=-88;
             }
             return true;
         }
 
+        int BroodBaseHp=>SecondClaw?72:48;
         public BattlePlayer[] Brood {get;private set;}=System.Array.Empty<BattlePlayer>();
         static BattlePlayer Hatchling(int slot)=>new BattlePlayer { Id=-201-slot,Team=1,Champion="hatchling",Name="Chuddle spawn",MaxHp=85 };
         void PrepareBrood()
@@ -1043,7 +1311,7 @@ namespace ChudSelect.Frontend
             {
                 if(Brood[i].Hp>0 || HuntTick<broodReturns[i])continue;
                 var q=Brood[i]=Hatchling(i);
-                if(Trial==0)q.MaxHp=48;
+                if(Trial==0)q.MaxHp=BroodBaseHp;
                 q.Hp=q.MaxHp;q.Born=HuntTick;
                 q.X=x+(i%2==0?-1:1)*(1+i*.44f);q.Z=z-i*.48f;
                 if(Trial==0)
@@ -1073,7 +1341,7 @@ namespace ChudSelect.Frontend
                 float across=(i%3-1)*1.46f+(i<3?-1:1)*1.9f*side;
                 float ahead=(i<3?7:8.4f)+.31f*(i%3);
                 var q=Brood[i]=Hatchling(i);
-                q.Hp=q.MaxHp=48;
+                q.Hp=q.MaxHp=BroodBaseHp;
                 q.Born=HuntTick;q.DamageSerial=old.DamageSerial;
                 q.X=p.X+dx*ahead+dz*across;
                 q.Z=p.Z+dz*ahead-dx*across;
@@ -1099,12 +1367,26 @@ namespace ChudSelect.Frontend
         // first attackers recoil. Never home after a bite telegraph has begun.
         bool BiteLane(BattlePlayer hunter)
         {
+            // Plan around contact, not the beginning of the bite. A clean
+            // hammer landing buys a full second to reach and punish the claw.
+            if(Strike>0 && !Mutating && !Reacting)
+            {
+                int contact=Age+30;
+                if(contact>=-24 && contact<=(SweepAttack?28:60))return false;
+                if(SecondClaw && !SweepAttack && contact>=96 && contact<=126)return false;
+            }
             int attackers=0;
             foreach(var r in Brood)
-                if(r.Hp>0 && r.Bite>0 && Distance(r,hunter)<5 && ++attackers>=2)return false;
+            {
+                if(r.Hp<=0 || r.Bite<=0 || Distance(r,hunter)>=5.6f)continue;
+                // Leave a readable gap between neighbouring lunges. Never
+                // allow all nearby mouths to snap on the same simulation tick.
+                if(r.Bite>12 || ++attackers>=2)return false;
+            }
             return true;
         }
 
+        public bool IsSentry(BattlePlayer q)=>Trial==0 && BridgeDown && ShellOpen && (-q.Id-201)%6==2;
         void TickBrood()
         {
             if(Trial==3)
@@ -1116,9 +1398,11 @@ namespace ChudSelect.Frontend
             {
                 if(Trial==0)
                 {
-                    // The first pack crosses from the broken west tower. Later
-                    // packs spill out of fresh impacts, away from the blade tip.
-                    if(HuntTick==400)Hatch(Min(10,Players.Count+6),-8,2);
+                    // Scouts cross the centre during the bell wind-up. The west
+                    // tower releases the rest, preserving the opening pack budget.
+                    int scouts=Min(4,Players.Count+1);
+                    if(HuntTick==ScoutTick)Hatch(scouts,-4,-1);
+                    if(HuntTick==400)Hatch(Min(10,Players.Count+6)-scouts,-8,2);
                     if(Exposed && (Age==18 || Age==147))
                     {
                         float flank=Age==18?1:-1;
@@ -1145,7 +1429,7 @@ namespace ChudSelect.Frontend
                     // Facing locks during the tell. Jump, sidestep, roll or interrupt.
                     if(Trial==0 && q.Bite<=10)
                     {
-                        float advance=.193f;
+                        float advance=SecondClaw?.232f:.193f;
                         foreach(var p in Players)
                         {
                             if(p.Build==null || p.Hp<=0)continue;
@@ -1161,7 +1445,11 @@ namespace ChudSelect.Frontend
                     {
                         if(p.Build==null || p.Hp<=0 || Abs(p.Deck+p.Y-WalkingFloor(q.X,q.Z))>(Trial==0?1.06f:.74f) || !HitArea(p,q.X,q.Z,q.Yaw,Trial==0?1.75f:2.15f,.48f))continue;
                         if(p.Evading)continue;
-                        Hurt(q,p,Trial==0?(SecondClaw?47:39)+q.Feeds*30:52);
+                        // Crick can weather a swarm during his long mace
+                        // commitment. Fed brood still pierce the armour.
+                        int bite=SecondClaw?59:39;
+                        if(p.Champion=="kaiser")bite=bite*2/3;
+                        Hurt(q,p,Trial==0?bite+q.Feeds*30:52);
                         break;
                     }
                     continue;
@@ -1172,7 +1460,11 @@ namespace ChudSelect.Frontend
                     if(Trial==0){q.X-=Dx(q.Yaw)*.055f;q.Z-=Dz(q.Yaw)*.055f;BoundCourt(q);}
                     continue;
                 }
-                if(Trial==0 && Scavenge(q))continue;
+                // Two hatchlings per full clutch defend the open side rather
+                // than racing their siblings to every scrap. A close hunter
+                // can pull them out of position and interrupt the ambush.
+                bool sentry=IsSentry(q);
+                if(Trial==0 && !sentry && Scavenge(q))continue;
                 BattlePlayer prey=null;
                 float best=float.MaxValue;
                 foreach(var p in Players)
@@ -1192,12 +1484,28 @@ namespace ChudSelect.Frontend
                 {
                     // Keep the final claw tell and its first recovery frames readable.
                     // A bite already in flight always resolves at its advertised time.
-                    if(q.Bite==0 && (Trial!=0 || BiteLane(prey)) && !(Trial==0 && Strike>0 && Age>=-44 && Age<=-15)){q.Bite=30;continue;}
+                    if(q.Bite==0 && (Trial!=0 || BiteLane(prey))){q.Bite=30;continue;}
                     if(Trial!=0)continue;
                 }
-                float pace=(q.Slow>0?2.2f:Trial==3?6.4f:Trial==0?(SecondClaw?9.6f:8.6f)+.32f*(-q.Id%4)+q.Feeds*.7f:4.65f)*Dt;
+                float pace=(q.Slow>0?2.2f:Trial==3?6.4f:Trial==0?(SecondClaw?11.2f:8.6f)+.32f*(-q.Id%4)+q.Feeds*.7f:4.65f)*Dt;
                 float heading=q.Yaw+12*(float)Sin(HuntTick*.095+q.Id*2);
-                if(Trial==0)heading+=(q.Id%2==0?1:-1)*(best<2.8f?114:best<5?71:best<8?26:11);
+                // Scatter out of a descending jaw's footprint instead of
+                // stacking over the hunter and concealing the landing.
+                if(Trial==0 && Strike>0 && !SweepAttack && Age>=-LockLead && Age<=42 &&
+                    Length(q.X-AimX,q.Z-AimZ)<SlamRadius+1)
+                {
+                    heading=(float)Atan2(q.X-AimX,q.Z-AimZ)/Rad;
+                    q.Yaw=heading;
+                }
+                else if(Trial==0)heading+=(q.Id%2==0?1:-1)*(best<2.8f?114:best<5?71:best<8?26:11);
+                if(sentry && best>4.25f)
+                {
+                    int opening=0;
+                    while(opening<ShellSections-1 && PlateHealth(opening)>0)opening++;
+                    float ox=PlateX(opening)-q.X,oz=AimZ+(q.Id==-203?-2.35f:2.35f)-q.Z;
+                    heading=q.Yaw=(float)Atan2(ox,oz)/Rad;
+                    pace=Min(pace,Length(ox,oz));
+                }
                 float dx=Dx(heading),dz=Dz(heading);
                 foreach(var other in Brood)
                 {
@@ -1229,13 +1537,29 @@ namespace ChudSelect.Frontend
         }
         void WriteHunt()
         {
-            output.Write(HookAt);output.Write((byte)HookMode);output.Write((sbyte)HookSide);output.Write(HookVictim);
-            Coord(HookX);Coord(HookZ);Coord(HookY);Coord(HookDX);Coord(HookDZ);
+            // Standard hunts have no cross-hook. Reuse its ten bytes so a
+            // five-hunter snapshot stays within the existing transport cap.
+            if(Trial==0)
+            {
+                output.Write(finaleStart);
+                output.Write((byte)Ceiling(cells[0]*255));
+                output.Write((byte)Ceiling(cells[1]*255));
+                output.Write(FrenzyTick); // decode red plate capacity before the support bytes
+            }
+            else {output.Write(HookAt);output.Write((byte)HookMode);output.Write((sbyte)HookSide);output.Write(HookVictim);}
+            if(Trial==0)
+            {
+                output.Write(reactionStart);
+                output.Write((sbyte)redSide);
+                output.Write((byte)Ceiling(HandShellHealth(-Side)*255));
+                output.Write(0); // reserved in the legacy hook block
+            }
+            else {Coord(HookX);Coord(HookZ);Coord(HookY);Coord(HookDX);Coord(HookDZ);}
             // Default fight reuses eight leg bytes and the flash word.
             if(Trial==0)
             {
                 for(int i=0;i<ShellSections;i++)output.Write((byte)Ceiling(PlateHealth(i)*255));
-                output.Write((ushort)HitPlate);
+                output.Write((ushort)(HitPlate|(HitCell<<3)|(HitSection<<9)));
             }
             else
             {
@@ -1285,13 +1609,28 @@ namespace ChudSelect.Frontend
         }
         void ReadHunt(System.IO.BinaryReader r)
         {
-            HookAt=r.ReadInt32();HookMode=r.ReadByte();HookSide=r.ReadSByte();HookVictim=r.ReadInt32();
-            HookX=r.ReadInt16()*.01f;HookZ=r.ReadInt16()*.01f;HookY=r.ReadInt16()*.01f;
-            HookDX=r.ReadInt16()*.01f;HookDZ=r.ReadInt16()*.01f;
+            if(Trial==0)
+            {
+                finaleStart=r.ReadInt32();
+                cells[0]=r.ReadByte()/255f;
+                cells[1]=r.ReadByte()/255f;
+                FrenzyTick=r.ReadInt32();
+            }
+            else {HookAt=r.ReadInt32();HookMode=r.ReadByte();HookSide=r.ReadSByte();HookVictim=r.ReadInt32();}
+            if(Trial==0)
+            {
+                reactionStart=r.ReadInt32();
+                redSide=r.ReadSByte()<0?-1:1;
+                remoteShell=r.ReadByte()/255f;
+                r.ReadInt32();
+            }
+            else {HookX=r.ReadInt16()*.01f;HookZ=r.ReadInt16()*.01f;HookY=r.ReadInt16()*.01f;
+            HookDX=r.ReadInt16()*.01f;HookDZ=r.ReadInt16()*.01f;}
             if(Trial==0)
             {
                 for(int i=0;i<ShellSections;i++)removed[i]=PlateCapacity*(1-r.ReadByte()/255f);
-                HitPlate=r.ReadUInt16()&7;
+                int hit=r.ReadUInt16();
+                HitPlate=hit&7;HitCell=(hit>>3)&63;HitSection=(hit>>9)&(ShellRegions-1);
             }
             else
             {
@@ -1330,7 +1669,7 @@ namespace ChudSelect.Frontend
                 int age=r.ReadByte();
                 if(age<255 || q.Born<=0 || HuntTick-q.Born<254)q.Born=age==0?0:HuntTick-age+1;
                 ReadFloorPoint(r,out q.X,out q.Z);
-                int height=r.ReadByte();q.Feeds=height>>6;q.MaxHp=Trial==0?48+59*q.Feeds:85;
+                int height=r.ReadByte();q.Feeds=height>>6;q.MaxHp=Trial==0?BroodBaseHp+59*q.Feeds:85;
                 q.Y=(height&63)/6f;q.Yaw=r.ReadByte()*360f/256;
                 q.Hp=r.ReadByte();q.Bite=r.ReadSByte();int state=r.ReadByte();
                 q.Flash=(state&31)*.01f;
@@ -1359,25 +1698,29 @@ namespace ChudSelect.Frontend
         // The crest reaches the end of a roll just as its recovery ends.
         // Crossing the hammer itself safely clears its wake for that hunter.
         public const int BacklashAt=58;
-        public bool Backlash=>Titan && !Mutating && Strike>0 && Age>=9 && Age<=BacklashAt;
+        public bool Rebound=>SecondClaw && Exposed && Age>=100 && Age<=149;
+        public bool Backlash=>Titan && !Mutating && !Reacting && Strike>0 && (Age>=9 && Age<=BacklashAt || Rebound);
         public float InnerRadius=>SweepAttack?3.8f:6;
         public float OuterRadius=>SweepAttack?9:13;
-        public float WaveRadius=>OuterRadius-(OuterRadius-InnerRadius)*(Age-9)/(BacklashAt-9);
+        public float WaveRadius=>Rebound?.4f+(OuterRadius-.4f)*(Age-100)/49:
+            OuterRadius-(OuterRadius-InnerRadius)*(Age-9)/(BacklashAt-9);
         readonly System.Collections.Generic.Dictionary<int,float> waveDistance=new System.Collections.Generic.Dictionary<int,float>();
         readonly System.Collections.Generic.HashSet<int> crossedWave=new System.Collections.Generic.HashSet<int>();
+        public bool AboveCrest(BattlePlayer p)=>p.Deck+p.Y>.82f+(Trial==0?System.Math.Min(0,ScarHeight(p.X,p.Z)):0);
         void TickBacklash()
         {
             if(!Backlash)return;
-            if(Age==9){waveDistance.Clear();crossedWave.Clear();}
+            if(Rebound && Age==100)clearOfCrest=0;
+            if(Age==9 || Rebound && Age==100){waveDistance.Clear();crossedWave.Clear();}
             foreach(var p in Players)
             {
                 if(p.Build==null || p.Hp<=0 || EvadedSlam(p) || crossedWave.Contains(p.Id))continue;
                 float delta=Length(p.X-AimX,p.Z-AimZ)-WaveRadius;
                 bool crossed=waveDistance.TryGetValue(p.Id,out float prev) && (prev<0)!=(delta<0);
                 waveDistance[p.Id]=delta;
-                if(!crossed && System.Math.Abs(delta)>.22f)continue;
+                if(!crossed && System.Math.Abs(delta)>.22f && !(Rebound && Age==100 && delta<0))continue;
                 crossedWave.Add(p.Id);
-                if(p.Deck+p.Y>.82f || p.Evading || BehindStone(p.X,p.Z,AimX,AimZ))continue;
+                if(AboveCrest(p) || p.Evading || BehindStone(p.X,p.Z,AimX,AimZ))continue;
                 Hurt(Claw,p,SweepAttack?110:155);
             }
         }

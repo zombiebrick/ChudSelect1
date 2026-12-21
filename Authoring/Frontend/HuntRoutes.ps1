@@ -1,4 +1,5 @@
-param([switch]$Climb,[switch]$Compare,[switch]$Studies,[switch]$Sever)
+param([switch]$Entrance,[switch]$Climb,[switch]$Compare,[switch]$Studies,[switch]$Sever)
+if($Entrance -and ($Climb -or $Compare -or $Studies -or $Sever)){throw "Run -Entrance separately"}
 if($Sever -and ($Climb -or $Compare -or $Studies)){throw 'Run -Sever separately'}
 if($Studies -and ($Climb -or $Compare)){throw 'Run -Studies separately from -Climb and -Compare'}
 $test=if($Climb){"HuntClimb"}else{"HuntRoutes"}
@@ -14,7 +15,8 @@ if($Sever){$out="$out/Sever"}
 New-Item -ItemType Directory -Path $out -Force | Out-Null
 & "$bin/mono.exe" "$bin/../lib/mono/4.5/mcs.exe" -langversion:latest "-out:$out/$test.exe" "$party/PartySession.cs" "$party/PartyRelay.cs" "$party/PartyWire.cs" -r:System.Numerics.dll "-r:$bin/../../Managed/UnityEngine/UnityEngine.CoreModule.dll" "-r:$bin/../lib/mono/4.5/Facades/netstandard.dll" "$root/Assets/ChudSelect/Runtime/RatCombat.cs" "$root/Assets/ChudSelect/Runtime/RatNicotine.cs" "$party/../../Champions/pickle/PickleCombat.cs" "$party/../Match/SharedBattle.cs" "$party/../Match/BrickCombat.cs" "$party/../Match/LocalArena.cs" "$party/../Match/AramLane.cs" "$party/../Match/AramItems.cs" "$party/../Match/AramAugments.cs" "$PSScriptRoot/$test.cs"
 if ($LASTEXITCODE) { throw "Hunt route compilation failed" }
-if($Sever){ & "$bin/mono.exe" "$out/$test.exe" sever }
+if($Entrance){ & "$bin/mono.exe" "$out/$test.exe" entrance }
+elseif($Sever){ & "$bin/mono.exe" "$out/$test.exe" sever }
 elseif($Studies){ & "$bin/mono.exe" "$out/$test.exe" studies }
 elseif($Compare -and !$Climb){ & "$bin/mono.exe" "$out/$test.exe" compare }
 else{ & "$bin/mono.exe" "$out/$test.exe" }

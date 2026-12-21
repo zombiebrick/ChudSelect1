@@ -1,0 +1,10 @@
+# Titan Hunt court readability
+
+The Blender 5.3.1 Autumn pass raises and sweeps the crowns toward the outside of the court, keeps the lanterns attached and pushes grass and windrows to the shoulders. The lane from the approach to the altar stays clear. Reviewed View10.png and audit.json before publication. The FBX reimport passed triangle, UV, flutter, material and spawn clearance checks. The same 34 named meshes and material sets remain. Triangle count went from 132,142 to 120,452, including reductions from 6,840 to 2,368 for litter and 10,498 to 4,300 for verge details. The existing FBX meta stayed in place.
+
+The Titan paving and grass share a signed distance function for the gates, fork, tracks and central plaza. Slate, a bronze compass and inset borders use the existing deformable floor and sit beneath the fracture pass. Reduced foliage saturation, ground relief and leaf wake frequency. No new colliders, additional floor mesh or scene edits. Scoped git diff --check passed with line-ending warnings.
+
+Unity verification belongs to the integration owner. Check the same approach and combat views, shell attack warning contrast, canopy and pendant clearance, grass near the perimeter and a crater through the compass. The Blender preview covers the Autumn meshes alone.
+
+### Coil — approach pass
+Blender 5.3.1 background preview ViewCoil.png. First preview exposed a raised collar on the trunk. Replaced the joint with one continuous curved trunk, smoothed bark sides, bowed main limbs and moved loose leaves off the centre. Second preview and publish passed, 34 mesh groups and 133,524 triangles (120,452 before). Re-import retained mesh triangle counts, materials and Flutter UVs. Existing use_nodes deprecation warnings. Saved editable Autumn.blend and exported Autumn.fbx without replacing the meta. Unity matched frames in Docs/Review/Titan/Coil, approach, bank and first slam. Slopes switch to earth before fracture overlay. No performance benchmark or exhaustive tree and lamp clearance sweep.

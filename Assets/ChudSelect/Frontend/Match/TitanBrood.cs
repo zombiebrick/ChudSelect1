@@ -11,6 +11,7 @@ namespace ChudSelect.Frontend
             readonly Transform body;
             readonly SkinnedMeshRenderer skin;
             readonly Material coat;
+            readonly Mesh hatchling,cinder;
             readonly int roll,twist,left,right,gape;
             readonly int breath,coil,strike,flinch,emerge,burst;
             int death=-1,lastTick=-1,lastBirth=-1;
@@ -18,7 +19,7 @@ namespace ChudSelect.Frontend
             Vector3 origin;
             Quaternion orientation;
 
-            public Larva(Transform parent,GameObject source,Shader shader,Texture2D portrait)
+            public Larva(Transform parent,GameObject source,Mesh red,Shader shader,Texture2D portrait)
             {
                 body=new GameObject("Chuddle • hatchling").transform;
                 body.SetParent(parent,false);
@@ -27,8 +28,10 @@ namespace ChudSelect.Frontend
                 coat=new Material(shader);
                 coat.SetFloat("_Kind",4);
                 coat.SetTexture("_Paint",portrait);
+                coat.SetTexture("_Patina",Resources.Load<Texture2D>("DanielHarbour/Patina"));
                 skin.sharedMaterial=coat;
-                var mesh=skin.sharedMesh;
+                var mesh=hatchling=skin.sharedMesh;
+                cinder=red;
                 roll=mesh.GetBlendShapeIndex("Roll");
                 twist=mesh.GetBlendShapeIndex("Twist");
                 left=mesh.GetBlendShapeIndex("Left");
@@ -49,6 +52,26 @@ namespace ChudSelect.Frontend
             {
                 if(key>=0)skin.SetBlendShapeWeight(key,100*amount);
             }
+
+            // Borrow dormant models only during the prelude. No combat slots
+            // are spawned, targeted or killed by the theft.
+            public void Run(Vector3 point,float yaw,float t,float distance,float speed,float grab,float stumble)
+            {
+                body.gameObject.SetActive(true);
+                float walk=Clamp01(speed*19);
+                float phase=distance*3.4f;
+                float gait=walk*Sin(phase);
+                Pose(breath,.34f+.22f*Sin(t*.064f));
+                Pose(coil,.32f*(1-walk)*(1-grab));
+                Pose(left,Max(0,gait));Pose(right,Max(0,-gait));
+                Pose(gape,grab);Pose(flinch,Abs(stumble));
+                Pose(roll,.52f*gait);Pose(twist,.45f*walk*Cos(phase));
+                coat.SetColor("_Tint",new Color(.012f,.047f,.047f));
+                coat.SetFloat("_Glow",.31f+.28f*grab);
+                body.SetPositionAndRotation(point+Vector3.up*(.09f*Abs(gait)+.28f*grab),
+                    Quaternion.Euler(-21*grab-18*Abs(stumble),yaw+180,5*gait+39*stumble));
+            }
+            public void Hide()=>body.gameObject.SetActive(false);
 
             public void Sample(BattlePlayer p,int tick,int slot,SharedBattle game)
             {
@@ -71,11 +94,20 @@ namespace ChudSelect.Frontend
                         (3.5f+variant)*fall*(1-fall)-fall*fall,fall*(variant-.5f));
                     body.rotation=orientation*Quaternion.Euler(fall*(65+110*variant),side*fall*95,side*fall*143);
                     body.localScale=Vector3.one*size*(1-SmoothStep(0,1,InverseLerp(.68f,1,fall)));
-                    coat.SetColor("_Tint",new Color(.19f,1.3f,.15f)*Clamp01(1-6*fall));
+                    coat.SetColor("_Tint",new Color(.06f,game.MutationCinematic?.09f:.43f,.075f)*Clamp01(1-6*fall));
                     if(fall>=1)body.gameObject.SetActive(false);
                     return;
                 }
                 death=-1;
+                // Both single-material FBXs share the same axes and ordered
+                // morph channels. Keep one renderer per slot across phases.
+                bool enraged=game.SecondClaw && cinder!=null;
+                var target=enraged?cinder:hatchling;
+                if(skin.sharedMesh!=target)
+                {
+                    skin.sharedMesh=target;
+                    skin.localBounds=new Bounds(Vector3.zero,Vector3.one*5.6f);
+                }
                 bool eating=p.Bite< -55;
                 float gulp=eating?InverseLerp(-88,-55,p.Bite):1;
                 float chew=eating?Sin(gulp*PI*4)*.5f+.5f:0;
@@ -90,7 +122,7 @@ namespace ChudSelect.Frontend
                     lastTick=tick;lastBirth=p.Born;lastX=p.X;lastZ=p.Z;
                 }
                 float age=tick-p.Born;
-                float phase=age*.34f+slot*2.4f;
+                float phase=age*(enraged?.44f:.34f)+slot*2.4f;
                 float wind=p.Bite>0?InverseLerp(31,1,p.Bite):0;
                 float snap=!eating && p.Bite<0?1-InverseLerp(-55,-42,p.Bite):0;
                 float walk=stride*(1-Max(wind,snap));
@@ -116,8 +148,13 @@ namespace ChudSelect.Frontend
                 // Blender's +Y mouth imports facing -Z. Apply the axis correction
                 // after the lunge so the open jaw points along the attack cone.
                 body.rotation=heading*Quaternion.Euler(-35*wind+44*spring+32*snap+21*chew,(4+walk*5)*Sin(phase),(4+6*walk)*Cos(phase))*Quaternion.Euler(0,180,0);
-                coat.SetColor("_Tint",new Color(.012f,.047f,.047f)+new Color(1.65f,.17f,.022f)*Min(1,wind*1.62f)+Color.white*Clamp01(p.Flash*5));
-                coat.SetFloat("_Glow",.25f+.79f*wind+.23f*snap+.22f*p.Feeds+.6f*chew);
+                // The two guards take on the gold of the exposed plate.
+                // Red bite anticipation still takes priority over their role.
+                var baseTint=game.IsSentry(p)?new Color(.48f,.23f,.012f):
+                    enraged?new Color(.064f,.004f,.001f):new Color(.012f,.047f,.047f);
+                coat.SetColor("_Tint",baseTint+new Color(1.65f,.17f,.022f)*Min(1,wind*1.62f)+Color.white*Clamp01(p.Flash*5));
+                float heat=enraged?.22f+.12f*air+.36f*wind:0;
+                coat.SetFloat("_Glow",.25f+heat+.79f*wind+.23f*snap+.22f*p.Feeds+.6f*chew);
             }
 
             public void Dispose()
@@ -127,19 +164,42 @@ namespace ChudSelect.Frontend
             }
         }
 
+        bool stealing;
+        public void Thief(int index,Vector3 point,float yaw,float t,float distance,float speed,float grab,float stumble)
+        {
+            stealing=true;
+            swarm[index]?.Run(point,yaw,t,distance,speed,grab,stumble);
+        }
+
         float aftermath;
         readonly Larva[] swarm=new Larva[SharedBattle.BroodLimit];
         public TitanBrood(Transform root)
         {
             var source=Resources.Load<GameObject>("Titan/Hatchling");
             var shader=Resources.Load<Shader>("Titan/Vespers");
-            var portrait=Resources.Load<Texture2D>("Titan/BroodFace");
+            var portrait=Resources.Load<Texture2D>("Titan/ChuddlePortrait");
             if(!source || !shader || !portrait){Debug.LogWarning("Missing Titan brood model, shader or portrait");return;}
-            for(int i=0;i<swarm.Length;i++)swarm[i]=new Larva(root,source,shader,portrait);
+            var red=Resources.Load<GameObject>("Titan/Cinder");
+            var cinder=red?red.GetComponentInChildren<SkinnedMeshRenderer>()?.sharedMesh:null;
+            var blue=source.GetComponentInChildren<SkinnedMeshRenderer>().sharedMesh;
+            if(cinder && cinder.blendShapeCount==blue.blendShapeCount)
+            {
+                for(int i=0;i<blue.blendShapeCount;i++)
+                    if(blue.GetBlendShapeName(i)!=cinder.GetBlendShapeName(i)){cinder=null;break;}
+            }
+            else cinder=null;
+            if(!cinder)Debug.LogWarning("Missing or incompatible Cinder morphs, using the hatchling");
+            for(int i=0;i<swarm.Length;i++)swarm[i]=new Larva(root,source,cinder,shader,portrait);
         }
 
         public void Tick(SharedBattle b)
         {
+            if(stealing)
+            {
+                if(b.HuntTick < -350)return;
+                for(int i=0;i<3;i++)swarm[i]?.Hide();
+                stealing=false;
+            }
             // The authoritative clock freezes at victory. Finish only the visual fall.
             if(b.Winner>=0)aftermath=Min(40,aftermath+Time.unscaledDeltaTime*60);
             for(int i=0;i<Min(swarm.Length,b.Brood.Length);i++)

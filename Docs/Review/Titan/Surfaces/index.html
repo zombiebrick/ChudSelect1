@@ -1,0 +1,32 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chud Select / Surface studies</title>
+<style>
+*{box-sizing:border-box}body{background:#111918;color:#f6f0dc;font:16px/1.5 'Segoe UI',sans-serif;max-width:1560px;margin:auto;padding:3vw}header,.toolbar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}header{border-bottom:1px solid #43534c;padding-bottom:14px}h1{font:normal clamp(34px,4vw,72px)/1.1 Georgia;margin:25px 0 10px}h2{font:normal 32px Georgia;margin-bottom:10px}b,small{font:bold 12px/1.6 'Segoe UI',sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#e8bf80}p{color:#c2d2c8;max-width:900px}button,a{color:#ecdbb9}button{cursor:pointer;font:600 14px 'Segoe UI';border:1px solid #41584d;background:#1b2925;padding:9px 13px;border-radius:4px}button:hover,button.on{color:#142421;background:#e7c987}nav{display:flex;gap:5px;flex-wrap:wrap;margin:16px 0}.stage{position:relative;aspect-ratio:16/9;background:#07100e;overflow:hidden}.stage img{width:100%;position:absolute;inset:0}.stage span{position:absolute;top:12px;background:#101514e6;border-radius:4px;padding:6px 12px}#divider{position:absolute;top:0;bottom:0;border-left:2px solid white;pointer-events:none}#slide{position:absolute;width:100%;height:100%;left:0;top:0;opacity:0;cursor:ew-resize;margin:0}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.grid button{text-align:left;padding:0 0 10px;overflow:hidden}.grid img{width:100%;display:block;margin-bottom:10px}.grid span{padding-left:12px}a{text-underline-offset:4px}#note{min-height:38px}.toolbar{margin-top:10px}footer{border-top:1px solid #55685e;margin-top:38px;padding-top:16px} @media(max-width:700px){.grid{grid-template-columns:1fr 1fr}.stage span{font-size:11px}button{padding:7px}}
+</style>
+<header><b>Chud Select &nbsp; / &nbsp; Titan Hunt</b><small>Unity Play &nbsp; • &nbsp; Material trials</small></header>
+<h1>What should the player see first?</h1>
+<p>Compare the attack edge, feet and nearest enemies before judging the stonework. Select a view and a material, then drag across the image to reveal the current game. The light, grade and camera stay fixed within each view.</p>
+<nav id=angles></nav>
+<div class=stage><img id=variant alt="Candidate surface"><img id=base alt="Current surface"><div id=divider></div><span style="left:12px" id=left>Current</span><span style="right:12px" id=right></span><input type=range aria-label="Percentage of current surface" id=slide min=0 max=100 value=33></div>
+<div class=toolbar><div><button id=full>Full candidate</button> <button id=split>Split</button> <button id=original>Current</button></div><a id=download target=_blank>Open full resolution ↗</a></div>
+<p id=note></p><div class=grid id=options></div>
+<h2>My pick is C for combat, E for the edges</h2>
+<p>Compare A, B and C at the strike warning. Swapping the road texture removes much of the flecking. Lower relief and less glare make the second difference. C keeps a few seams to judge movement. E brings the forest back, but its green joints compete with small enemies near the stairs.</p>
+<p>The average brightness step between neighboring pixels near the player fell from <b>7.27</b> in A to <b>4.66</b> in B and <b>2.93</b> in C at the warning. This measures fine contrast in two fixed screen patches, not player reaction time. D scored lower still, but loses the paving cues. <a href="Detail.csv">View measurements</a></p>
+<footer><b>Reading the comparison</b><p>A is the existing project look for this test. B replaces the road colour texture alone. C through I share subdued wall masonry, a green verge, less shiny ground and quieter leaves. Between C and I, the only material change is the paving texture. All use the same Daybreak grade. The free camera views are marked “Orbit”.</p><a href="Notes.md">Review notes and test details</a></footer>
+<script>
+const $=id=>document.getElementById(id);
+const shots=['entry','side','close','danger','high','impact','plaza','aisle','gate'],labels=['Approach','Orbit · flank','Orbit · feet','Strike warning','Orbit · overhead','Impact','Orbit · plaza','Aisle','Orbit · stairs'];
+const looks=['Current','Slate only','Slate court','Mineral wash','Moss flagstone','Limestone','Basalt','Red brick','Gilded inlay'];
+const notes=['Current paving and layered wear.','Same road pigment as C with the original wet highlights and surface relief.','Broad blue slabs and restrained joints give the red warning a cool background.','A brushed stone surface removes the grid almost entirely. Check how well you can judge distance.','Irregular stone keeps the organic edges of the courtyard. Compare the green enemies against the seams.','Light blocks lift shadow detail. Check the brightest parts of the strike rim.','Dark blocks give the warnings strong contrast. Check Daniel’s dark fur in shadow.','Narrow brickwork tests a repeated pattern in the same colour family as danger.','Decorative rings test how easily floor ornament can be mistaken for a target.'];
+let s=3,m=2;
+function wipe(){let x=Number($('slide').value);$('base').style.clipPath='inset(0 '+(100-x)+'% 0 0)';$('divider').style.left=x+'%';$('left').hidden=x<14;$('right').hidden=x>82}
+function button(parent,label,action){let b=document.createElement('button');b.innerHTML=label;b.onclick=action;$(parent).append(b)}
+function update(){
+let url=k=>shots[s]+k+'.png';$('variant').src=$('download').href=url(m);$('base').src=url(0);$('right').textContent='ABCDEFGHI'[m]+'   '+looks[m];$('note').textContent=notes[m];
+[...$('angles').children].forEach((b,i)=>b.classList.toggle('on',i===s));
+[...$('options').children].forEach((b,i)=>{b.classList.toggle('on',i===m);b.firstChild.src=url(i)});wipe()}
+labels.forEach((l,i)=>button('angles',l,()=>{s=i;update()}));
+looks.forEach((l,i)=>button('options','<img alt=""><span>'+'ABCDEFGHI'[i]+' &nbsp; '+l+'</span>',()=>{m=i;if(+$('slide').value===100)$('slide').value=33;update()}));
+$('slide').oninput=wipe;['full','split','original'].forEach((id,i)=>$(id).onclick=()=>{$('slide').value=i*50;wipe()});update()
+</script></html>

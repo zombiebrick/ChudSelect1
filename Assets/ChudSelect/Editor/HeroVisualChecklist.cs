@@ -36,8 +36,8 @@ namespace ChudSelect.Editor
         static readonly Hero[] Heroes={
             new Hero("Daniel","rat","TrainingPlayer","Check the muzzle and fur in profile, tail clearance during sprint, cigarette grip and pack handoff.",
                 "Art/Rat/Daniel.fbx","Frontend/Match/Resources/ClashGnash.bytes",Coat,"Art/Rat/face_rat.png"),
-            new Hero("Ben","burger","BenView","Check face and twill detail in both outfits, glider deployment and projectile release at the hand.",
-                Art+"Relics.bytes",Ben+"Tailored.fbx",Coat,Ben+"Face.png",Ben+"Twill.png"),
+            new Hero("Ben","burger","BenView","Check both Face.png expressions, low walk, roll, jump landing, two-hand Tommy grip, heavy recoil, Chud face reset, bell lock and transparent inset, Spaceglider return.",
+                Art+"Relics.bytes",Ben+"Tailored.fbx",Coat,Ben+"Face.png",Ben+"Twill.png",Ben+"ChudFace.png",Ben+"Keyboard.png",Ben+"Doorbell.png",Ben+"MaximumMask.shader",Ben+"Maximum.mp3",Ben+"Toll.wav",Ben+"Tommy0.wav",Ben+"Tommy1.wav",Ben+"Tommy2.wav",Ben+"Tommy3.wav",Ben+"Devour.wav",Ben+"Skid.wav"),
             new Hero("Sloan","pickle","PickleController","Check planted blade corners, jump tuck, shield readability, facial vines and Warden hand contact through the rise.",
                 Art+"Canopy.png",Art+"Relics.bytes",Sloan+"LeafburstDry.shader",Sloan+"BriarForms.bytes",Sloan+"BriarCuts.bytes",Sloan+"RootMotion.bytes",Sloan+"HeartwoodV2.bytes",Sloan+"HeartwoodFall.bytes",
                 Sloan+"BriarSurface.shader",Sloan+"HeartwoodBark.shader",Sloan+"RitualGrafts.bytes",

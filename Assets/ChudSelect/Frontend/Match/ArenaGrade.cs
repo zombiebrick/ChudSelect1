@@ -9,10 +9,18 @@ namespace ChudSelect.Frontend
     // sun, mist pass and base colour curves underneath one temporary match grade.
     [DefaultExecutionOrder(1100)]
     [DisallowMultipleComponent]
-    public sealed class ArenaGrade : MonoBehaviour
+    public sealed partial class ArenaGrade : MonoBehaviour
     {
         const int MatchLayer=25, HarbourLayer=HarbourLook.LookLayer;
-        const int Moonstone=2;
+        public const int FirstClear=6, ClearCount=4;
+        LiftGammaGain lift;
+        public int LookIndex=>look;
+        public Color RimColour=>look switch {
+            FirstClear+1=>new Color(.39f,.95f,1,.56f),
+            FirstClear+2=>new Color(1,.81f,.46f,.55f),
+            FirstClear+3=>new Color(.92f,.97f,1,.76f),
+            _=>new Color(.63f,1,.88f,.46f)
+        };
         UniversalAdditionalCameraData data;
         LayerMask priorLayers;
         bool priorPost;
@@ -33,67 +41,55 @@ namespace ChudSelect.Frontend
         public string LookName=>Names[look];
         public void CycleLook()
         {
-            SelectLook((look+1)%Names.Length);
+            ChangeRow(6,1);
+            message="F7    /    "+LookName;
             notice=Time.unscaledTime+1.7f;
         }
         int look;
         // Contrast, saturation, temperature, tint, EV, bloom, vignette, scatter.
         // Trial bypasses the overlay to expose the original training profile.
-        static readonly string[] Names={"Hearth","Sunbreak","Moonstone","Wildwood","Silver print","Ashfall","Trial"};
+        static readonly string[] Names={"Hearth","Sunbreak","Moonstone","Wildwood","Silver print","Ashfall","Daybreak","Verdigris","Ember","Ink","Trial"};
         static readonly float[,] Grades={
             {12,-5,-4,1,.13f,.39f,.21f,.61f},
             {18,12,23,6,.30f,.76f,.29f,.82f},
             {21,-27,-33,9,.01f,.69f,.34f,.77f},
             {9,23,-9,-24,.22f,.49f,.26f,.69f},
             {35,-100,0,0,.22f,.50f,.37f,.67f},
-            {29,-42,17,16,-.08f,.84f,.38f,.53f}
+            {29,-42,17,16,-.08f,.84f,.38f,.53f},
+            {4,-12,2,0,.20f,.14f,.10f,.46f},
+            {11,-24,-26,-3,.13f,.22f,.16f,.57f},
+            {8,4,18,5,.12f,.25f,.14f,.60f},
+            {17,-55,-6,2,.25f,.08f,.12f,.38f}
         };
         static readonly Color[] Shadows={
             new Color(.43f,.494f,.56f),new Color(.45f,.41f,.51f),new Color(.31f,.445f,.66f),
-            new Color(.33f,.55f,.51f),Color.gray,new Color(.38f,.31f,.36f)};
+            new Color(.33f,.55f,.51f),Color.gray,new Color(.38f,.31f,.36f),
+            new Color(.47f,.50f,.54f),new Color(.32f,.52f,.59f),
+            new Color(.43f,.44f,.55f),new Color(.44f,.47f,.52f)};
         static readonly Color[] Highlights={
             new Color(.57f,.52f,.45f),new Color(.72f,.54f,.38f),new Color(.49f,.56f,.64f),
-            new Color(.61f,.61f,.38f),Color.gray,new Color(.79f,.42f,.25f)};
-        // Titan uses the training volume stack, with a darker Moonstone dusk.
-        bool dusk;
-        public void HuntLook()
-        {
-            SelectLook(Moonstone);
-            dusk=true;
-            white.temperature.value=9;
-            white.tint.value=5;
-            if(glow){glow.threshold.value=1.19f;glow.scatter.value=.52f;}
-        }
+            new Color(.61f,.61f,.38f),Color.gray,new Color(.79f,.42f,.25f),
+            new Color(.54f,.52f,.48f),new Color(.55f,.56f,.51f),
+            new Color(.67f,.52f,.39f),new Color(.56f,.53f,.50f)};
         public void SelectLook(int index)
         {
-            dusk=false;
+
             if(glow)glow.threshold.value=.99f;
             look=Mathf.Clamp(index,0,Names.Length-1);
             volume.weight=look==Names.Length-1?0:1;
             if(volume.weight==0)return;
-            grade.contrast.value=Grades[look,0];
+            lift.gamma.value=new Vector4(1,1,1,look<FirstClear?.025f:look==FirstClear+3?.14f:.105f);
+            if(glow && look>=FirstClear)glow.threshold.value=1.3f;
+            ApplyGrade(0,0,0,0);
             white.temperature.value=Grades[look,2];
             white.tint.value=Grades[look,3];
             split.shadows.value=Shadows[look];
             split.highlights.value=Highlights[look];
             if(glow)glow.scatter.value=Grades[look,7];
         }
-        void Update()
-        {
-            if(!FrontPrefs.MenuOpen && Input.GetKeyDown(KeyCode.F7))
-            {
-                CycleLook();
-            }
-        }
         void OnGUI()
         {
-            if(notice<=Time.unscaledTime || FrontPrefs.MenuOpen)return;
-            float width=240;
-            float x=Screen.width*.5f-width*.5f;
-            RatHud.Stamp(0,x-12,46,width+24,36,new Color(.025f,.072f,.082f,.95f));
-            RatHud.Stamp(3,x,78,width,2,new Color(.8f,.66f,.39f));
-            var style=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter,fontStyle=FontStyle.Bold};
-            GUI.Label(new Rect(x,46,width,34),"F7    •    "+LookName+"    "+(look+1)+" / "+Names.Length,style);
+            if(!FrontPrefs.MenuOpen && (PanelOpen || comparing || Inspecting || notice>Time.unscaledTime))DrawAppearance();
         }
 
         public static void Attach(GameObject owner, Camera lens, string champion=null,bool trial=false)
@@ -104,7 +100,7 @@ namespace ChudSelect.Frontend
             var grade=owner.AddComponent<ArenaGrade>();
             grade.lens=lens;
             grade.Setup(cameraData,lens.allowHDR && UniversalRenderPipeline.asset.supportsHDR);
-            grade.SelectLook(Moonstone);
+            grade.BeginAppearance();
 #if UNITY_EDITOR
             // Avoid a cyan placeholder frame while the editor compiles the first
             // ground and sky variants. Restore the editor preference after rendering.
@@ -152,7 +148,7 @@ namespace ChudSelect.Frontend
             split.shadows.Override(new Color(.453f,.495f,.538f));
             split.highlights.Override(new Color(.552f,.512f,.458f));
             split.balance.Override(-9);
-            var lift=profile.Add<LiftGammaGain>();
+            lift=profile.Add<LiftGammaGain>();
             lift.gamma.Override(new Vector4(1,1,1,.025f));
             var tones=profile.Add<ShadowsMidtonesHighlights>();
             tones.shadows.Override(new Vector4(.953f,1,1.044f,0));
@@ -246,19 +242,25 @@ namespace ChudSelect.Frontend
             }
             else if(cinematic){lens.fieldOfView=baseField;cinematic=false;}
             if(volume.weight==0)return;
-            edge.intensity.value=Mathf.Lerp(dusk?.27f:Grades[look,6],.419f,envelope)+.055f*hit;
+            ApplyGrade(envelope,hit,bloom,strike);
+        }
+
+        void ApplyGrade(float envelope,float hit,float bloom,float strike)
+        {
+            bool clean=look>=FirstClear;
+            edge.intensity.value=Mathf.Lerp(Grades[look,6],.419f,envelope)+.055f*hit;
             edge.smoothness.value=.48f+.23f*envelope;
             // Brief contrast cut on heavy contacts. Fall back to the exact chosen look.
             float snap=FrontPrefs.Lite?0:Mathf.SmoothStep(0,1,Mathf.InverseLerp(.54f,.96f,shock));
             snap*=impactStroke==4 || impactStroke==6?1:.36f;
-            grade.contrast.value=(dusk?23:Grades[look,0])+31*snap;
-            grade.saturation.value=Mathf.Max(-100,(dusk?-5:Grades[look,1])-20*envelope+13*bloom+6*hit-46*snap);
-            grade.postExposure.value=(dusk?-.22f:Grades[look,4])+.13f*hit-(high?0:.14f)-.26f*envelope+.6f*strike+.32f*bloom;
+            grade.contrast.value=Grades[look,0]+(clean?8:31)*snap;
+            grade.saturation.value=Mathf.Max(-100,Grades[look,1]-20*envelope+13*bloom+6*hit-46*snap);
+            grade.postExposure.value=Grades[look,4]+.13f*hit-(high?0:.14f)-.26f*envelope+.6f*strike+.32f*bloom;
             if(high)
             {
-                fringe.intensity.value=FrontPrefs.Lite?0:.067f*strike+.029f*hit;
-                glow.intensity.value=(dusk?.32f:Grades[look,5])+.29f*hit+.23f*envelope+.49f*strike+.28f*bloom;
-                grain.intensity.value=FrontPrefs.Lite?0:(look==4?.29f:.087f)+.09f*envelope;
+                fringe.intensity.value=clean || FrontPrefs.Lite?0:.067f*strike+.029f*hit;
+                glow.intensity.value=Grades[look,5]+.29f*hit+.23f*envelope+.49f*strike+.28f*bloom;
+                grain.intensity.value=clean || FrontPrefs.Lite?0:(look==4?.29f:.087f)+.09f*envelope;
             }
         }
 
@@ -277,6 +279,7 @@ namespace ChudSelect.Frontend
 #endif
         void OnDisable()
         {
+            EndAppearance();
 #if UNITY_EDITOR
             RestoreCompilation();
 #endif

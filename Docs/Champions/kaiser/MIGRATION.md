@@ -268,3 +268,9 @@ See MIGRATION.md at project root and Docs/Previews/Blocking/EnemyGlint for rules
 ### 20 December · Guard contact
 
 Rebuilt Swing and Breaker on 11-Warden. Both hands stay 65–69 cm apart on the loaded strike. Removed the second wrist override on Guard. The strike now meets the animated shaft between the palms. See the root migration log and Docs/Previews/Blocking/WeaponContact for Unity evidence and remaining visual spacing limitations.
+
+## Titan Hunt roll footing
+
+A roll onto raised stairs should leave the Warden centered on the interpolated player body throughout tuck, recovery and interruption. Inspection found that KaiserView.LateUpdate re-posed IronMotion at jump height above world zero on every match frame. The roll then rotated this displaced mesh around the correct elevated pivot. BattleActor now passes its interpolated world position for that pose and the authoritative deck for floor effects. Standalone previews keep their existing floor plus jump. No rules or snapshots changed.
+
+The Unity 2022.3.62f3 bundled Roslyn compiler completed the runtime assembly using the local editor response with output redirected to Library/CrickGround.dll. Scoped git diff --check passed. Integration owns the isolated Play worker and the frontend matrix. Visual verification pending there for titan-kaiser rolling uphill, crater edges and interruption. No exact reproduction coordinates were supplied.

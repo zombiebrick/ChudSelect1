@@ -25,14 +25,14 @@ static partial class OnlineChecks
               b.Claw.Hp==b.Claw.MaxHp && b.HuntTick>=112 && b.Me.Champion=="pickle" && a.Me.Champion=="rat",
               "retry restores both hunters and titan at the court");
     }
-    static void Pump(int n,bool attack=false,int skill=0,float z=0,bool hostAttack=false,int hostSkill=0,float guestYaw=180,float hostYaw=0,float range=0,bool guard=false,bool hostGuard=false,bool guestQ=false,bool duck=false,bool hop=false)
+    static void Pump(int n,bool attack=false,int skill=0,float z=0,bool hostAttack=false,int hostSkill=0,float guestYaw=180,float hostYaw=0,float range=0,bool guard=false,bool hostGuard=false,bool guestQ=false,bool duck=false,bool hop=false,SightLine? sight=null)
     {
         for(int i=0;i<n;i++)
         {
             host.Tick(.0167f);guest.Tick(.0167f);
             if(b!=null)
             {
-                b.Step(.0167f,0,z,guestYaw,attack,false,hop && i==0,i==0?skill:0,range,guard:guard,holdQ:guestQ,crouch:duck);
+                b.Step(.0167f,0,z,guestYaw,attack,false,hop && i==0,i==0?skill:0,range,guard:guard,holdQ:guestQ,crouch:duck,sight:sight);
                 a.Step(.0167f,0,0,hostYaw,hostAttack,false,false,i==0?hostSkill:0,guard:hostGuard);
             }
             if(i%24==0)Thread.Sleep(2);
@@ -212,6 +212,11 @@ static partial class OnlineChecks
         Check(ally.Respawn>.6f && b.Me.Respawn>.55f && ally.Hp==0,"nearby ally builds replicated rescue progress");
         a.Me.X=0;Pump(36);
         Check(ally.Respawn==0 && b.Me.Respawn==0,"leaving rescue decays progress");
+        // The rescue fixture is in the scouts' path. Verify the real
+        // approach on both peers before isolating uninterrupted revival.
+        Check(Array.Exists(a.Brood,q=>q.Hp>0 && q.Born==SharedBattle.ScoutTick) &&
+              Array.Exists(b.Brood,q=>q.Hp>0 && q.Born==SharedBattle.ScoutTick),"advance scouts replicated");
+        foreach(var scout in a.Brood)scout.Hp=0;
         a.Me.X=ally.X;Pump(128);
         Check(ally.Hp>0 && ally.Hp<ally.MaxHp && b.Me.Hp>0 && ally.Deaths==1 && ally.Respawn==0,"friend rescued in place");
         End();
@@ -294,7 +299,7 @@ static partial class OnlineChecks
                     if(foe.WarnGuard(hero) && firstAlert==0)firstAlert=i;
                     if(foe.WarnGuard(foe) || foe.WarnGuard(ally))throw new Exception("friendly glint");
                 }
-                Check(firstAlert==(index==1?66:index==2?58:64) && !foe.WarnGuard(hero),
+                Check(firstAlert==(index==1?66:index==2?68:64) && !foe.WarnGuard(hero),
                     "enemy alert starts on cast or Q release and ends at contact "+index);
                 drill.Step(1f/60,0,0,0,false,false,false,0);
                 Check(hero.Evading && hero.Hp==hero.MaxHp && !foe.Protected && drill.DrillResult=="DODGED",
@@ -394,8 +399,8 @@ static partial class OnlineChecks
         Check(!a.Me.ChompWindup && !a.Me.WarnGuard(a.Players[1]) && a.Players[1].Hp<a.Players[1].MaxHp &&
             a.Me.ChompContact==1 && a.Me.Hits==1,"host Chomp hits on the accepted tick without a windup");
         Pump(7,hostGuard:true,hostYaw:135);
-        Check(a.Me.RollTicks==0 && b.Me.Hp<b.Me.MaxHp && a.Me.Cd[1]>0 && a.Me.Hits==1 &&
-            b.Players[0].ChompContact==1,"turning and holding F during recovery cannot cancel or repeat a hit");
+        Check(a.Me.Evading && b.Players[0].Evading && b.Me.Hp<b.Me.MaxHp && a.Me.Cd[1]>0 && a.Me.Hits==1 &&
+            b.Players[0].Skill==0 && b.Players[0].Hits==1,"roll interrupts recovery and preserves exactly one hit");
         End();
         Start("training","rat","pickle");
         a.Players[1].Z=a.Me.Z+2.4f;
@@ -447,6 +452,53 @@ static partial class OnlineChecks
         Check(a.Me.Buff==0 && b.Players[0].Rat.N.Rush==0,"Rush expires on both peers");
         End();
         Start("training","rat","burger");
+        Pump(6);
+        var diner=a.Players[1];
+        var meal=diner.Burgers[0].Value;
+        Check(b.Me.Burgers[0].HasValue && Math.Abs(b.Me.Burgers[0].Value.X-meal.X)<.04,"guest sees own burger");
+        diner.X=meal.X;diner.Z=meal.Y;
+        Pump(8);
+        Check(diner.Fat==65 && b.Me.Fat==65 && !b.Me.Burgers[0].HasValue && b.Me.Meals==1,"host owns burger pickup");
+        diner.X=a.Me.X;diner.Z=a.Me.Z+1;
+        float fed=diner.Hp;
+        Pump(5,hostAttack:true);
+        Check(diner.Fat<65 && diner.Fat>0 && diner.Hp==fed && b.Me.Fat==Math.Ceiling(diner.Fat),"fat absorbs before health");
+        Pump(24,hostAttack:true);
+        Check(diner.Fat==0 && diner.Hp<fed && b.Me.Fat==0,"damage overflows into HP");
+        End();
+        Start("training","rat","burger");
+        Check(a.Players[1].Fat==0 && b.Me.Fat==0,"new battle clears fat");
+        var gunner=a.Players[1];
+        gunner.Fat=gunner.MaxHp;gunner.Meals=47;
+        Pump(5,true,1,guestQ:true,sight:new SightLine(0,0,1.35f,true));
+        Check(b.Me.InFlight && gunner.InFlight && gunner.Spewing && b.Me.Spewing && a.Me.Hp==a.Me.MaxHp,"guest missile and spew in flight");
+        Pump(7,true,guestQ:true,sight:new SightLine(0,0,1.35f,true));
+        Check(b.Me.Missile && gunner.Missile && b.Me.Cd[0]>2 && a.Me.Hp<1200,"guest scoped fire");
+        Check(b.Me.Fat==gunner.Fat && gunner.Fat==gunner.MaxHp-26 && b.Me.Meals==47,"two payments and meal sequence");
+        Pump(145);
+        Pump(8,skill:2);Pump(12);Pump(28,true);
+        Check(b.Me.BlueBolt && gunner.BlueBolt && b.Me.Combo==3,"guest third bolt");
+        End();
+        Start("training","rat","burger");
+        Pump(9,skill:2);
+        Pump(12,skill:3);
+        Check(b.Me.ChudTicks>1080 && b.Me.BellTicks>155 && a.Players[1].BellTicks>155 &&
+            Math.Abs(b.Me.BellPoint.Y-a.Players[1].BellPoint.Y)<.02,"guest Chud and bell lock");
+        float safe=a.Me.Hp;
+        a.Me.X+=7;
+        Pump(42);
+        Check(a.Me.Hp==safe && b.Me.BellTicks<139,"escaping a locked bell avoids damage");
+        End();
+        Start("training","rat","burger");
+        Pump(6,skill:4);
+        Pump(22,attack:true);
+        Check(b.Me.GlideTicks>380 && a.Players[1].GlideTicks>380 && a.Players[1].Combo>=5 &&
+            b.Me.Cd[4]>22 && b.Me.Damage>0,"guest Spaceglider and host piercing fire");
+        Pump(9,duck:true);
+        Check(b.Me.Crouching && a.Players[1].Crouching && b.Me.Combo==a.Players[1].Combo%6,"Ben crouch and drum replicated");
+        End();
+        Start("training","rat","burger");
+        Check(b.Me.GlideTicks==0 && b.Me.Combo==0 && a.Players[1].GlideTicks==0,"new game clears Spaceglider");
         Check(RejectsShop(a) && RejectsShop(b),"host and guest reject trading and picks in training");
         // Send well-formed requests directly to exercise the host's own mode check.
         int cardId=a.Players[1].Augments.Offer(a.Players[1],1,0)?.Id??0;
@@ -458,8 +510,19 @@ static partial class OnlineChecks
             "training host ignores direct guest purchase and draft packets");
         Pump(55,true);
         Check(a.Me.Hp<1670 && b.Me.Damage>0 && b.Players[0].Hp<1670,"remote shot and replicated damage");
-        Pump(28,false,1);
-        Check(b.Me.Cast>0 && a.Me.Slow>0,"burger Q slow");
+        Pump(26);
+        float miss=a.Me.Hp;
+        int fired=b.Me.Cast;
+        Pump(8,true,sight:new SightLine(42,0,1.35f));
+        Check(b.Me.Cast>fired && a.Me.Hp>=miss && Math.Abs(b.Me.ShotHeight)<.02,$"guest ground miss and endpoint ({b.Me.Cast}/{fired}, hp {a.Me.Hp}/{miss}, y {b.Me.ShotHeight})");
+        float beforeBokeZ=a.Players[1].Z;
+        a.Players[1].Z=a.Me.Z+6;
+        a.Players[1].Fat=65;
+        Pump(12,false,1,guestQ:true);
+        Check(b.Me.Spewing && b.Me.Fat<65 && a.Me.Slow>0,"burger Q channel, cost and slow");
+        Pump(8);
+        Check(!b.Me.Spewing && b.Me.Fat>0,"guest release preserves remainder");
+        a.Players[1].Z=beforeBokeZ;
         Pump(70,false,0,-1);
         Pump(30,true,0,0,true);
         Check(b.Me.Z<0 && a.Me.Hits>0,"movement and slash");
@@ -489,9 +552,9 @@ static partial class OnlineChecks
         Pump(8);
         Check(!b.Me.Crouching && !a.Players[1].Crouching,"crouch release replicated");
         a.Me.Z=a.Players[1].Z-2.4f;
-        Pump(26,attack:true);
+        Pump(17,attack:true);
         Pump(9,guard:true);
-        Check(a.Players[1].Hits==1 && a.Players[1].MaceFrame>=32,"F during the downswing cannot erase contact");
+        Check(a.Players[1].Hits==0 && a.Players[1].MaceFrame<0 && b.Me.Evading,"guest F interrupts the downswing before contact");
         End();
         Start("training","crab","kaiser");
         a.Me.X=a.Players[1].X=0;a.Me.Z=-3;a.Players[1].Z=1;
@@ -507,7 +570,7 @@ static partial class OnlineChecks
         Check(a.Players[1].Charging && b.Me.MaceFrame==39 && b.Me.Hits==1 && b.Me.Z<.6f,"guest holds Q and walks");
         float place=a.Players[1].Z;
         Pump(36);
-        Check(Math.Abs(a.Players[1].Z-place)<.08 && b.Me.Damage==245 && b.Me.MogPercent==52,"guest releases Q at base damage "+place+" to "+a.Players[1].Z+" damage "+b.Me.Damage+" mog "+b.Me.MogPercent);
+        Check(Math.Abs(a.Players[1].Z-place)<.08 && b.Me.Damage==279 && b.Me.MogPercent==52,"guest releases Q at base damage "+place+" to "+a.Players[1].Z+" damage "+b.Me.Damage+" mog "+b.Me.MogPercent);
         Pump(15,z:1);
         Check(a.Players[1].Z>place+.5f && a.Players[1].MaceFrame>126,"moving pulls Q out early");
         Pump(100);a.Players[1].MogTicks=SharedBattle.MogMax;
@@ -522,17 +585,17 @@ static partial class OnlineChecks
         Start("training","kaiser","crab");
         a.Players[1].Z=a.Me.Z+2.4f;
         Pump(1,hostAttack:true);
-        Pump(31,hostYaw:180);
+        Pump(21,hostYaw:180);
         Check(a.Me.Hits==0 && a.Me.Yaw==0 && b.Players[0].MaceSwing==1 && b.Players[0].MaceWindup,"first mace swing locks direction without early damage");
         Pump(1,hostYaw:180);
-        Check(a.Me.Hits==1 && a.Me.MaceFrame==32 && a.Me.Damage==100,"first mace contact at frame 32");
-        Pump(31);
+        Check(a.Me.Hits==1 && a.Me.MaceFrame==32 && a.Me.Damage==134,"first mace contact tick 22 pose 32");
+        Pump(15);
         a.Step(0,0,0,0,false,false,false,0,click:true);
-        Pump(43);
+        Pump(33);
         Check(a.Me.Hits==2 && a.Me.Cast==2 && b.Players[0].MaceSwing==2,"late single click queues second swing exactly once");
-        Pump(72,hostAttack:true);
+        Pump(46,hostAttack:true);
         Check(a.Me.Hits==3 && a.Me.Cast==3 && a.Me.Damage>=300 && b.Players[0].SecondPair && b.Players[0].MaceSwing==1 && !b.Me.Airborne,"third is a horizontal left");
-        Pump(72,hostAttack:true);
+        Pump(46,hostAttack:true);
         Check(a.Me.Hits==4 && a.Me.Cast==4 && a.Me.Damage>400 && b.Players[0].SecondPair && b.Players[0].MaceSwing==2,"fourth is a horizontal right");
         Check(a.Me.MogPercent>80 && a.Me.MogPercent<88 && b.Players[0].AuraStacks==3 && b.Players[0].AuraTicks>0,"third hit enables draining aura on both peers without recursive hits");
         Pump(45);
@@ -542,29 +605,30 @@ static partial class OnlineChecks
         Pump(54,hostSkill:2);
         Check(a.Me.Shield>0 && a.Players[1].Z>previousZ && b.Players[0].Sipping,"shield and outward push");
         Check(a.Me.MogTicks==0 && b.Players[0].AuraTicks==0,"sip spends meter and stops aura");
-        Pump(38,hostAttack:true);
+        Pump(28,hostAttack:true);
         Check(a.Me.Hits==5 && !b.Players[0].Sipping && b.Players[0].MaceSwing==1 && a.Me.Shield>260,"attack interrupts drink and retains scaled shield");
-        Pump(60,hostAttack:true);
+        Pump(40,hostAttack:true);
         Check(a.Me.Hits==6 && a.Me.MogPercent==44,"accelerated follow-up during E");
-        Pump(68);
+        Pump(78);
         a.Me.MogTicks=SharedBattle.MogMax;
         Pump(8,hostAttack:true);
         Pump(6,hostSkill:3);
         Check(a.Me.Divine && b.Players[0].Divine && b.Players[0].FlexTicks>0,"stance replicated");
-        Check(a.Me.MaceFrame==13 && a.Me.DivineStrike,"C preserves swing in progress");int oldDamage=(int)a.Me.Damage;
-        Pump(40,hostAttack:true);
-        Check(a.Me.Damage-oldDamage==153 && a.Me.FlexTicks>0,"empowered 135 hit plus 18 aura during C, observed "+(a.Me.Damage-oldDamage));
+        Check((a.Me.MaceFrame==23 || a.Me.MaceFrame==24) && a.Me.DivineStrike,"C preserves swing in progress "+a.Me.MaceFrame+" "+a.Me.DivineStrike);int oldDamage=(int)a.Me.Damage;
+        Pump(30,hostAttack:true);
+        Check(a.Me.Damage-oldDamage==194 && a.Me.FlexTicks>0,"empowered 176 hit plus 18 aura during C, observed "+(a.Me.Damage-oldDamage));
         Check(b.Players[0].FlexTicks>255 && b.Players[0].Divine,"guest retains ninth bit of portrait clock");
-        Pump(330);
+        Pump(340);
         Check(a.Me.CanArmed && b.Players[0].CanArmed && a.Me.CanHits==0,"drop finishes without spending can on early hits");
         a.Players[1].Z=a.Me.Z+12;
         Pump(75,hostAttack:true);
         Check(a.Me.CanHits==0,"empty swing keeps all can hits");
         Pump(76);
         a.Players[1].Z=a.Me.Z+2;
+        a.Players[1].Hp=a.Players[1].MaxHp; // isolate can replication from prior combo damage
         for(int n=1;n<=3;n++)
         {
-            Pump(36,hostAttack:true);
+            Pump(26,hostAttack:true);
             Check(a.Me.CanHits==n && b.Players[0].CanHits==n && b.Players[0].CanAge<8,"can stage replicated "+n+" actual "+a.Me.CanHits+" / "+b.Players[0].CanHits+" age "+b.Players[0].CanAge+" frame "+a.Me.MaceFrame+" hp "+a.Players[1].Hp+" mog "+a.Me.MogTicks+" hits "+a.Me.Hits);
             Pump(36);
         }
@@ -592,7 +656,7 @@ static partial class OnlineChecks
         Start("training","kaiser","crab");
         a.Players[1].Z=a.Me.Z+3;
         Pump(14,hostAttack:true);
-        Pump(22,hostSkill:1);
+        Pump(12,hostSkill:1);
         Check(a.Me.Hits==1 && a.Me.MaceSwing==0 && a.Me.MaceFrame>=34 && a.Me.MaceFrame<40,"first auto flows into Q lift after contact");
         Pump(24);
         Check(b.Players[0].ChainedQ && !b.Players[0].Charging,"guest sees chained draw independently of held key");
@@ -604,7 +668,7 @@ static partial class OnlineChecks
         End();
         Start("training","kaiser","crab");
         a.Players[1].Z=a.Me.Z+2;
-        Pump(340,hostAttack:true);
+        Pump(226,hostAttack:true);
         Check(a.Me.Hits==5 && a.Me.AuraTicks>210 && b.Players[0].AuraStacks==3,"repeated attacks refresh aura");
         Pump(36,hostSkill:1);
         Check(a.Me.Hits==6 && a.Me.AuraTicks>230,"Q refreshes active aura");
@@ -650,7 +714,7 @@ static partial class OnlineChecks
         Pump(8,false,0,0,false,4);
         Check(b.Me.Burn==0 && a.Me.Cd[4]==0,"Crick R is disabled");
         a.Me.Combo=2;a.Me.Cd[0]=0;
-        Pump(14+SharedBattle.MaceAutoContact,false,0,0,true);
+        Pump(14+SharedBattle.MaceAutoTicks,false,0,0,true);
         Check(a.Me.MaceSwing==1 && !b.Me.Airborne && b.Me.Stun==0,"return to flat swing after R");
         End();
         Start("aram","pickle","burger");
@@ -951,11 +1015,14 @@ static partial class OnlineChecks
         End();
         Start("titan","rat","pickle");
         a.BeginProcession();b.BeginProcession();
-        Pump(155);
-        Check(a.EnteringCourt && b.EnteringCourt && a.Me.Z>-40 && b.Me.Z< -26 && Math.Abs(a.HuntTick-b.HuntTick)<10,"castle walk replicated");
-        Pump(338);
+        Pump(34);
+        Check(a.EnteringCourt && b.EnteringCourt && a.Me.Z>-42 && b.Me.Z< -37 && Math.Abs(a.HuntTick-b.HuntTick)<10,"castle walk replicated");
+        Pump(300);
         Check(a.EnteringCourt && b.EnteringCourt && a.Me.Z==-14 && b.Me.Z==-14 && a.Me.Hp==a.Me.MaxHp,"party assembled for sky reveal");
-        Pump(205);
+        Pump(720);
+        Check(a.EnteringCourt && b.EnteringCourt && a.Me.Z==-14 && b.Me.Z==-14 &&
+              Math.Abs(a.HuntTick-b.HuntTick)<10,"party stays together through the long reveal");
+        Pump(159);
         Check(!a.EnteringCourt && !b.EnteringCourt && a.Limbs[0].Hp==0 && b.Limbs[0].Hp==0,"control returned before tower falls");
         End();
         RescueChecks();
@@ -973,6 +1040,10 @@ static partial class OnlineChecks
         float beforeCut=a.ShellHealth;
         Pump(20,hostAttack:true);
         Check(a.ShellHealth<beforeCut && Math.Abs(b.ShellHealth-a.ShellHealth)<.005f,"direct counterattack and guest health");
+        Check(a.HitSection==0 && a.HitSection==b.HitSection && a.HitCell==b.HitCell &&
+              a.ShellGone(0,a.HitCell>>4,a.HitCell&15) && a.ShellMask(0)==b.ShellMask(0) &&
+              !a.ShellGone(0,a.HitCell>>4,(a.HitCell+8)&15) && b.ShellMask(1)==0,
+              "near-side contact removes only the struck patch on both peers");
         Check(a.Exposed && b.Exposed && a.HookAt==0 && b.HookAt==0,"embedded claw remains accessible without detached attacks");
         End();
         Start("titan","rat","pickle");
@@ -980,7 +1051,7 @@ static partial class OnlineChecks
         Pump(590-a.HuntTick);
         Check(a.Exposed && b.Exposed && a.Me.Hp<a.Me.MaxHp && a.AimZ==b.AimZ,"first plunge replicated");
         Check(Array.Exists(b.Brood,q=>q.Hp>0 && q.Born>a.Impact),"guest receives embedded-claw swarm");
-        for(int phase=0;phase<2;phase++)
+        for(int phase=0;phase<3;phase++)
         {
             a.Me.X=a.AimX;a.Me.Z=a.AimZ-1.5f;
             for(int tick=0;tick<160 && !a.ShellOpen;tick++)Pump(1,hostAttack:true);
@@ -988,31 +1059,96 @@ static partial class OnlineChecks
             Check(a.ShellOpen && b.ShellOpen && a.FleshHealth==1 && b.FleshHealth==1 &&
                   a.PlateHealth(0)==0 && b.PlateHealth(0)==0 && b.PlateHealth(7)==1,
                   "independent crack and intact upper arm on both peers");
+            Check(a.ShellMask(0)!=0 && a.ShellMask(0)!=ulong.MaxValue && a.ShellMask(0)==b.ShellMask(0)
+                && b.ShellMask(7)==0 && b.ShellMask(8)==0 && b.ShellMask(15)==0,
+                "breach leaves individual scales intact on both peers");
             int scrap=Array.FindIndex(a.Meat,m=>m.Born>0 && !m.Eaten);
             Check(scrap>=0 && a.Meat[scrap].Born>0 && b.Meat[scrap].Born==a.Meat[scrap].Born && !b.Meat[scrap].Eaten,"shell dropped edible scrap");
             var feeder=a.Brood[SharedBattle.BroodLimit-1];
             feeder.X=a.Meat[scrap].X;feeder.Z=a.Meat[scrap].Z;
-            feeder.Hp=feeder.MaxHp=48;feeder.Bite=0;feeder.Feeds=0;
+            feeder.Hp=feeder.MaxHp=phase<2?48:72;feeder.Bite=0;feeder.Feeds=0;
             feeder.Born=a.HuntTick;
             Pump(32);
             Check(!a.Meat[scrap].Eaten && !b.Meat[scrap].Eaten,"freshly landed tissue remains visible");
             Pump(SharedBattle.FeedingAge-30);
             var copy=b.Brood[SharedBattle.BroodLimit-1];
-            Check(a.Meat[scrap].Eaten && b.Meat[scrap].Eaten && feeder.Feeds==1 && copy.Feeds==1 && copy.Hp==107 &&
+            Check(a.Meat[scrap].Eaten && b.Meat[scrap].Eaten && feeder.Feeds==1 && copy.Feeds==1 && copy.Hp==(phase<2?107:131) &&
                 copy.Bite< -55,$"last swarm slot ate scrap once, grew and replicated {feeder.Feeds}/{copy.Feeds} HP {copy.Hp} bite {copy.Bite}");
             a.Me.X=a.AimX;a.Me.Z=a.AimZ-1.5f;
-            a.Claw.Hp=(phase==0?a.Claw.MaxHp*.5f:0)+1;
-            Pump(10,hostAttack:true);
+            Check(!a.BareEnough && !b.BareEnough && !a.BlueCellsVisible && a.BlessingTick==0,"a single hole cannot skip supports");
+            // Exercise normal replicated damage after staging six destroyed supports.
+            for(int j=1;j<=5;j++)a.BreakSupport(j,j,0,10000);
+            a.BreakSupport(6,6,0,phase<2?279:391);
+            Check(!a.BareEnough,"still needs seventh support");
+            a.Me.Hp=a.Me.MaxHp;
+            Pump(7,hostAttack:true);
             if(phase==0)
             {
-                Check(a.Mutating && b.Mutating && !b.Exposed && a.Winner<0 && b.Side==-1,"first claw destroyed triggers mutation");
-                Pump(SharedBattle.MutationTicks+2);
+                Check(a.Reacting && b.Reacting && b.SecondGreen && !a.ClawInReach && b.Side==-1 && !a.SecondClaw,"first break reaction replicated");
+                Check(a.GreenMask(1,6)!=0 && a.GreenMask(1,6)==b.GreenMask(1,6) && b.ShellHealth==1,"first scars survive hand swap");
+                Pump(SharedBattle.ReactionTicks+6-a.ReactionAge);
+                Pump(-a.Age-10);
+                Pump(38,guard:true,hostGuard:true);
+                Check(a.Exposed && b.Exposed && b.SecondGreen && !b.Cinematic,"fresh second green claw lands");
+            }
+            if(phase==1)
+            {
+                Check(a.GreenMask(-1,6)!=0 && a.GreenMask(-1,6)==b.GreenMask(-1,6) && b.GreenMask(1,6)!=0,"both green shells remembered");
+                Check(a.Mutating && b.Mutating && !b.Exposed && a.Winner<0 && b.Side==-1,"second claw destroyed triggers mutation");
+                for(int region=0;region<SharedBattle.ShellRegions;region++)
+                    Check(a.ShellMask(region)==0 && b.ShellMask(region)==0,"fresh shell region "+region);
+                Pump(SharedBattle.HardenEnd+6-a.MutationAge);
+                Check(a.MutationCinematic && b.MutationCinematic && a.MoltFrame>=76 && b.MoltFrame>=76 &&
+                      a.RuinTick[11]==0 && b.RuinTick[11]==0,"both peers finish hardening before the bell drops");
+                Pump(SharedBattle.MutationHandoff+6-a.MutationAge);
+                Check(!a.MutationCinematic && !b.MutationCinematic && a.Mutating && b.Mutating &&
+                      a.RuinTick[11]==a.FrenzyTick+SharedBattle.BellCrash && a.RuinTick[11]==b.RuinTick[11],"guest sees tower collapse and early handoff");
+                Check(b.Scars.Count==a.Scars.Count && b.Scars[b.Scars.Count-1].Tick==a.RuinTick[11] &&
+                      b.Scars[b.Scars.Count-1].Radius==SharedBattle.NaveRadius && b.RuinTick[12]>0,"nave crater replicated");
+                float oldZ=b.Me.Z;
+                Pump(24,z:-1);
+                Check(b.Me.Z<oldZ-.5f && Math.Abs(a.Players[1].Z-b.Me.Z)<1,"guest repositions during mutation");
+                Pump(SharedBattle.MutationTicks+6-a.MutationAge);
                 Check(!a.Mutating && !b.Mutating && a.ShellHealth==1 && b.ShellHealth==1,"second shell intact");
-                Pump(28-a.Age);
+                Check(a.Pattern==3 && b.Pattern==3 && a.Age< -90 && b.Age< -90,"charged overhead replicated with a warning");
+                Pump(-a.Age-30);
+                Check(!a.SweepAttack && !b.SweepAttack && a.HammerTip.Y>a.AimY+50 && b.HammerTip.Y>b.AimY+50 &&
+                      Math.Abs(a.HammerTip.Z-b.HammerTip.Z)<.1f,"hammer high above the same locked point");
+                Pump(-a.Age-10);
+                Pump(38,guard:true,hostGuard:true);
                 Check(a.Exposed && b.Exposed && b.SecondClaw,"mutated claw lands");
             }
         }
-        Check(a.Winner==0 && b.Winner==0 && b.Claw.Hp==0,"second claw destroyed ends fight");
+        Check(a.BlueCellsVisible && b.BlueCellsVisible && b.CellHealth(0)==1 && b.CellHealth(1)==1,"paired cells visible after harder red supports break");
+        a.DamageCell(0,a.Claw.MaxHp*.25f-1);
+        a.DamageCell(1,a.Claw.MaxHp*.25f-1);
+        for(int i=0;i<2;i++)
+        {
+            if(i==1)
+            {
+                for(int t=0;t<700 && !(a.Exposed && a.Side==1 && a.Age>=10);t++)Pump(1,guard:true,hostGuard:true);
+                Check(a.Exposed && a.Side==1 && b.Side==1 && a.ShellHealth==1 && !a.BlueCellsVisible && b.RedMask(-1,0)!=0,"surviving red hand has independent armour");
+                for(int j=0;j<7;j++)a.BreakSupport(j,j,8,10000);
+                Pump(7);
+                Check(a.BlueCellsVisible && b.BlueCellsVisible && b.ActiveCell==1,"second relay uncovered");
+            }
+            a.Me.Cd[0]=0;a.Me.Hp=a.Me.MaxHp;a.Me.X=a.AimX;a.Me.Z=a.AimZ+(i==0?-1.5f:1.5f);
+            a.Me.Deck=a.WalkingFloor(a.Me.X,a.Me.Z);
+            for(int n=0;n<30 && a.CellHealth(i)>0;n++)Pump(1,hostAttack:true,hostYaw:i==0?0:180);
+            Pump(6);
+            Check(a.CellHealth(i)==0 && b.CellHealth(i)==0 && a.Winner<0 && b.Winner<0 &&
+                  (i==1 || a.CellHealth(1)>0 && b.CellHealth(1)>0),"socket destruction replicated "+i+" age "+a.Age);
+        }
+        Check(a.Draining && b.Draining && !a.ClawInReach && b.Claw.Hp==0,"both sockets broken, no immediate victory");
+        a.Me.X=a.Players[1].X=5;a.Me.Z=a.Players[1].Z=0;
+        Pump(SharedBattle.DrainTicks+6-a.FinaleAge);
+        Check(a.Retreating && b.Retreating && !a.AmuletReady,"retreat after drain");
+        Pump(SharedBattle.DrainTicks+SharedBattle.RetreatTicks+6-a.FinaleAge);
+        Check(a.AmuletReady && b.AmuletReady && a.Winner<0 && b.Winner<0,"amulet awaits a physical pickup");
+        a.Players[1].X=SharedBattle.AmuletX;a.Players[1].Z=SharedBattle.AmuletZ;
+        a.Players[1].Deck=a.WalkingFloor(SharedBattle.AmuletX,SharedBattle.AmuletZ);
+        Pump(8);
+        Check(a.Winner==0 && b.Winner==0 && b.Claw.Hp==0,"guest collects amulet to win");
         RetryHunt();
         End();
         Start("titan","rat","pickle");

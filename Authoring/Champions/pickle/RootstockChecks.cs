@@ -28,12 +28,12 @@ static class RootstockChecks
 
     static void Main()
     {
-        int[] contacts={0,42,42,42,41,24,22}, lengths={0,66,66,76,93,40,36}, damage={0,150,170,235,330,175,375};
+        int[] contacts={0,27,27,27,41,24,22}, lengths={0,51,51,61,93,40,36}, damage={0,150,170,235,330,175,375};
         var press=new Command{Cast=Button.Q};
         var click=new Command{Click=true,Attack=true};
         var tether=new Command{Cast=Button.E,ThrowRange=Rootstock.Reach};
         Reset();
-        Tick(1,click);Tick(55);
+        Tick(1,click);Tick(40);
         Tick(1,new Command{Spin=true});
         Expect(hero.Combo==9 && hero.FromLeft,"chain from planted side into spin");
         target.Position=-V.UnitY*3;
@@ -49,8 +49,8 @@ static class RootstockChecks
         Reset();
         var movingTap=new Command{Click=true,Attack=true,Aim=V.UnitY,Move=new V(1,1),Sprint=true};
         var moving=new Command{Aim=V.UnitY,Move=new V(1,1),Sprint=true};
-        Tick(1,movingTap);Tick(58,moving);Tick(1,movingTap);Tick(18,moving);
-        Expect(Math.Abs(hero.Position.Length()-(73*Rootstock.SwingSpeed+5*Rootstock.SprintSpeed)/60)<.002 && hero.Combo==2 && !hero.Sprinting,"full auto chain moves diagonally");
+        Tick(1,movingTap);Tick(43,moving);Tick(1,movingTap);Tick(18,moving);
+        Expect(Math.Abs(hero.Position.Length()-(58*Rootstock.SwingSpeed+5*Rootstock.SprintSpeed)/60)<.002 && hero.Combo==2 && !hero.Sprinting,"full auto chain moves diagonally");
         hero=new PickleCombat();
         for(int blade=1;blade<=3;blade++)
             Expect(PickleCombat.Covers(0,blade,1,3.6,0,0) && !PickleCombat.Covers(0,blade,1,3.8,0,0),"same sweep "+blade);
@@ -58,7 +58,7 @@ static class RootstockChecks
         {
             Tick(1,click);
             Expect(hero.FromLeft==(i%2==1),"alternate across combo reset "+i);
-            Tick(PickleCombat.Length(hero.Combo)-1);
+            Tick(lengths[hero.Combo]-1);
         }
         Tick(90);Tick(1,click);Tick(54,new Command{Sprint=true,Move=V.UnitY});
         Expect(hero.Sprinting && !hero.FromLeft,"can pull free after planting");
@@ -192,7 +192,7 @@ static class RootstockChecks
             target.Position=hero.Position+V.UnitY*2;
             Tick();
             Expect(ordered && hero.Events.Count==2 && hero.Events[0].Damage==damage[swing] &&
-                target.Hp==1670-damage[swing] && Math.Abs(hero.SwingPhase-contacts[swing]/(float)lengths[swing])<.001,
+                target.Hp==1670-damage[swing] && Math.Abs(hero.SwingPhase-PickleCombat.Contact(swing)/(float)PickleCombat.Length(swing))<.001,
                 "one authored contact for stroke "+swing);
             if(swing>=5)Expect(target.Air>0 && hero.Cd[0]>7,"Upheaval launch "+swing);
             Tick(lengths[swing]-contacts[swing]-1);
@@ -201,22 +201,22 @@ static class RootstockChecks
             Expect(hero.Action==ActionId.Idle && target.Hp==1670-damage[swing],"clean recovery "+swing);
         }
         Reset();
-        Tick(1,click);Tick(42);Tick(1,click);Tick(7);
+        Tick(1,click);Tick(27);Tick(1,click);Tick(7);
         Expect(hero.Flowing && hero.Combo==2 && hero.BladeAge==0,"link after contact plus eight");
-        Tick(29);Expect(target.Hp==1520,"linked second windup");Tick();
-        Expect(target.Hp==1350,"linked second hits on tick 30");
+        Tick(26);Expect(target.Hp==1520,"linked second windup");Tick();
+        Expect(target.Hp==1350,"linked second hits on tick 27");
         Tick(1,press);Tick(7);
         Expect(hero.Combo==5 && hero.Flowing && hero.Cd[0]==8,"carry into Q");
         Tick(17);Expect(target.Hp==1350,"linked Q windup");Tick();
         Expect(target.Hp==1175,"linked Q hits on tick 18");
         Reset();
-        Tick(1,click);Tick(6);Tick(1,click);Tick(34);Tick(1,click);Tick(24);
+        Tick(1,click);Tick(6);Tick(1,click);Tick(19);Tick(1,click);Tick(24);
         Expect(hero.Action==ActionId.Idle && target.Hp==1520,"early and contact taps do not queue");
         Reset();
-        Tick(1,click);Tick(55);Tick(1,click);Tick(2);Tick(1,click);Tick(73);
+        Tick(1,click);Tick(40);Tick(1,click);Tick(2);Tick(1,click);Tick(73);
         Expect(hero.Action==ActionId.Idle && hero.Combo==2 && target.Hp==1350,"late spam buys only one follow-up");
         Reset();
-        Tick(1,click);Tick(55);Tick(1,click);Tick(65);Tick(1,click);Tick(10);
+        Tick(1,click);Tick(40);Tick(1,click);Tick(65);Tick(1,click);Tick(10);
         Expect(hero.Combo==3 && hero.BladeAge==10 && target.Hp==1350,"late taps chain on recovery");
         Tick(66);Tick(1,click);
         Expect(hero.Combo==1 && hero.VisualStroke==7,"alternate cleave retains first contact timing");

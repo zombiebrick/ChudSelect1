@@ -5,24 +5,35 @@
 // follow the viewing ray so the two Blender meshes share the same fog.
 float SummitBank(float3 ray)
 {
-    float2 uv=ray.xy*float2(10,57)+float2(.026*_Time.y,0);
+    float2 uv=ray.xy*float2(10,57)+float2(_HuntCloud.x>.5?0:.026*_Time.y,0);
     return .63*valueNoise(uv)+.25*valueNoise(uv*2.3)+.12*valueNoise(uv*5.8);
 }
 half3 SummitVeil(float3 ray,float3 skull,float altitude,float rise,half3 sky,half3 rock,half3 surface,float visibility)
 {
     float bank=SummitBank(ray);
-    float lip=skull.y+(bank-.5)*12;
-    float crown=smoothstep(-10,1,lip);
     float wake=smoothstep(.41,.92,rise);
     float air=smoothstep(70,145,altitude);
-    float mist=(.48+.34*bank)*(.55+.45*crown);
     half3 under=lerp(sky,rock*half3(1.28,1.09,.78)+half3(.049,.031,.011),
         visibility*(1-wake)*smoothstep(.16,.29,ray.y+.07*(bank-.5))*.64);
-    // Keep a strip of moving mist through the lenses after the eyes open.
-    float crossing=exp(-abs(skull.y+4+(bank-.5)*16)*.22);
     float fury=saturate(rise-1);
     surface*=lerp(half3(1,1,1),half3(1.17,.86,.76),fury);
-    return lerp(under,surface,saturate(visibility*wake*air*(mist+.28*fury)*(1-(.42-.27*fury)*crossing)));
+    if(_HuntCloud.x<.5)return lerp(under,surface,saturate(visibility*wake*air));
+    // Keep the eye strip solid. A fixed cloud shelf overlaps
+    // the brow and jaw while the same silhouette changes from rock to shell.
+    float storm=SummitBank(ray+float3(.08,.031,0));
+    float lip=skull.y+14*(bank-.5)+6*(storm-.5);
+    float clear=smoothstep(-11,-6,lip)*(1-smoothstep(-2,9,lip));
+    half3 shelf=lerp(half3(.013,.018,.021),half3(.094,.084,.063),smoothstep(.26,.85,storm));
+    half3 summit=lerp(rock*.71,surface*(.56+.44*clear),wake*air);
+    summit=lerp(summit,shelf,(1-clear)*(.24+.5*bank));
+    // A nearly black brow remains integrated into the fixed cloud bank.
+    // The separate eye mesh keeps its natural amber highlights.
+    if(_Kind==2){
+        half3 umbra=lerp(half3(.005,.009,.013),half3(.039,.039,.035),storm);
+        summit=lerp(summit,umbra,(.75+.13*_HuntCloud.w)*wake);
+        summit=lerp(summit,shelf,.78*(1-clear)*wake);
+    }
+    return lerp(sky,RidgeStorm(summit,ray),saturate(visibility));
 }
 
 // Project along the exported axes.

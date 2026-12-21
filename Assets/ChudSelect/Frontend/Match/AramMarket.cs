@@ -372,7 +372,7 @@ namespace ChudSelect.Frontend
             string focus=p.Champion=="zombiebrick"?"Magic for damage. Buy defence to survive between recalls.":
                 p.Champion=="crab"?"Build magic for attacks and spells. Essence also boosts C.":
                 p.Champion=="kaiser"?"Physical attacks and Q. Essence strengthens C and R.":
-                p.Champion=="burger"?"Physical attacks and E. Build magic for Q, R and burns.":
+                p.Champion=="burger"?"Physical Tommy gun and heavy rounds. Magic for Q, C and burns.":
                 p.Champion=="pickle"?"Physical attacks. Mix physical and essence for abilities.":
                 "Physical attacks, Q and E. Essence strengthens R.";
             Label(new Rect(23,162,631,25),focus,15,Dim);

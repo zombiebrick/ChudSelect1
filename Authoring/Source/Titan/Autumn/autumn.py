@@ -64,6 +64,8 @@ def finish(label,origin=None):
     uv=mesh.uv_layers.new(name='Mortar')
     flutter=mesh.uv_layers.new(name="Flutter",do_init=False) if leafData else None
     for face in mesh.polygons:
+        if ids[face.material_index]=='Bark' and len(face.vertices)==4:
+            face.use_smooth=True
         if face.vertices[0] in leafData:
             for i in face.loop_indices:
                 coord,params=leafData[mesh.loops[i].vertex_index]
@@ -110,23 +112,34 @@ def post(x,y,scale):
     for i in range(7):
         for k in range(random.randint(1,3)):
             block(x+copysign(1,x)*(.94+i*.93),y+R(-.12,.12),k*.28,.9,.64,.275,pick([A,A,L]))
-def twig(p,q,r,end,n=6):
+def twig(p,q,r,end,n=6,bend=None):
     axis=(q-p).normalized()
     p=p-axis*(r*.47)
     q=q+axis*(end*.47)
     a=axis.orthogonal().normalized()
     c=axis.cross(a)
     j=len(v)
-    for pt,size in ((p,r),(q,end)):
+    # Bow the load-bearing limbs and flare their collars without changing
+    # the canopy sockets or consuming the seeded layout's random stream.
+    steps=10 if bend is not None else 3 if r>.10 else 1
+    if steps>1:n+=4
+    for ring in range(steps+1):
+        u=ring/steps
+        pt=p.lerp(q,u)+sin(pi*u)*r*(a*.44+c*.27)
+        if bend is not None:
+            pt=p.lerp(bend,u).lerp(bend.lerp(q,u),u)
+        size=(r+(end-r)*u)*(1+.42*(1-u)**5 if bend is not None else 1)
         for i in range(n):
             t=tau*i/n
-            v.append(pt+size*(a*cos(t)+c*sin(t)))
+            v.append(pt+size*(1+.084*cos(5*t+u))*(a*cos(t)+c*sin(t)))
     if r>.06:
         emit(tuple(reversed(range(j,j+n))),"Bark")
-        emit(tuple(range(j+n,j+n*2)),"Bark")
-    for i in range(n):
-        k=j+(i+1)%n
-        emit((j+i,k,k+n,j+i+n),'Bark')
+        emit(tuple(range(j+n*steps,j+n*(steps+1))),"Bark")
+    for ring in range(steps):
+        for i in range(n):
+            k=j+(i+1)%n
+            emit((j+i,k,k+n,j+i+n),'Bark')
+        j+=n
 def blade(p,a,c,mat,kind):
     # UV0 continuous from petiole to tip. UV1 shares a wind phase per leaf
     # and tells the material whether to ripple in wind or kick up underfoot.
@@ -180,17 +193,18 @@ def cluster(q,r):
 
 hooks=[]
 def canopy(side,x,y,z,scale):
-    z*=1.46 if y!=18 else 1.34
-    scale*=1.23 if y!=18 else 1.12
+    # Arch away from the nave. Leave sight lines under the crown and
+    # draw the eye upward through a pair of uneven, wind-sheared tiers.
+    z*=1.67 if y!=18 else 1.51
+    scale*=1.10 if y!=18 else 1.01
     tips=[]
     base=Vector((x,y,-.17))
-    shoulder=Vector((x+side*.51,y,z*.49))
-    bend=base.lerp(shoulder,.58)+Vector((.14*side,.19,0))
-    twig(base,bend,.39*scale,.286*scale,9)
-    twig(bend,shoulder,.30*scale,.24*scale,9)
+    shoulder=Vector((x+side*.93,y,z*.53))
+    bend=base.lerp(shoulder,.58)+Vector((-.24*side,.28,0))
+    twig(base,shoulder,.39*scale,.24*scale,9,bend)
     for n in range(5):
         a=tau*n/5+R(-.23,.23)
-        p=shoulder+Vector((1.36*cos(a),1.08*sin(a),z*R(.25,.37)))*scale
+        p=shoulder+Vector((1.51*cos(a)+.23*side,1.23*sin(a),z*R(.22,.35)+.42*side*cos(a)))*scale
         tips.append(p)
         elbow=shoulder.lerp(p,.53)+Vector((R(-.22,.22),R(-.23,.23),-.16))
         twig(shoulder,elbow,.18*scale,.126*scale)
@@ -198,7 +212,7 @@ def canopy(side,x,y,z,scale):
         for j in range(5):
             b=a+(j-2)*.88+R(-.22,.22)
             span=R(1.25,1.96)
-            q=p+Vector((cos(b)*span,sin(b)*span,R(.35,1.52)+.48*(j%2)))*scale
+            q=p+Vector((cos(b)*span+.42*side,sin(b)*span,R(.43,1.27)+.52*(j%2)+.45*side*cos(b)))*scale
             fork=p.lerp(q,.55)+Vector((R(-.24,.24),R(-.24,.24),.13))
             twig(p,fork,.079*scale,.042*scale,5)
             twig(fork,q,.046*scale,.018*scale,4)
@@ -256,17 +270,22 @@ for side in [-1,1]:
     canopy(side,side*14,-9,5.6,1.35)
     random.setstate(state)
     finish('Maple'+label+'3')
-    for n in range(210):
-        x=side*R(1.7,8);y=R(6,22)
+    for n in range(120):
+        x=side*R(4.95,9);y=R(6,22)
+        if abs(y-5-.5*abs(x))<2.35:continue
         if abs(x)<6.05 and y>18.55:continue
         clump(x,y,min(1,abs(x)*.28))
         if n%3==0:
             pier(x,y,-.08,[(0,R(.15,.41)),(R(.09,.27),R(.1,.23)),(R(.19,.41),.061)],pick([S,A,A]),5,.81,R(0,5))
     finish('Verge'+str(side))
-    for n in range(510):
-        x=side*R(.18,7.5);y=R(4,23)
+    for n in range(230):
+        y=R(4,23)
+        # Thin windrows on the shoulders with occasional loose leaves.
+        x=side*(R(.28,7.5) if n%7==0 else R(3.93,6.81)+.58*sin(y*.8))
+        if abs(y-5-.5*abs(x))<2.0 and n%5:continue
         if abs(x)<5.85 and y>18.75:continue
-        maple(Vector((x,y,R(.019,.061))),R(.025,.15),R(0,tau),R(-.13,.13),pick(['Russet','Maple','Cider','Straw']))
+        leaf=(Vector((x,y,R(.019,.061))),R(.025,.15),R(0,tau),R(-.13,.13),pick(['Russet','Maple','Cider','Straw']))
+        if abs(x)>3.8 and n%3:maple(*leaf)
     finish('Litter'+str(side))
 for key,hook in zip([k[5:] for k in audit if k.startswith('Maple')],hooks,strict=True):
     assert hook.z>4

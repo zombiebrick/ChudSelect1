@@ -17,7 +17,7 @@ function Save-HuntSequence([string]$action,[int]$ticks){
     "$($step.hero) $($step.frame) $action hp=$($step.hp) clash=$($step.clash) damage=$($step.damage)"|Tee-Object -FilePath (Join-Path $folder.FullName 'timeline.txt') -Append
 }
 # Continuous Unity footage, two simulation ticks per output frame.
-$sequence='idle 180','idle 180','idle 180','idle 180','idle 180','idle 188'
+$sequence=@('idle 180')*9 + @('idle 16')
 if($Slam){
     $sequence+='idle 36','hold 10','idle 94','idle 110','idle 130','idle 90'
 }else{

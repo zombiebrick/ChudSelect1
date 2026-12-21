@@ -72,8 +72,9 @@ namespace ChudSelect.Frontend
                     source.PlayOneShot(slot==1?draw:slot==2?grip:slot==3?packet:slot==4?release:slide,basic?.15f:.25f);
                     break;
                 case "burger":
-                    source.PlayOneShot(slot==2?hard:slot==3?slide:packet,basic?.22f:.27f);
-                    if(basic || slot==4)source.PlayOneShot(soft,.14f);
+                    if(basic)break; // BenView owns the report on the muzzle frame.
+                    source.PlayOneShot(slot==2?hard:slot==3?slide:packet,.27f);
+                    if(slot==4)source.PlayOneShot(soft,.14f);
                     break;
                 case "crab":
                     source.PlayOneShot(slot==3?wood:pages,.23f);
@@ -95,8 +96,9 @@ namespace ChudSelect.Frontend
                     source.PlayOneShot(basic?firm:grind,.19f);
                     break;
                 case "burger":
+                    if(basic){source.PlayOneShot(firm,.095f);break;}
                     source.PlayOneShot(slot==2?strike:pop,.33f);
-                    source.PlayOneShot(basic?turn:firm,.21f);
+                    source.PlayOneShot(firm,.21f);
                     break;
                 case "crab":
                     source.PlayOneShot(ice,basic?.15f:.24f);
@@ -173,7 +175,7 @@ namespace ChudSelect.Frontend
                     {
                         voice.impact.pitch=1+.068f*Cos(p.Hits*2.19f);
                         if(local && p.Champion=="pickle")
-                            SloanMix.Play(voice.impact,"Marker",.35f,1+.026f*Sin(p.Hits*2.4f));
+                            SloanMix.Play(voice.impact,"Marker",battle.Titan?.11f:.35f,1+.026f*Sin(p.Hits*2.4f));
                         Contact(voice.impact,p.Champion,voice.contactSlot);
                         voice.contactAt=-1;
                         if(local)CombatContacts++;

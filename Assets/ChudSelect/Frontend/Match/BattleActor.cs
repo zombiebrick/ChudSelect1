@@ -27,6 +27,7 @@ namespace ChudSelect.Frontend
         readonly Quaternion dummyRest;
         readonly B.BenController ben;
         readonly B.BenView benView;
+        internal readonly BenEncore Encore;
         readonly K.KacperController cat;
         readonly P.PickleController pickle;
         CanopyWard ward;
@@ -98,6 +99,8 @@ namespace ChudSelect.Frontend
         public P.PickleCombat SwordState=>pickle?pickle.State:null;
         readonly MatchParticles matchParticles;
         Vector3 previousSwordRoot;
+        internal bool BenAiming;
+        readonly BenSpew spew=new BenSpew();
         readonly SharedBattle court;
         public BattleActor(BattlePlayer p,Transform root,Camera camera,Material material,BattlePlayer me,Transform trainingDummy=null,
             MatchParticles effects=null,SharedBattle hunt=null)
@@ -132,6 +135,7 @@ namespace ChudSelect.Frontend
                 case "burger":
                     ben=new B.BenController(Id);
                     benView=Body.gameObject.AddComponent<B.BenView>();
+                    Encore=new BenEncore(benView,root,camera,local);
                     break;
                 case "zombiebrick":
                     brick=Body.gameObject.AddComponent<ZombieBrickView>();
@@ -347,7 +351,7 @@ namespace ChudSelect.Frontend
             // the whole displacement on the first tick spikes speed and can
             // trip the teleport guard, then leave the legs stationary.
             int remaining=FloorToInt(clock*60);
-            if(pickle && (previousSwordRoot-Position).sqrMagnitude>36)previousSwordRoot=Position;
+            if((pickle || ben!=null) && (previousSwordRoot-Position).sqrMagnitude>36)previousSwordRoot=Position;
             while(clock>=1f/60)
             {
                 clock-=1f/60;
@@ -356,8 +360,19 @@ namespace ChudSelect.Frontend
                 pending=0;
                 if(ben!=null)
                 {
-                    ben.Position=pos;
-                    ben.Step(new B.BenInput { Aim=fwd,Attack=auto,Cast=(B.Skill)key,Jump=jump },Array.Empty<B.BenTarget>());
+                    previousSwordRoot=Vector3.Lerp(previousSwordRoot,Position,1f/Max(1,remaining--));
+                    benView.Aiming=BenAiming;
+                    benView.Deck=State.Deck;
+                    ben.Spewing=State.Spewing;
+                    ben.Missile=State.Missile;ben.BlueBolt=State.BlueBolt;ben.InFlight=State.InFlight;
+                    benView.FlightHead=new Vector3(State.ShotPoint.X,State.ShotHeight,State.ShotPoint.Y);
+                    benView.ShotEnd=State.Skill==5
+                        ?new Vector3(State.ShotPoint.X,State.ShotHeight,State.ShotPoint.Y)
+                        :BenAiming?matchCamera.transform.position+matchCamera.transform.forward*26:(Vector3?)null;
+                    benView.Shield=State.Shield;
+                    ben.Mirror(new V(previousSwordRoot.x,previousSwordRoot.z),fwd,State.Y,State.Crouching,State.Speed,State.GlideTicks,State.Buff,
+                        State.Combo,State.ChudTicks,State.Hp<=0,State.RollTicks>0 || State.GuardTicks>0 || State.Stun>0,
+                        (B.Skill)key,auto);
                     benView.Present(ben,Array.Empty<B.BenTarget>());
                 }
                 else if(pickle)
@@ -457,7 +472,7 @@ namespace ChudSelect.Frontend
             walking=new V(travel.x,travel.z);
             if(walking.LengthSquared()>.0001f)walking=V.Normalize(walking);
             Position=Vector3.Lerp(Position,destination,1-Exp(-(local?29:18)*dt));
-            yaw=p.ChompWindup || rat!=null && serial!=p.Cast && p.Skill==1?p.Yaw:LerpAngle(yaw,p.Yaw,1-Exp(-24*dt));
+            yaw=p.Gunner && (p.Skill==5 || p.Spewing || BenAiming) || p.ChompWindup || rat!=null && serial!=p.Cast && p.Skill==1?p.Yaw:LerpAngle(yaw,p.Yaw,1-Exp(-24*dt));
             move=MoveTowards(move,Clamp01(p.Speed/8),dt*7);
             if(brick)collapseHold=alive?0:healthWasPositive?.76f:Max(0,collapseHold-dt);
             life=MoveTowards(life,alive || p.TabDown>0 || collapseHold>0?1:0,dt*(king!=null && !alive?.83f:3.8f));
@@ -469,7 +484,7 @@ namespace ChudSelect.Frontend
                 age=0;
                 castPoint=Position;
                 heading=Quaternion.Euler(0,p.Yaw,0)*Vector3.forward;
-                if(alive && slot>0 && !brick && rat==null && !(kingView && (slot==1 || slot==2 || slot==3 || slot==5)))matchParticles?.Cast(p.Champion,slot,destination,heading);
+                if(alive && slot>0 && !brick && rat==null && !(ben!=null && (slot==5 || slot==1)) && !(kingView && (slot==1 || slot==2 || slot==3 || slot==5)))matchParticles?.Cast(p.Champion,slot,destination,heading);
             }
             if(!alive)
             {
@@ -492,12 +507,15 @@ namespace ChudSelect.Frontend
                 if(kingView)MacePose(p,dt);
                 if(brick)brick.Present(p,dt);
                 else if(!frozen)Pose(dt);
+                if(benView)benView.BodyShape(p.Fullness,p.Hp/Max(1,p.MaxHp),dt);
                 Body.SetPositionAndRotation(Position,rot);
+                if(benView)spew.Tick(Body,p,dt);
             }
             // Only allocate a victim's foliage on an actual Rootbreaker launch.
             if(ward==null && p.Airborne && p.BriarLaunch)
                 ward=new CanopyWard(Body.parent,matchCamera,p.Burst,false);
             ward?.Sample(p,Position,dt);
+            Encore?.Sample(p,court,dt);
             DrawFx();
         }
 
@@ -560,6 +578,8 @@ namespace ChudSelect.Frontend
 
         void MacePose(BattlePlayer p,float dt)
         {
+            kingView.Ground=p.Deck;
+            kingView.MatchPosition=Position;
             wakeDelta=dt;
             int frame=p.Hp>0?p.MaceFrame:-1;
             bool slam=p.MaceSwing==0;
@@ -666,6 +686,7 @@ namespace ChudSelect.Frontend
             wake?.Dispose();area?.Dispose();divinity?.Dispose();aura?.Dispose();burst?.Dispose();
             ClashMotion.Release(Body);
             ward?.Dispose();
+            Encore?.Dispose();
             lightPortrait?.Dispose();packet?.Dispose();
             actions?.Dispose(); tail?.Disable(); smoke?.Dispose(); swing?.Dispose();
             audio?.Dispose(); particles?.Dispose();

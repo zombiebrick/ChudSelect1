@@ -1,0 +1,4 @@
+burger frame=691 hp=1091 prior=1091 z=-17.8711891174316 roll=18 boss=3200
+pickle frame=691 hp=1731 prior=1731 z=-17.8711891174316 roll=18 boss=3200
+crab frame=691 hp=1351 prior=1351 z=-17.8711891174316 roll=18 boss=3200
+kaiser frame=691 hp=1664 prior=1664 z=-17.8711891174316 roll=18 boss=3200

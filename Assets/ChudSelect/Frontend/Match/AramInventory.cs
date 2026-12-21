@@ -35,6 +35,7 @@ namespace ChudSelect.Frontend
 #if UNITY_EDITOR
         public RenderTexture ReviewFace=>(RenderTexture)stage.Image;
 #endif
+        public void BenFace(Texture mask)=>stage.BenFace(mask);
         public void Tick(float dt)
         {
             if(!disposed)stage.Tick(dt,0);

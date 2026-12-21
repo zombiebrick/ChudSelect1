@@ -1,0 +1,59 @@
+﻿
+﻿
+﻿study hero result seconds hp bossHp marks scars slamDodges peakBrood kills maxKillsInTick maxCharge spent
+Ascent rat walked off after 3.02 m
+Ascent burger walked off after 3.02 m
+Ascent pickle walked off after 3.20 m
+Ascent crab walked off after 3.02 m
+Ascent kaiser walked off after 3.03 m
+1 rat won 8.6 1506 0 5 7 1 10 0 0 0 0
+1 burger won 7.3 1520 0 4 6 1 10 0 0 0 0
+1 pickle won 8.9 935 0 5 7 0 10 0 0 0 0
+1 crab won 8.1 1500 0 4 7 1 10 0 0 0 0
+1 kaiser won 14.4 1545 0 8 19 3 10 0 0 0 0
+2 rat won 9.3 815 0 4 9 0 10 1 1 0 0
+2 burger won 8.4 770 0 3 2 0 10 0 0 0 0
+2 pickle won 15.9 1687 0 6 12 2 10 0 0 0 0
+2 crab won 8.0 1175 0 3 2 0 10 0 0 0 0
+2 kaiser won 15.7 1027 0 6 19 2 10 0 0 0 0
+3 rat won 17.0 1335 0 5 32 1 6 36 6 3 5
+3 burger won 9.7 1611 0 3 3 1 6 33 6 3 5
+3 pickle won 22.2 1352 0 6 14 3 6 36 6 3 5
+3 crab won 9.6 1411 0 3 8 0 6 28 6 3 5
+3 kaiser won 21.6 2154 0 6 15 3 6 37 6 3 5
+4 rat won 6.3 1122 0 3 4 0 4 0 0 0 0
+4 burger won 6.1 1240 0 3 3 0 10 0 0 0 0
+4 pickle won 8.7 1320 0 4 6 1 10 0 0 0 0
+4 crab won 6.1 1500 0 3 3 0 10 0 0 0 0
+4 kaiser won 12.6 1182 0 6 8 2 10 2 2 0 0
+5 rat won 12.0 1486 0 5 23 2 4 0 0 0 0
+5 burger won 13.4 976 0 6 26 0 10 0 0 0 0
+5 pickle won 18.5 1878 0 7 42 3 7 3 3 0 0
+5 crab won 7.5 838 0 3 15 0 4 2 2 0 0
+5 kaiser won 22.1 1192 0 9 50 1 6 4 2 0 0
+6 rat lost 31.7 0 40 10 52 5 6 4 3 0 0
+6 burger won 15.5 992 0 5 22 3 10 0 0 0 0
+6 pickle won 16.5 652 0 5 15 1 10 2 2 0 0
+6 crab won 12.3 1642 0 4 12 2 10 0 0 0 0
+6 kaiser lost 51.1 0 472 16 106 10 3 4 3 0 0
+7 rat won 17.0 1105 0 7 8 0 10 0 0 0 0
+7 burger won 7.8 915 0 3 2 0 4 0 0 0 0
+7 pickle won 28.1 2195 0 12 15 4 8 2 2 0 0
+7 crab won 9.4 1315 0 4 2 0 10 0 0 0 0
+7 kaiser won 28.8 2049 0 12 15 4 8 2 2 0 0
+8 rat won 11.8 786 0 8 14 1 10 0 0 0 0
+8 burger won 12.5 780 0 8 22 2 10 0 0 0 0
+8 pickle won 11.1 972 0 7 14 0 10 2 1 0 0
+8 crab won 8.3 1175 0 5 7 0 10 0 0 0 0
+8 kaiser won 21.4 937 0 14 33 3 7 4 3 0 0
+9 rat won 17.1 454 0 6 34 1 10 0 0 0 0
+9 burger won 8.8 1520 0 3 9 1 10 0 0 0 0
+9 pickle won 10.8 1555 0 4 4 1 10 0 0 0 0
+9 crab won 3.8 1780 0 2 0 0 8 0 0 0 0
+9 kaiser won 17.6 1812 0 6 17 3 6 4 2 0 0
+10 rat won 9.5 1306 0 4 14 1 12 6 2 0 0
+10 burger won 7.5 593 0 3 13 0 11 5 2 0 0
+10 pickle won 7.1 745 0 3 13 0 10 6 2 0 0
+10 crab won 6.9 1642 0 3 11 1 12 6 3 0 0
+10 kaiser won 16.3 765 0 7 27 1 8 16 4 0 0
+﻿

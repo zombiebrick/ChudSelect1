@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
+<title>Chud Select • Arena light study</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:4vw;max-width:1760px;background:#0d1315;color:#f7f2e5;font:16px/1.5 Segoe UI, sans-serif}header{display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;border-block:1px solid #384444;padding:14px 0}small,button,b{font:bold 12px/1.6 Segoe UI,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#efc88e}h1{font:normal clamp(40px,5vw,84px)/1.04 Georgia;margin:32px 0 14px}p{color:#bfc9c8;margin:8px 0 18px}nav{display:flex;gap:6px;flex-wrap:wrap}button{cursor:pointer;border:1px solid #556059;background:#182224;padding:8px 16px;border-radius:4px}button:hover,button.on{background:#ebca96;color:#111b20}img{display:block;width:100%}a{color:inherit;text-decoration:none}section{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}section a{display:block;background:#162024;padding-bottom:8px;cursor:zoom-in}section a:hover{outline:1px solid #efc88e}b{display:block;padding:8px 12px 0}h2{font:normal 26px Georgia;margin:30px 0 12px}dialog{border:1px solid #515751;background:#0d1315;color:white;padding:12px;width:min(96vw,150vh)}dialog::backdrop{background:#000e}dialog header{margin-top:8px}#focus{max-height:75vh;object-fit:contain}footer{padding:36px 0;color:#9ba4a5} @media(max-width:920px){section{grid-template-columns:1fr 1fr}}
+</style>
+<header><small>Chud Select &nbsp; / &nbsp; 01 &nbsp; Art direction</small><small>Unity Play &nbsp; · &nbsp; 20 frames</small></header>
+<h1>Light across the arenas</h1>
+<p>Choose a frame to enlarge it. Use ← → to change the lighting and ↑ ↓ to change the scene. Each row holds the game at the same tick.</p>
+<nav id=filters></nav><main></main>
+<dialog><img id=focus alt=""><header><b id=title></b><nav><button id=prev>←</button><button id=next>→</button><button id=closeBtn>Close</button></nav></header></dialog>
+<footer>F7 cycles the four looks followed by the previous options. Daybreak starts first on a fresh launch. The game camera renders these images without the HUD. <a href="Reveal.mp4">Watch the reveal ↗</a></footer>
+<script>
+const scenes=['Training · Cathedral path','ARAM · River crossing','Titan Hunt · The awakening','Titan Hunt · The court','Titan Hunt · Strike warning'], looks=['A   Daybreak','B   Verdigris','C   Ember','D   Ink'],main=document.querySelector('main'),dlg=document.querySelector('dialog'),el=id=>document.getElementById(id),num=n=>String(n+1).padStart(2,'0'),src=n=>num(n)+'.png';
+let current=0;
+function show(n){current=n=(n+20)%20;el('focus').src=src(n);el('title').textContent=num(n)+'  /  '+looks[n%4]+'   ·   '+scenes[Math.floor(n/4)];if(!dlg.open)dlg.showModal()}
+function render(id){main.replaceChildren();[...el('filters').children].forEach((b,i)=>b.classList.toggle('on',i===id+1));scenes.forEach((s,r)=>{let h=document.createElement('h2'),row=document.createElement('section');h.textContent=s;main.append(h,row);if(id>=0)row.style.gridTemplateColumns='1fr';looks.forEach((l,c)=>{if(id>=0&&c!==id)return;const n=4*r+c,a=document.createElement('a');a.href=src(n);a.innerHTML='<img alt="'+s+' '+l+'" src="'+src(n)+'"><b>'+num(n)+' &nbsp; '+l+'</b>';a.onclick=e=>{e.preventDefault();show(n)};row.append(a)})})}
+;['All looks',...looks].forEach((l,i)=>{let b=document.createElement('button');b.textContent=l;b.onclick=()=>render(i-1);el('filters').append(b)});render(-1)
+function step(d){show(current-current%4+(current%4+d+4)%4)}
+el('prev').onclick=()=>step(-1);el('next').onclick=()=>step(1);el('closeBtn').onclick=()=>dlg.close();document.onkeydown=e=>{if(!dlg.open||!e.key.startsWith('Arrow'))return;e.preventDefault();if(e.key==='ArrowLeft'||e.key==='ArrowRight')step(e.key==='ArrowLeft'?-1:1);else show(current+(e.key==='ArrowUp'?-4:4))}
+</script></html>

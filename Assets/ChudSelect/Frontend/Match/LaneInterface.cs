@@ -10,7 +10,7 @@ namespace ChudSelect.Frontend
             Brass=new Color(.61f,.5f,.29f), Azure=new Color(.32f,.68f,1);
         static readonly string[][] abilities={
             new[]{"Chomp","Sewer Dive","Small Cig","Niccy Rush"},
-            new[]{"Burger Toss","Chud Attack","Gem Alarm","Spaceglider"},
+            new[]{"Burger Boke","Chud Mode","Gem Alarm","Spaceglider"},
             new[]{"Upheaval","Vinehook","Leafburst","Heartwood"},
             new[]{"Bober Kurwa","Literature","Kawaii","Polska Gurom"},
             new[]{"Fault Line","Monster Shield","Divine Mog"},
@@ -130,10 +130,10 @@ namespace ChudSelect.Frontend
         }
         // Both bars use the same scale. A full-health shield expands the scale so
         // its entire value remains visible without spilling into the frame.
-        static float HealthScale(BattlePlayer p)=>Max(1,Max(p.MaxHp,p.Hp+p.Shield+p.Bark));
+        static float HealthScale(BattlePlayer p)=>Max(1,Max(p.MaxHp,p.Hp+p.Shield+p.Bark+p.Fat));
         static void ShieldSegment(BattlePlayer p,float left,float top,float width,float height)
         {
-            float amount=p.Shield+p.Bark;
+            float amount=p.Shield+p.Bark+p.Fat;
             if(amount<=0)return;
             float scale=width/HealthScale(p);
             float start=left+p.Hp*scale,length=amount*scale;
@@ -141,6 +141,12 @@ namespace ChudSelect.Frontend
             Box(x,top,length,height,new Color(.53f,.81f,.91f));
             Box(x,top,length,height*.5f,new Color(.85f,.97f,1));
             Box(x,top,length,1,Color.white);
+            if(p.Fat>0)
+            {
+                float size=p.Fat*scale;
+                Box(start+size*.5f,top,size,height,new Color(.95f,.55f,.08f));
+                Box(start+size*.5f,top,size,2,new Color(1,.86f,.44f));
+            }
             if(length>2)Box(start+.5f,top,1,height,Ink);
         }
         void HealthPlate(BattleActor actor,float x,float y)
@@ -154,7 +160,8 @@ namespace ChudSelect.Frontend
                 Caption(x,y-22,146,control,p.Stun>0?Gold:Ally,12);
                 Box(x,y-2,85*Clamp01(p.Stun>0?p.Stun:p.RootTicks/60f),1.5f,p.Stun>0?Gold:Ally);
             }
-            Caption(x,y-4,190,p.Name+(p.Build!=null?"":"    "+CeilToInt(p.Hp)),Parchment,12);
+            // The bottom HUD already identifies the local player.
+            if(actor!=own)Caption(x,y-4,190,p.Name+(p.Build!=null?"":"    "+CeilToInt(p.Hp)),Parchment,12);
             const float width=112;
             float left=x-width/2,top=y+15;
             float full=HealthScale(p);
@@ -306,7 +313,7 @@ namespace ChudSelect.Frontend
                 float length=352*Clamp01(fraction);
                 Box(center-176+length*.5f,y+top+1,length,13,tint);
                 Box(center-176+length*.5f,y+top+1,length,2,new Color(1,1,1,.26f));
-                if(health && p.Shield+p.Bark>0)
+                if(health && p.Shield+p.Bark+p.Fat>0)
                 {
                     ShieldSegment(p,center-176,y+top+1,352,13);
                     Label(center-1,y+top-3,350,title,Color.black,12);
@@ -317,7 +324,7 @@ namespace ChudSelect.Frontend
                 Caption(center,y+top-3,350,title,Color.white,12);
             }
             float shield=p.Shield+p.Bark;
-            Bar(15,p.Hp/HealthScale(p),new Color(.09f,.54f,.28f),CeilToInt(p.Hp)+" / "+CeilToInt(p.MaxHp)+" HP"+(shield>0?"    +"+CeilToInt(shield)+" shield":""),true);
+            Bar(15,p.Hp/HealthScale(p),new Color(.09f,.54f,.28f),CeilToInt(p.Hp)+" / "+CeilToInt(p.MaxHp)+" HP"+(shield>0?"    +"+CeilToInt(shield)+" shield":"")+(p.Fat>0?"   +"+CeilToInt(p.Fat)+" fat":""),true);
             if(hero==0)
             {
                 var k=p.Rat;
@@ -336,6 +343,10 @@ namespace ChudSelect.Frontend
                     n.Withdrawal?"Withdrawal    •    Light with C or use R":
                     "Chomp consumes up to 3 cheese",tone,12);
             }
+            else if(hero==1 && p.GlideTicks>0)
+                Bar(31,p.GlideTicks/420f,new Color(.45f,.24f,.72f),"SPACEGLIDER    "+(p.GlideTicks/60f).ToString("0.0")+" s    •    "+p.DrumRate+" shots/s");
+            else if(hero==1 && p.ChudTicks>0)
+                Bar(31,p.ChudTicks/(float)BattlePlayer.ChudDuration,new Color(.67f,.12f,.12f),"MAXIMUM CHUD    "+(p.ChudTicks/60f).ToString("0.0")+" s    •    "+p.ShotsToHeavy+" to blue bolt");
             else if(hero==5)
             {
                 string state=p.FieldCount+" on field";
@@ -358,7 +369,7 @@ namespace ChudSelect.Frontend
             else if(b.MaxMana>0)Bar(31,b.Mana/b.MaxMana,new Color(.08f,.34f,.69f),FloorToInt(b.Mana)+" / "+b.MaxMana+" mana");
             else Caption(center,y+28,356,hero==2?SloanStatus(p):
                 p.Buff>0?"Empowered   "+p.Buff.ToString("0.0")+" s":
-                hero==1?"Every sixth shot ignites":hero==3?"Every third hit slows":"Every third strike stuns",tone,12);
+                hero==1?"Bulk "+CeilToInt(p.Fat)+"/"+CeilToInt(p.MaxHp)+"  •  Q spew   •  RMB + fire: missile":hero==3?"Every third hit slows":"Every third strike stuns",tone,12);
             bool form=hero==2 && p.Life>0;
             if(form)Briar.WardenClock(w*.5f,y-(control==""?34:66),p.Life);
             int planted=hero==2 && !form && p.Charges==2 && p.Hp>0?Clamp(RoundToInt(p.Cd[0]*60)-13,0,39):0;
@@ -413,7 +424,7 @@ namespace ChudSelect.Frontend
                 }
                 if(hero==5)Caption(u+25,v+4,32,launch?"GO":bricks.ToString(),launch?Gold:tone,12);
                 if(cost>0)Caption(u+26,v+4,32,cost.ToString(),Azure,11);
-                string name=hero==4 && i==0?(p.Charging?"RELEASE":p.Divine?"Divine Fault":"Fault Line"):erupt?"ERUPT NOW":abilities[form?5:hero][i];
+                string name=hero==4 && i==0?(p.Charging?"RELEASE":p.Divine?"Divine Fault":"Fault Line"):erupt?"ERUPT NOW":abilities[form?6:hero][i];
                 Caption(u,v+29,92,name,erupt?Gold:ready?Parchment:Color.gray,name.Length>12?10:11);
             }
             RatHud.Stamp(3,x+144,y+119,352,3,Gold,0,p.Level>=18?1:p.Xp/(90f+17*p.Level));

@@ -127,7 +127,27 @@ namespace ChudSelect.Frontend
                 vertices.Clear();uv.Clear();triangles.Clear();colors.Clear();offset.Clear();
                 var origin=new Vector3(b.AimX,Max(0,b.AimY)+.75f,b.AimZ);
                 if(b.Strike==0)origin.y=12;
-                if(!b.Mutating && b.Catcher==0)Scatter(origin,b.Age,b.Strike==0,b.Side,b.Strike==0?1.55f:1.16f);
+                if(!b.Mutating && b.Catcher==0)Scatter(origin,b.Age,b.Strike==0,b.Side,b.Strike==0?1.55f:b.SweepAttack?1.16f:b.SecondClaw?1.85f:1.52f);
+                if(b.Mutating)
+                {
+                    float age=b.MutationAge-SharedBattle.BellCrash;
+                    var bell=new Vector3(13,b.MutationBreaksTower?8:3,13);
+                    Scatter(bell,age,true,-1,2.45f);
+                    if(age>=0 && age<75)
+                    {
+                        // A low pressure front outruns the stone fragments.
+                        float t=age/75;
+                        for(int j=0;j<36;j++)
+                        {
+                            float angle=j*2.4f,seed=Repeat(j*.38197f,1);
+                            float radius=1+(SharedBattle.NaveRadius+seed*6)*(1-Pow(1-t,3));
+                            var at=bell+new Vector3(Cos(angle)*radius,0,Sin(angle)*radius);
+                            at.y=b.ScarHeight(at.x,at.z)+1+3*t*seed;
+                            Brush(at,Motif.Dust,3+5*t,2+6*t,angle,new Color(.56f,.41f,.26f,.65f*(1-t)));
+                        }
+                        Brush(bell,Motif.Glow,21,13,0,new Color(2.1f,1.12f,.37f,.93f*Exp(-age*.16f)));
+                    }
+                }
                 if(b.HookAt>0)Scatter(new Vector3(b.HookX,b.HookY+.6f,b.HookZ),b.HookAge,false,b.HookSide,.72f);
                 if(b.Age>=-96 && b.Age<40){
                     for(int i=0;i<52;i++){
@@ -147,12 +167,85 @@ namespace ChudSelect.Frontend
             }
             public void Dispose(){Object.Destroy(mesh);Object.Destroy(ink);}
         }
+        // One terrain-following patch per warning. Its material clock is
+        // driven by the same replicated age as hit resolution. Only rebuild
+        // for a new footprint or a change to the ground underneath it.
+        sealed class Warning
+        {
+            readonly Mesh mesh;
+            readonly MeshRenderer surface;
+            readonly Material ink;
+            readonly System.Collections.Generic.List<Vector3> points=new System.Collections.Generic.List<Vector3>(4096);
+            readonly System.Collections.Generic.List<Vector2> uv=new System.Collections.Generic.List<Vector2>(4096);
+            readonly System.Collections.Generic.List<int> faces=new System.Collections.Generic.List<int>(24576);
+            int impact=-1,kind=-1,scars=-1;
+            Vector2 centre;
+            public Warning(Transform root)
+            {
+                var obj=new GameObject("Titan • strike footprint"){layer=root.gameObject.layer};
+                obj.transform.SetParent(root,false);
+                obj.AddComponent<MeshFilter>().sharedMesh=mesh=new Mesh{name="Strike footprint"};
+                mesh.MarkDynamic();
+                surface=obj.AddComponent<MeshRenderer>();
+                surface.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+                surface.receiveShadows=false;
+                surface.sharedMaterial=ink=new Material(Resources.Load<Shader>("Titan/Strike"));
+                surface.enabled=false;
+            }
+            public void Draw(SharedBattle b)
+            {
+                bool tell=b.Age>=-SharedBattle.LockLead && b.Age<0;
+                bool load=b.SecondClaw && b.Exposed && b.Age>=60 && b.Age<100;
+                bool wave=b.Backlash && !b.EvadedSlam(b.Me);
+                surface.enabled=b.Trial==0 && b.Strike>0 && !b.Mutating && b.Winner<0 && (tell || wave || load);
+                if(!surface.enabled)return;
+                bool rake=tell && b.SweepAttack;
+                int mode=wave?(b.Rebound?3:2):rake?1:0;
+                float progress=load?(b.Age-60)/40f:Clamp01(1+b.Age/(float)SharedBattle.LockLead);
+                float size=wave?b.WaveRadius:load?Lerp(2.8f,.4f,progress):rake?b.SweepWidth:b.SlamRadius;
+                ink.SetVector("_Strike",new Vector4(mode,size,progress,load || tell && b.RollCue(b.Me)?1:0));
+                var target=new Vector2(b.AimX,b.AimZ);
+                int shape=load?4:mode;
+                if(impact==b.Impact && kind==shape && scars==b.Scars.Count && centre==target)return;
+                impact=b.Impact;kind=shape;scars=b.Scars.Count;centre=target;
+                points.Clear();uv.Clear();faces.Clear();
+                float angle=b.Heading*Deg2Rad;
+                var axis=rake?new Vector2(Cos(angle),Sin(angle))*b.Side:Vector2.right;
+                var across=new Vector2(-axis.y,axis.x);
+                float extent=(wave?b.OuterRadius:load?2.8f:size)+.65f;
+                float start=rake?-2.5f:-extent,end=extent;
+                if(rake)
+                {
+                    float along=Vector2.Dot(centre,axis);
+                    end=Sqrt(Max(0,SharedBattle.CourtRadius*SharedBattle.CourtRadius-centre.sqrMagnitude+along*along))-along+.5f;
+                }
+                bool floor=!tell || b.AimY<=b.ScarHeight(centre.x,centre.y)+.41f;
+                int columns=CeilToInt((end-start)/.65f),rows=CeilToInt(extent*2/.65f);
+                for(int j=0;j<=rows;j++)
+                for(int i=0;i<=columns;i++)
+                {
+                    float x=Lerp(start,end,i/(float)columns),z=Lerp(-extent,extent,j/(float)rows);
+                    var at=centre+axis*x+across*z;
+                    float y=floor?b.ScarHeight(at.x,at.y):b.AimY;
+                    points.Add(surface.transform.InverseTransformPoint(new Vector3(at.x,y+.115f,at.y)));
+                    uv.Add(new Vector2(x,z));
+                    if(i==0 || j==0)continue;
+                    int a=points.Count-1,c=a-columns-1;
+                    faces.Add(a);faces.Add(c);faces.Add(c-1);
+                    faces.Add(a);faces.Add(c-1);faces.Add(a-1);
+                }
+                mesh.Clear();mesh.SetVertices(points);mesh.SetUVs(0,uv);mesh.SetTriangles(faces,0);
+            }
+            public void Dispose(){Object.Destroy(mesh);Object.Destroy(ink);}
+        }
+        readonly Warning warning;
         readonly Ejecta fragments;
         public TitanImpact(Transform parent,Camera camera)
         {
             root=new GameObject("Holy Crick • Belfry") { layer=parent.gameObject.layer };
             root.transform.SetParent(parent,false);
             fragments=new Ejecta(root.transform,camera);
+            warning=new Warning(root.transform);
             bronze=Voice(1);
             stone=Voice(1);
             wind=Voice(1);
@@ -248,18 +341,20 @@ namespace ChudSelect.Frontend
         }
 
         // Baseline on spawn. A single sweep can hit several targets in a snapshot.
-        int shellSplit;
+        readonly int[] shellSplit=new int[4];
+        bool reacted;
         bool firstTorn,lastTorn;
         void Contacts(SharedBattle b,int now)
         {
             bool cut=false;
             if(b.Trial==0)
             {
-                bool torn=(b.SecondClaw && !firstTorn) || (b.Winner==0 && !lastTorn);
+                int hand=(b.SecondClaw?2:0)+b.ActiveCell;
+                bool torn=(b.Reacting && !reacted) || (b.SecondClaw && !firstTorn) || (b.Winner==0 && !lastTorn);
                 int mask=0;
                 for(int i=0;i<SharedBattle.ShellSections;i++)if(b.PlateHealth(i)<=.001f)mask|=1<<i;
-                cut=torn || (mask&~shellSplit)!=0;
-                firstTorn=b.SecondClaw;lastTorn=b.Winner==0;shellSplit=mask;
+                cut=torn || (mask&~shellSplit[hand])!=0;
+                firstTorn=b.SecondClaw;lastTorn=b.Winner==0;shellSplit[hand]=mask;reacted=b.Reacting;
                 if(cut && previous!=int.MinValue)
                 {
                     stone.PlayOneShot(carapace,torn?.38f:.57f);
@@ -386,17 +481,41 @@ namespace ChudSelect.Frontend
         {
             int now=b.HuntTick;
 
-            choir.volume=MoveTowards(choir.volume,b.Winner>=0?0:b.FrenzyTick>0?.22f:.15f,Time.unscaledDeltaTime*.19f);
+            choir.volume=MoveTowards(choir.volume,b.Winner>=0?0:b.FinaleAge>=0?.055f:b.FrenzyTick>0?.22f:.15f,Time.unscaledDeltaTime*.19f);
             Contacts(b,now);
             if(now<=previous && b.Winner<0)return;
             fragments.Draw(b);
+            warning.Draw(b);
             if(now<=previous)return;
             if(previous==int.MinValue)previous=now-1;
             bool Crossed(int tick)=>tick>previous && tick<=now;
+            if(b.FinaleAge>=0)
+            {
+                int start=now-b.FinaleAge;
+                if(Crossed(start))rupture.PlayOneShot(sever,.58f);
+                if(Crossed(start+13))pressure.PlayOneShot(wound,.67f);
+                if(Crossed(start+111))wind.PlayOneShot(air,.51f);
+                if(Crossed(start+174))stone.PlayOneShot(strain,.6f);
+                if(Crossed(start+328))stone.PlayOneShot(bedrock,.64f);
+                if(Crossed(start+SharedBattle.DrainTicks+SharedBattle.RetreatTicks-92))bronze.PlayOneShot(bell,.36f);
+                previous=now;
+                return;
+            }
             // One-shot cues follow the replicated clock, including skipped snapshots.
             // All voices inherit FrontDoor's global listener mute and master volume.
             if(b.Winner<0)
             {
+                if(b.Trial==0)
+                {
+                    if(Crossed(-751) && bell)bronze.PlayOneShot(bell,.33f);
+                    if(Crossed(-665) && hatchling)contact.PlayOneShot(hatchling,.36f);
+                    if(Crossed(-604) && pincer)contact.PlayOneShot(pincer,.29f);
+                    if(Crossed(-546) && bedrock)pressure.PlayOneShot(bedrock,.68f);
+                    if(Crossed(-505) && collapse)stone.PlayOneShot(collapse,.32f);
+                    if((Crossed(SharedBattle.FirstRise+4) || Crossed(SharedBattle.SecondRise+4)) && air)wind.PlayOneShot(air,.46f);
+                    if((Crossed(SharedBattle.FirstRise+49) || Crossed(SharedBattle.SecondRise+49)) && strain)shell.PlayOneShot(strain,.33f);
+                }
+                if(b.Trial==0 && Crossed(-370) && bedrock)pressure.PlayOneShot(bedrock,.66f);
                 if(Crossed(-66) && rooks)valley.PlayOneShot(rooks,.2f);
                 if(now>=59 && Crossed(59+((now-59)/488)*488) && breath)
                     undertow.PlayOneShot(breath,b.FrenzyTick>0?.24f:.18f);
@@ -424,16 +543,20 @@ namespace ChudSelect.Frontend
             }
             // A low rolling resonance precedes the ridge moving, followed by
             // the sharper crack of stone as the head lifts out of the bank.
-            if(b.Mutating && Crossed(b.FrenzyTick+52))stone.PlayOneShot(collapse,.68f);
+            if(b.Mutating && Crossed(b.FrenzyTick+105) && breath)undertow.PlayOneShot(breath,.62f);
             if(b.Mutating)
             {
-                if(Crossed(b.FrenzyTick+160) || Crossed(b.FrenzyTick+190))
+                if(Crossed(b.FrenzyTick+338) || Crossed(b.FrenzyTick+430))
                 {
                     if(carapace)stone.PlayOneShot(carapace,.42f);
                     if(wound)pressure.PlayOneShot(wound,.35f);
                 }
-                if(Crossed(b.FrenzyTick+248))
+                if(Crossed(b.FrenzyTick+SharedBattle.BellDrop))wind.PlayOneShot(air,.59f);
+                if(Crossed(b.FrenzyTick+SharedBattle.BellCrash))
                 {
+                    stone.PlayOneShot(slam,.86f);
+                    if(b.MutationBreaksTower && bell)bronze.PlayOneShot(bell,.48f);
+                    if(!b.MutationBreaksTower)Fall(13,13,3);
                     if(bedrock)wind.PlayOneShot(bedrock,.58f);
                     if(sever)rupture.PlayOneShot(sever,.52f);
                 }
@@ -443,7 +566,12 @@ namespace ChudSelect.Frontend
                 int beat=now/interval*interval;
                 if(Crossed(beat+6) || Crossed(beat+17))wind.PlayOneShot(bedrock,.17f);
             }
-            if(Crossed(-154) && breath)undertow.PlayOneShot(breath,.28f);
+            if(b.SecondClaw && b.Exposed)
+            {
+                if(Crossed(b.Impact+61) && strain)shell.PlayOneShot(strain,.4f);
+                if(Crossed(b.Impact+100) && bedrock)wind.PlayOneShot(bedrock,.47f);
+            }
+            if(Crossed(b.Trial==0?-304:-154) && breath)undertow.PlayOneShot(breath,.28f);
             if(Crossed(-94) && bedrock)pressure.PlayOneShot(bedrock,.33f);
             if(Crossed(30-SharedBattle.Prelude))wind.PlayOneShot(bell,.23f);
             if(Crossed(18) || Crossed(166))bronze.PlayOneShot(bell,.32f);
@@ -474,6 +602,7 @@ namespace ChudSelect.Frontend
         public void Dispose()
         {
             fragments.Dispose();
+            warning.Dispose();
             Object.Destroy(root);
 
             Object.Destroy(paint);

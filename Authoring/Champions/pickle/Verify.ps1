@@ -14,7 +14,7 @@ if ($LASTEXITCODE) { throw 'Core compile failed' }
 & $mono "$out/Checks.exe"
 if ($LASTEXITCODE) { throw 'Simulation checks failed' }
 $refs=Get-ChildItem "$u/Managed/UnityEngine/UnityEngine*.dll" | ForEach-Object {"/r:"+$_.FullName}
-& $mono $csc /nologo /r:System.Numerics.dll "/r:$m/lib/mono/4.5/Facades/netstandard.dll" /t:library "/out:$out/Review.dll" $refs "$p/*.cs" "$runtime/ChampionStatuses.cs" "$runtime/RatCombat.cs" "$runtime/RatNicotine.cs"
+& $mono $csc /nologo /r:System.Numerics.dll "/r:$m/lib/mono/4.5/Facades/netstandard.dll" /t:library "/out:$out/Review.dll" $refs "$p/*.cs" "$p/../../Frontend/Match/CombatArt.cs" "$runtime/ChampionStatuses.cs" "$runtime/RatCombat.cs" "$runtime/RatNicotine.cs"
 if ($LASTEXITCODE) { throw 'Isolated presentation compile failed' }
 if ((Get-FileHash "$a/../../Source/pickle/RootBody.bytes").Hash -ne (Get-FileHash "$p/Resources/BriarForms.bytes").Hash) { throw 'Staged asset differs' }
 & (Join-Path $a '../../Frontend/Duels.ps1')

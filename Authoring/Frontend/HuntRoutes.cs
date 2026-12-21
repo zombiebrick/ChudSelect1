@@ -8,6 +8,12 @@ class HuntRoutes
 {
     static void Main(string[] args)
     {
+        if(args.Length==1 && args[0]=="entrance")
+        {
+            foreach(string hero in PartySession.Heroes)
+                foreach(int lane in new[]{-1,1})Entrance(hero,lane);
+            return;
+        }
         if(args.Length==1 && args[0]=="sever")
         {
             foreach(string hero in PartySession.Heroes)Run(hero,"sever");
@@ -36,6 +42,42 @@ class HuntRoutes
             foreach(string route in new[]{"primary","duel","climb","switch"})Run(id,route);
     }
 
+    static void Entrance(string id,int lane)
+    {
+        using(var party=new PartySession(true))
+        {
+            party.HostSolo("Entrance");party.SetMode("titan");party.Pick(id);party.Ready(true);
+            for(int i=0;i<240;i++)party.Tick(1f/60);
+            using(var b=new SharedBattle(party))
+            {
+                b.BeginProcession();
+                float x=b.Me.X,health=b.Me.Hp;
+                int solo=0,paired=0;
+                for(int frame=1;frame<=1200;frame++)
+                {
+                    bool press=frame>300 && frame%15==0;
+                    b.Step(1f/60,lane,0,lane*90,press,false,press,press?1:0,click:press,guard:frame>=1190);
+                    int tick=b.HuntTick;
+                    if(tick!=frame-1088 || b.EnteringCourt!=(frame<1200) || b.Me.Hp!=health ||
+                       b.Me.RollTicks>0 || b.ClawInReach || b.Strike>0)
+                        throw new Exception($"Unexpected entrance state {id} {lane} {frame}");
+                    if(frame==45 && lane*(b.Me.X-x)<.5f)throw new Exception("No approach steering");
+                    if(frame>=300 && (Abs(b.Me.X-x)>.001f || Abs(b.Me.Z+14)>.001f))
+                        throw new Exception("Camera subject left the mark");
+                    int side=SharedBattle.RisingSide(tick);
+                    if(side<0)solo++;
+                    if(tick>=-210 && tick< -12 && side==0)paired++;
+                    if(side!=(tick>=-220 && tick< -210?-1:0) || SharedBattle.SecondRise!=-116)
+                        throw new Exception("Wrong mirrored lift or outer crest");
+                }
+                b.Step(1f/60,0,1,0,false,false,false,0,guard:true);
+                if(b.Me.Z<=-14 || b.Me.RollTicks>0 || solo!=10 || paired!=198)
+                    throw new Exception("Unclean handoff");
+                Console.WriteLine($"PASS {id} lane={lane} 1200 ticks, ridge, lead={solo}, mirrored={paired}, outer crest at -116, input restored");
+            }
+        }
+    }
+
     static void Pressure(string id)
     {
         using(var party=new PartySession(true))
@@ -44,7 +86,7 @@ class HuntRoutes
             for(int i=0;i<240;i++)party.Tick(1f/60);
             using(var b=new SharedBattle(party))
             {
-                int bites=0,peak=0;
+                int bites=0,peak=0,lastBite=-100;
                 float pressure=0;
                 for(int i=0;i<1200 && b.HuntTick<550;i++)
                 {
@@ -54,7 +96,11 @@ class HuntRoutes
                     if(b.Age<0 && b.HuntTick>400)pressure+=Max(0,before-b.Me.Hp);
                     foreach(var q in b.Brood)if(q.Hp>0)
                     {
-                        if(q.Bite==-55)bites++;
+                        if(q.Bite==-55)
+                        {
+                            if(b.HuntTick-lastBite<16)throw new Exception("Pack lunges overlapped");
+                            lastBite=b.HuntTick;bites++;
+                        }
                         if(q.Bite>0)active++;
                     }
                     peak=Max(peak,active);
@@ -226,6 +272,8 @@ class HuntRoutes
                 var p=b.Me;
                 if(!b.Ready || p.Champion!=id)throw new Exception("Invalid solo setup");
                 int first=-1,tick=0,dodges=0,mutation=0,peak=0;
+                int impact=-1;
+                bool dived=false,rebounded=false,sentry=false;
                 bool last=false,opened=false,second=false,rode=false;
                 while(b.Winner<0 && tick++<7200)
                 {
@@ -262,6 +310,9 @@ class HuntRoutes
                     b.Step(1f/60,roll?0:moving?dx/r:0,roll?(start==0?-1:1):moving?dz/r:0,yaw,attack,moving,false,skill,click:attack&&!last,guard:roll);
                     if(p.RidingTine && Math.Abs(p.X-b.AimX)>8)rode=true;
                     if(route=="climb" && b.Mutating && (p.RidingTine || p.Deck<b.WalkingFloor(p.X,p.Z)-.25f))throw new Exception("unsafe dismount");
+                    if(b.Strike>0 && !b.Mutating && b.Age>=-24 && b.Age<=(b.SweepAttack?28:60) &&
+                        Array.Exists(b.Brood,q=>q.Hp>0 && q.Bite==-55))
+                        throw new Exception("Bite interrupted the landing window");
                     if(b.HookAt>0 || Array.Exists(b.Limbs,x=>x.Hp>0))throw new Exception("phantom limb");
                     if(b.Mutating)
                     {
@@ -270,12 +321,35 @@ class HuntRoutes
                     }
                     if(!b.SecondClaw && b.ShellOpen)opened=true;
                     if(b.SecondClaw && b.ShellOpen)second=true;
+                    if(b.Strike>0 && !b.Mutating && b.Age==0)
+                    {
+                        if(impact>=0 && b.HuntTick-impact<=SharedBattle.RollRecharge)
+                            throw new Exception("strike chain starves roll recovery");
+                        impact=b.HuntTick;
+                        if(b.SecondClaw)
+                        {
+                            if(!dived && b.Pattern!=3)throw new Exception("missing mutation hammer");
+                            if(b.Pattern==3)dived=true;
+                        }
+                    }
+                    if(b.SweepAttack && (b.Exposed || b.BridgeDown))throw new Exception("rake creates phantom target");
+                    if(!sentry && b.BridgeDown && b.ShellOpen)
+                        foreach(var q in b.Brood)if(q.Hp>0 && b.IsSentry(q))sentry=true;
+                    if(b.Rebound)
+                    {
+                        if(!b.Backlash || b.EvadedSlam(p) || !b.SecondClaw || !b.BridgeDown ||
+                            Abs(b.WaveRadius-(.4f+12.6f*(b.Age-100)/49))>.001f)
+                            throw new Exception("incorrect outward crest");
+                        rebounded=true;
+                    }
                     if(b.Exposed && Abs(b.Claw.X-b.AimX)>.01f)throw new Exception("contact shifted shared claw");
                     if(first<0 && b.Claw.Hp<b.Claw.MaxHp)first=b.HuntTick;
                     if(b.Age==0 && b.EvadedSlam(p) && !b.Mutating)dodges++;
                     last=attack;
                 }
                 if(b.Winner==0 && (mutation!=SharedBattle.MutationTicks || !second || peak<1))throw new Exception("missing phase");
+                if(b.Winner==0 && !dived)throw new Exception("missing second-claw hammer");
+                if(route=="sever" && (!sentry || !rebounded))throw new Exception($"Missing sentry or outward crest {id}");
                 if(route=="climb" && (!rode || b.Winner!=0))throw new Exception($"Failed climb {id} mounted={rode}");
                 if(route=="sever" && b.Winner!=0)throw new Exception($"Failed claw sever {id}: {b.Claw.Hp} HP, {mutation} mutation ticks");
                 Console.WriteLine($"{id} {route} {(b.Winner==0?"won":b.Winner==1?"lost":"timeout")} {tick/60f:0.0} {first} {p.Hp:0} {b.Claw.Hp:0} {mutation} {dodges} {peak}"+(compare?$" {start} {lead}":""));

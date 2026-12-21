@@ -11,6 +11,7 @@ Shader "ChudSelect/October Maple"
  Cull Off
  HLSLINCLUDE
  #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+ #include "Assets/ChudSelect/Art/ArenaFinish.hlsl"
  TEXTURE2D(_Leaf); SAMPLER(sampler_Leaf);
  TEXTURE2D(_TitanCut); SAMPLER(sampler_TitanCut);
  float _TitanExcavation;
@@ -74,6 +75,9 @@ Shader "ChudSelect/October Maple"
     half back=pow(saturate(dot(-ray/max(.01,dist),sun.direction)),3);
     half wrap=.24+.76*abs(dot(n,sun.direction));
     half3 colour=paint*half3(1.3,2.2,2.6)*(.26+.9*sqrt(_Tint.rgb))*i.dye.rgb;
+    half luma=dot(colour,half3(.2126,.7152,.0722));
+    colour=arenaLeaf(.78*lerp(colour,luma.xxx,.18));
+    if(_ArenaFinish.z>.5)colour*=i.p.y<2?.4:.91;
     half3 lit=colour*(half3(.36,.39,.43)+sun.color*wrap*(.17+.57*sun.shadowAttenuation));
     lit+=colour*half3(1.55,.94,.36)*back*(.38+sun.shadowAttenuation);
     return half4(lerp(lit,half3(.33,.19,.12),.56*smoothstep(21,81,dist)),1);

@@ -58,7 +58,9 @@ namespace ChudSelect
         float patrol;
         float yaw,pitch,zoom,accumulator,run;
         float channelShot;
-        ChampionOrbit.Elevation elevation;
+        [Header("Free-look camera")]
+        public ChampionOrbit.Settings cameraSettings=new ChampionOrbit.Settings();
+        readonly ChampionOrbit.FreeLook freeLook=new ChampionOrbit.FreeLook();
         readonly DanielOrbit orbit=new DanielOrbit();
         internal float OrbitYaw=>yaw;
         internal bool HoldingImpact=>orbit.Holding;
@@ -132,12 +134,12 @@ namespace ChudSelect
             Kit=new RatCombat(new RatTarget { Position=Flat(dummyOrigin) }) { Position=Flat(spawn) };
             input=default;
             yaw=accumulator=run=channelShot=0;
-            elevation=default;
             orbit.Reset();
             movingDummy=false;
             patrol=0;
             pitch=21;
             zoom=DefaultZoom;
+            freeLook.Reset(yaw,pitch,zoom);
             dummy.localScale=dummyScale;
             dummy.position=dummyOrigin;
         }
@@ -183,7 +185,8 @@ namespace ChudSelect
                     Cursor.lockState=CursorLockMode.Locked;
                     Cursor.visible=false;
                 }
-                ChampionOrbit.Read(ref yaw,ref pitch,ref zoom,LookSensitivity);
+                freeLook.Sample(LookSensitivity*cameraSettings.lookSensitivity,12,Time.unscaledDeltaTime);
+                freeLook.ApplyLook(ref yaw,ref pitch);
                 move=new Vector2(Key(KeyCode.D)-Key(KeyCode.A),Key(KeyCode.W)-Key(KeyCode.S));
                 input.Crouch=Input.GetKey(KeyCode.X) || Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
                 input.Jump|=Input.GetKeyDown(KeyCode.Space);
@@ -316,8 +319,13 @@ namespace ChudSelect
             view.fieldOfView=Mathf.Lerp(view.fieldOfView,fov,1-Mathf.Exp(-Time.deltaTime*10));
             channelShot=ChampionOrbit.InhaleShot(channelShot,n.Channel,Time.deltaTime);
             var pivot=transform.position+Vector3.up*(1.23f-stance*.45f-(Kit.Plunge>0?Kit.Height*.92f:0));
-            pivot.y=elevation.Follow(pivot.y,Time.deltaTime);
+#if UNITY_EDITOR
+            if(!testMode)
+#endif
+                freeLook.AdvanceZoom(ref zoom,Time.unscaledDeltaTime);
+            pivot=freeLook.Follow(pivot,cameraSettings.followSmoothTime,Time.unscaledDeltaTime);
             ChampionOrbit.ShoulderView(view,pivot,pitch,yaw,zoom,channelShot,kick);
+            freeLook.ProtectView(view,pivot,cameraSettings,Time.unscaledDeltaTime);
         }
 
         void OnGUI()

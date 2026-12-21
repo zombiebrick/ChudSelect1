@@ -1,0 +1,13 @@
+﻿
+﻿
+﻿PASS rat lane=-1 1200 ticks, ridge then left=104 right=104, input restored
+PASS rat lane=1 1200 ticks, ridge then left=104 right=104, input restored
+PASS burger lane=-1 1200 ticks, ridge then left=104 right=104, input restored
+PASS burger lane=1 1200 ticks, ridge then left=104 right=104, input restored
+PASS pickle lane=-1 1200 ticks, ridge then left=104 right=104, input restored
+PASS pickle lane=1 1200 ticks, ridge then left=104 right=104, input restored
+PASS crab lane=-1 1200 ticks, ridge then left=104 right=104, input restored
+PASS crab lane=1 1200 ticks, ridge then left=104 right=104, input restored
+PASS kaiser lane=-1 1200 ticks, ridge then left=104 right=104, input restored
+PASS kaiser lane=1 1200 ticks, ridge then left=104 right=104, input restored
+﻿

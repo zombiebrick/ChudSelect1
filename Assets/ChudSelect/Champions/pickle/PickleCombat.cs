@@ -147,6 +147,7 @@ namespace ChudSelect.Champions.Broccosloan
         static readonly int[] power={0,150,170,235,330,175,375,0,0,135};
         public static int StrokeDamage(int stroke)=>power[stroke];
         public static int Length(int stroke)=>ends[stroke];
+        public const int TapContactTicks=27;
         public static int Contact(int stroke)=>contacts[stroke];
         public int BladeAge=>(int)Round(Elapsed/Dt);
         public bool Embedded=>Action==ActionId.Blade && Combo==4 && BladeAge>=Contact(4) && BladeAge<Contact(4)+EmbeddedTicks;
@@ -557,6 +558,7 @@ namespace ChudSelect.Champions.Broccosloan
 
         public void CancelForGuard()
         {
+            if(Wind>0 || QFrame>=0 || EFrame>=0)AttackCd=0;
             if(QFrame>=0){Window=0;NextQ=1;Cd[0]=Max(Cd[0],RootDelay);}
             Stop();
             Smash=Heavy=Hurl=0;
@@ -963,7 +965,7 @@ namespace ChudSelect.Champions.Broccosloan
                 else
                 {
                     // Preserve the hold decision and the final contact frames.
-                    bool accelerate=Flowing && (Combo<=3 ? BladeAge>=12 && BladeAge<36 : BladeAge<12);
+                    bool accelerate=Combo<=3 ? BladeAge>=12 && BladeAge<Contact(Combo) : Flowing && BladeAge<12;
                     double advance=accelerate?2*Dt:Dt;
                     Elapsed+=advance;
                     AttackCd=Max(0,Duration-Elapsed);

@@ -10,6 +10,9 @@ namespace ChudSelect.Champions.Crickykaiser
     {
         public KaiserController Kit {get; private set;}
         public float Ground;
+        // Use the same interpolated world origin as RollPose. The actor's
+        // transform itself may still carry a roll offset on a paused frame.
+        internal Vector3? MatchPosition;
         // BattleActor supplies the host's accepted attack clock. Standalone
         // previews still drive these same clips with the local controller.
         public float? GuardFacing;
@@ -229,7 +232,8 @@ namespace ChudSelect.Champions.Crickykaiser
             clock+=dt;
             if(!controlledWard)cast=Min(1,cast+dt/(pose==Cue.Gate?.76f:.65f));
             bolt=Max(0,bolt-dt*3);
-            Vector3 flat=World(Kit.Position,Ground),at=flat+Vector3.up*(float)Kit.Height;
+            Vector3 flat=World(Kit.Position,Ground);
+            Vector3 at=MatchPosition ?? (flat+Vector3.up*(float)Kit.Height);
             Vector3 delta=flat-previous;delta.y=0;previous=flat;
             float power=0;
             float scale=1+power*1.5f;

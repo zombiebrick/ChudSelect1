@@ -27,9 +27,9 @@ function Record-DanielFrame($label,$sample,$good,[switch]$Wide) {
 $s=& $c run idle -Ticks 6 -X .3
 Record-DanielFrame Travel $s (!$s.sector) -Wide
 $s=& $c run q -Ticks 10
-Record-DanielFrame Bite $s ($s.sector -and !$s.hits) -Wide
+Record-DanielFrame Bite $s (!$s.sector -and $s.hits -eq 1 -and $s.cooldown[1] -gt 0) -Wide
 $s=& $c run idle -Ticks 27
-Record-DanielFrame Recovery $s (!$s.sector -and $s.hits -gt 0) -Wide
+Record-DanielFrame Recovery $s (!$s.sector -and $s.hits -eq 1) -Wide
 & $c target -X 7 -Z 10 | Out-Null
 $s=& $c run c -Ticks 25
 Record-DanielFrame Packet $s ($s.drag -gt 0 -and $s.lightWeight -gt .5)

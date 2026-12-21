@@ -145,11 +145,11 @@ namespace ChudSelect.Editor
                     case 37: Shot("Pose");Next();break;
                     case 38: step=28;p.SetMode("aram");menu.Feature(champ);p.Ready(true);step=22;Next();break;
                     case 23: if(!menu.InGame || t<1.3f)return;Shot("Arena"+champ);Next();break;
-                    case 24: p.ReturnToLobby();if(++champ<5)step=21;Next();break;
+                    case 24: p.ReturnToLobby();if(++champ<PartySession.Heroes.Count)step=21;Next();break;
                     case 25: if(menu.InGame)return; p.Leave();Next();break;
                     case 26: if(p.Phase!=PartyPhase.Offline)return;Shot("Return");Next();break;
                     case 27:
-                        File.AppendAllText(result," PASS all five entries. Relay compiled="+PartySession.RelayAvailable);
+                        File.AppendAllText(result," PASS all roster entries. Relay compiled="+PartySession.RelayAvailable);
                         EditorApplication.update-=Tick;
                         EditorApplication.isPlaying=false;break;
                 }

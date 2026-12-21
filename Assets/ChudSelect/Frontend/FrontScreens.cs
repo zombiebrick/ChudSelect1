@@ -128,11 +128,11 @@ namespace ChudSelect.Frontend
             Fill(0,0,w,h,A(ink,.93f));
             float y=h/2-65;
             float t=Time.unscaledTime;
-            float progress=loaded?Clamp01(1-party.Seconds/PartySession.LoadTime):frames/5f;
+            float progress=loaded?Clamp01(1-party.Seconds/PartySession.LoadTime):frames/(float)ids.Length;
             Pic(new Rect(cx-235,y-235,470,470),rose,Color.white);
-            for(int i=0;i<5;i++)
+            for(int i=0;i<ids.Length;i++)
             {
-                float a=i*PI*.4f-PI*.5f;
+                float a=i*PI*2/ids.Length-PI*.5f;
                 float size=featured==i?78:62;
                 Face(i,cx+Cos(a)*169-size/2,y+Sin(a)*169-size/2,size,featured==i);
             }

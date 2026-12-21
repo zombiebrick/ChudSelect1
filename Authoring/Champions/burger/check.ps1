@@ -18,7 +18,7 @@ if ($LASTEXITCODE -or ($expected -join '|') -ne ($actual -join '|')) {
 $managed="$unity/Managed/UnityEngine"
 $refs=@('CoreModule','AudioModule','AnimationModule') | ForEach-Object {"/r:$managed/UnityEngine.$_.dll"}
 $files=Get-ChildItem "$src/*.cs" | Select-Object -ExpandProperty FullName
-& $mono $compiler /nologo /target:library "/r:$unity/MonoBleedingEdge/lib/mono/4.5/Facades/netstandard.dll" /r:System.Numerics.dll "/out:$build/Ben.dll" $refs $files
+& $mono $compiler /nologo /target:library "/r:$unity/MonoBleedingEdge/lib/mono/4.5/Facades/netstandard.dll" /r:System.Numerics.dll "/out:$build/Ben.dll" $refs $files "Assets/ChudSelect/Frontend/Match/CombatArt.cs"
 if ($LASTEXITCODE) { throw 'View compile failed' }
 'Unity assembly reference compile passed'
 

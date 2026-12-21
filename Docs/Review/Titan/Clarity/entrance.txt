@@ -1,0 +1,11 @@
+﻿
+﻿PASS rat lane=-1 1200 ticks, ridge, lead=10, mirrored=198, outer crest at -116, input restored
+PASS rat lane=1 1200 ticks, ridge, lead=10, mirrored=198, outer crest at -116, input restored
+PASS burger lane=-1 1200 ticks, ridge, lead=10, mirrored=198, outer crest at -116, input restored
+PASS burger lane=1 1200 ticks, ridge, lead=10, mirrored=198, outer crest at -116, input restored
+PASS pickle lane=-1 1200 ticks, ridge, lead=10, mirrored=198, outer crest at -116, input restored
+PASS pickle lane=1 1200 ticks, ridge, lead=10, mirrored=198, outer crest at -116, input restored
+PASS crab lane=-1 1200 ticks, ridge, lead=10, mirrored=198, outer crest at -116, input restored
+PASS crab lane=1 1200 ticks, ridge, lead=10, mirrored=198, outer crest at -116, input restored
+PASS kaiser lane=-1 1200 ticks, ridge, lead=10, mirrored=198, outer crest at -116, input restored
+PASS kaiser lane=1 1200 ticks, ridge, lead=10, mirrored=198, outer crest at -116, input restored

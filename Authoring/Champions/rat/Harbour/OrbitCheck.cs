@@ -166,3 +166,16 @@ class OrbitCheck
         }
     }
 }
+
+// Only the Unity renderer supplies these inputs to TitanCamera.Frame.
+// OrbitCheck exercises DanielOrbit without spawning a match or a camera.
+namespace ChudSelect.Frontend
+{
+    internal sealed class BattleActor
+    {
+        public Vector3 Position { get; set; }
+        public Transform Body { get; set; }
+        public BattlePlayer State { get; set; }
+        public float Height { get; set; }
+    }
+}

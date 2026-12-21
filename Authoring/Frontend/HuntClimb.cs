@@ -38,8 +38,38 @@ class HuntClimb
             Stair(id,0,24,1,2);
             Stair(id,18,-14,-1,1);
             Stair(id,-18,-14,-1,0);
+            Towers(id);
             Route(id,"collapse",32,-7,1,0,0,6,true,8);
             Console.WriteLine(id+" traversal passed");
+        }
+    }
+
+    static void Towers(string id)
+    {
+        using(var party=new PartySession(true))
+        {
+            party.HostSolo("Belfry");party.SetMode("titan");party.Pick(id);party.Ready(true);
+            for(int i=0;i<240;i++)party.Tick(1f/60);
+            foreach(float tower in new[]{13f,-23f})
+            foreach(int side in new[]{-1,1})
+            for(int i=0;i<24;i++)
+            using(var b=new SharedBattle(party))
+            {
+                var p=b.Me;
+                b.Step(1f/60,0,0,0,false,false,false,0);
+                float x=(float)Math.Sin(i*Math.PI/12),z=(float)Math.Cos(i*Math.PI/12);
+                float sx=tower+3.46f*x,sz=13+3.46f*z;
+                p.X=sx;p.Z=sz;p.Deck=b.ScarHeight(sx,sz);
+                for(int t=0;t<16;t++)
+                {
+                    b.Step(1f/60,(-x+side*z)*.707f,(-z-side*x)*.707f,0,false,true,false,0);
+                    float dx=p.X-tower,dz=p.Z-13;
+                    if(dx*dx+dz*dz<3.449f*3.449f)
+                        throw new Exception($"{id} entered tower {tower} at angle {i*15} side {side}");
+                }
+                if(Math.Abs(p.X-sx)+Math.Abs(p.Z-sz)<.15f)
+                    throw new Exception($"{id} snagged on tower {tower} at angle {i*15} side {side}");
+            }
         }
     }
 

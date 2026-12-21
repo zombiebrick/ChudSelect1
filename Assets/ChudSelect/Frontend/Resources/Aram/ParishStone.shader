@@ -28,6 +28,7 @@ Shader "ChudSelect/Aram/Parish"
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "Assets/ChudSelect/Champions/rat/Resources/DanielHarbour/Grove.hlsl"
+            #include "Assets/ChudSelect/Art/ArenaFinish.hlsl"
             TEXTURE2D(_Glass);
             TEXTURE2D(_Jar);
             TEXTURE2D(_Binding);
@@ -373,6 +374,12 @@ Shader "ChudSelect/Aram/Parish"
                         lamps+=float3(1,.57,.29)*wattage*shade*fill;
                     }
                 }
+                if(_Kind==1 && _ArenaFinish.x>.5)
+                    c=lerp(c,SAMPLE_TEXTURE2D(_ArenaRoad,sampler_ArenaRoad,p.xz/8).rgb,.91);
+                if(_Kind==1 && _ArenaFinish.w>.5){n=normalize(lerp(n,float3(0,1,0),.88));spec*=.12;}
+                if((_Kind==0 || _Kind==2 || _Kind==3 || _Kind==7) && _ArenaFinish.y>.5)
+                    c=lerp(c,arenaStone(p,n),.77);
+                if(_Kind==9)c=arenaLeaf(c);
                 half3 sky=lerp(half3(.094,.109,.143),half3(.32,.43,.59),saturate(.6*n.y+.4));
                 half shine=pow(saturate(dot(n,normalize(v+sun.direction))),46);
                 float visibility=sun.shadowAttenuation;
@@ -388,6 +395,7 @@ Shader "ChudSelect/Aram/Parish"
                     lit+=c*edge*float3(.073,.163,.071);
                 }
                 if(p.z<-98 && _Kind==0)lit*=float3(.73,.83,.8);
+                if(_Kind<=3 || _Kind==7)lit=arenaShade(lit);
                 lit+=lamps*(c+.033)+glow;
                 // Rooted contact under the market houses, graded by distance to the counter.
                 if(_Kind==1)

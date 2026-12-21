@@ -5,15 +5,18 @@ Shader "ChudSelect/Vespers"
     _Stone("Fossil limestone",2D)="gray"{}
     _Patina("Wear",2D)="gray"{}
     _Paint("Chitin",2D)="white"{}
+    [HideInInspector] _Tissue("Forearm muscle",2D)="white"{}
     _Glow("Incandescence",Float)=0
     [HideInInspector] _PierFade("Pier fade",Float)=0
     [HideInInspector] _Tine("Walkable blade",Float)=0
     _GroundCover("Ground Cover",Float)=0
     _Kind("Surface",Float)=0
-    _Wrist("Upper plates",Vector)=(0,0,0,0)
-    _Rend("Lower plates",Vector)=(0,0,0,0)
+    [HideInInspector] _Chips("Local fractures",2D)="black"{}
     _Throb("Pulse",Vector)=(0,0,0,0)
+    [HideInInspector] _Ecdysis("Exposed gills",Vector)=(0,0,0,0)
     _Altitude("Eye elevation",Float)=0
+    [HideInInspector] _HuntEyes("Standard hunt",Float)=0
+    [HideInInspector] _Articulated("Hunt arms",Float)=0
  }
  SubShader {
  Tags {"RenderPipeline"="UniversalPipeline" "RenderType"="Opaque" "Queue"="Geometry"}
@@ -27,17 +30,41 @@ Shader "ChudSelect/Vespers"
  #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
  #pragma multi_compile_fragment _ _SHADOWS_SOFT
  #include "Assets/ChudSelect/Art/HeroLighting.hlsl"
+ #include "Assets/ChudSelect/Art/ArenaFinish.hlsl"
+ TEXTURE2D(_Chips); SAMPLER(sampler_Chips);
  TEXTURE2D(_Stone); SAMPLER(sampler_Stone);
  #include "EveningSky.hlsl"
  TEXTURE2D(_Patina); SAMPLER(sampler_Patina);
  TEXTURE2D(_Paint); SAMPLER(sampler_Paint);
+ TEXTURE2D(_Tissue); SAMPLER(sampler_Tissue);
  TEXTURE2D(_TitanCut); SAMPLER(sampler_TitanCut);
  float _TitanExcavation;
  float4 _TitanSight;
+ float4 _HuntCloud;
+ float _JadeLight;
+ half3 cloudBank(half3 colour,float3 ws,float3 view,float station){
+    if(_HuntCloud.z<=0)return colour;
+    // Let the tips penetrate the cloud deck. Fade every shoulder into the
+    // same sky ray during both the reveal and the playable encounter.
+    float2 uv=ws.xy*.024+ws.z*.012;
+    float cloud=.65*valueNoise(uv)+.35*valueNoise(uv*3.2);
+    // A stationary bank at the ridge conceals the wrists until they
+    // physically come through it. Keep the solid tips clear in front.
+    if(_HuntCloud.w>0){
+        float reach=dot(_HuntMass.xz-ws.xz,float2(.333,.943));
+        float front=reach-19-.11*(_HuntMass.y-ws.y)+10*(cloud-.5);
+        if(front<-7)discard;
+        float buried=1-smoothstep(-7,6,front);
+        colour=lerp(colour,RidgeStorm(half3(.016,.021,.024),view),buried);
+    }
+    float mist=smoothstep(.042,.21+.065*_HuntCloud.w,station+.08*(cloud-.5));
+    if(station>=.29)discard;
+    return lerp(colour,EveningSky(view).rgb,mist);
+ }
  CBUFFER_START(UnityPerMaterial)
- float4 _Tint,_Rend,_Wrist,_Throb;
+ float4 _Tint,_Throb,_Ecdysis;
  float _Glow,_Kind,_GroundCover,_Tine;
- float _Altitude,_PierFade;
+ float _Altitude,_PierFade,_HuntEyes,_Articulated;
  float4x4 _FaceSpace;
  CBUFFER_END
  struct V {float4 pos:SV_POSITION; float3 ws:TEXCOORD0; float3 normal:TEXCOORD1; float2 uv:TEXCOORD2; float2 detail:TEXCOORD3; half4 paint:COLOR;};
@@ -46,38 +73,69 @@ Shader "ChudSelect/Vespers"
     float band=floor(uv.y*3);
     return 30-((frac(uv.y*3)-.024)/.952*(band>0?19:11)+(band>0?11:0));
  }
- // Separate fault lines and flaking thresholds. Plate boundaries follow the
- // carapace grain. Newly detached facets uncover the muscle underneath.
- float lesion(float2 uv){
+ // The low-frequency hit field is replicated. Resolve each damaged edge
+ // into small triangular flakes on the skinned surface, without splitting
+ // the mesh. 16*64 by 32*64 by two triangles per claw, plus the forearm.
+ float fracture(float spoke,float row,float firstRow,bool flakes){
+    float2 cell=float2(frac(spoke)*16,row);
+    float resistance=0;
+    if(flakes){
+        float2 lattice=cell*64;
+        // Shear alternating rows. Each half of a tile samples damage at
+        // its own centroid, so a flake always releases as a whole.
+        float offset=.5*fmod(floor(lattice.y),2);
+        lattice.x+=offset;
+        float2 tile=floor(lattice);
+        float2 f=frac(lattice);
+        float2 id=float2(fmod(tile.x,1024),tile.y+firstRow*64);
+        float flip=step(.5,hash21(id));
+        float upper=step(1,lerp(f.x,1-f.x,flip)+f.y);
+        float2 centre=lerp(1./3.,2./3.,float2(abs(upper-flip),upper));
+        cell=(tile+centre-float2(offset,0))/64;
+        resistance=(hash21(id*2+upper)-.5)*.26;
+    }
+    // Wrap the noise coordinates at the longitudinal seam.
+    float a=cell.x*.39269908;
+    float2 field=float2(cos(a),sin(a))*3.2+cell.y*float2(.39,.71);
+    float2 warp=float2(valueNoise(field*1.2),valueNoise(field*2.1+19.3));
+    float2 p=cell+(warp-.5)*.77;
+    p.y=clamp(p.y,.5,31.5)+firstRow;
+    float missing=SAMPLE_TEXTURE2D_LOD(_Chips,sampler_Chips,(p+float2(.5,0))/float2(16,64),0).r;
+    return missing-.43-resistance;
+ }
+ float lesion(float2 uv,bool flakes){
     float at=axial(uv);
-    float2 p=float2(uv.x*18,at);
-    float coarse=valueNoise(p*.73);
-    float chips=valueNoise(p*4.3);
-    float ragged=(coarse-.5)*1.65+(chips-.5)*.48;
-    int cell=(int)clamp(floor((at+ragged)*.25),0.,7.);
-    float loss=cell<4?_Rend[cell%4]:_Wrist[cell%4];
-    float2 f=p*float2(1.19,1.56)+float2(.47*ragged,coarse*.54);
-    f.x+=f.y*.38;
-    float2 grid=frac(f);
-    float fault=min(min(grid.x,1-grid.x),min(grid.y,1-grid.y));
-    float diagonal=step(grid.x,grid.y);
-    fault=min(fault,abs(grid.x-grid.y)*.707);
-    float fragment=hash21(floor(f)+diagonal*13.3);
-    float threshold=.11+.44*coarse+.27*fragment+.15*chips;
-    threshold-=.46*(1-smoothstep(.0,.025+.14*loss,fault));
-    // Retain a scattering of chips until the final fracture.
-    return loss-clamp(1.38*threshold-.055,.035+.12*chips,.99);
+    float azimuth=frac((uv.x-.0125)/.975);
+    // Two separate blades share a ring at the fork. Map their exposed
+    // surfaces to opposite halves so a top hit cannot gut both blades.
+    float band=floor(uv.y*3);
+    if(band>0)azimuth=(band==1?1:-1)*min(azimuth,1-azimuth);
+    // Red material and wound closure travel together, tip to wrist.
+    float closure=smoothstep(0,.27,_Ecdysis.w-.71*(1-saturate(at/30)));
+    return fracture(azimuth,at+max(0,at-28),0,flakes)-.63*closure;
+ }
+ float armLesion(float2 detail,bool flakes){
+    return fracture(detail.y,detail.x*240,32,flakes)-.63*_Throb.w;
+ }
+ // A muscle belly sits below the carapace around each lip. The beat
+ // inflates the exposed centre, with different compliance along the limb.
+ float swelling(float tear,float row,float spoke){
+    float2 station=float2(row*.85,frac(spoke)*16);
+    float belly=valueNoise(station);
+    float pump=_Throb.x*(.54+.46*belly);
+    return smoothstep(-.04,.36,tear)*(.38+.34*belly+.68*pump);
  }
  V vert(float3 p:POSITION,float3 n:NORMAL,float2 uv:TEXCOORD0,float2 detail:TEXCOORD1,half4 paint:COLOR){
     if(_Kind==1 || _Kind==15){
         float at=axial(uv);
         float grow=smoothstep(.0,.27,_Throb.y-.71*(1-saturate(at/30)));
         float ridges=pow(saturate(cos(uv.x*37.699+at*.6)),6)*pow(saturate(sin(at*1.7)),2);
-        float flare=grow*(.16+1.47*ridges);
-        float pulse=(valueNoise(float2(uv.x*21,at+_Time.y*.8))-.5)*.13;
-        if(_Kind==15)flare+=-.37+.23*_Throb.x+pulse;
-        else if(_Throb.w>.5)flare+=smoothstep(-.045,.06,lesion(uv))*.25;
+        float flare=grow*(.36+2.17*ridges+.15*_Throb.x);
+        if(_Kind==15)flare+=-.29+swelling(lesion(uv,false),at,uv.x);
+        else if(_Throb.w>.5)flare+=smoothstep(-.045,.06,lesion(uv,false))*.25;
         p+=n*flare*smoothstep(.1,2,at);
+    }else if(_Kind==5 && _Articulated>1.5 && detail.x<.14){
+        p+=n*swelling(armLesion(detail,false),detail.x*240,detail.y)*(1-smoothstep(.132,.14,detail.x));
     }
     V o;o.ws=TransformObjectToWorld(p);o.pos=TransformWorldToHClip(o.ws);
     o.normal=TransformObjectToWorldNormal(n);o.uv=uv;o.detail=detail;o.paint=paint;return o;
@@ -133,21 +191,71 @@ Shader "ChudSelect/Vespers"
     float3 n=normalize(i.normal);
     float dist=distance(i.ws,_WorldSpaceCameraPos);
     if(_Kind!=14)ClearShoulders(i,dist);
+    if(_HuntCloud.y>.5 && (_Kind==1 || _Kind==5 || _Kind==15))discard;
+    if(_Kind==18)
+    {
+        // Layered fog cuts across the silhouette in world metres. The dark
+        // core contains no sky detail, even looking directly into the sun.
+        float bank=SummitBank(-v);
+        float2 p=i.ws.xy*float2(.018,.046);
+        float cloud=.62*valueNoise(p)+.38*valueNoise(p*3.1);
+        float height=i.ws.y+37*(bank-.5)+21*(cloud-.5);
+        float lateral=abs(dot(i.ws.xz-_HuntMass.xz,float2(.93,-.37)));
+        float reveal=smoothstep(112,173,height)*(1-smoothstep(49,96,lateral+19*(bank-.5)));
+        if(reveal<=0)discard;
+        half3 stone=SAMPLE_TEXTURE2D(_Paint,sampler_Paint,i.uv).rgb;
+        half3 shadow=half3(.008,.014,.018)+i.paint.rgb*stone*(.18+.28*saturate(n.y));
+        shadow+=half3(.084,.074,.056)*smoothstep(.29,.83,cloud)*(.36+.64*(1-reveal));
+        return half4(lerp(EveningSky(-v).rgb,RidgeStorm(shadow,-v),reveal),1);
+    }
+    if(_Kind==16 || _Kind==17){
+        // Object-space fossil inclusions and a second, finer patina layer
+        // stay registered as the hatchling turns with the amulet.
+        float3 loc=TransformWorldToObject(i.ws);
+        float2 grainUV=loc.xy*1.4+loc.z*float2(.79,-.83);
+        float3 fleck=SAMPLE_TEXTURE2D(_Stone,sampler_Stone,grainUV).rgb;
+        float oxide=SAMPLE_TEXTURE2D(_Patina,sampler_Patina,grainUV*2.4).g;
+        float3 baked=SAMPLE_TEXTURE2D(_Paint,sampler_Paint,i.uv).rgb;
+        float edge=pow(1-saturate(dot(v,n)),3);
+        float3 lightDir=normalize(float3(-.52,.74,-.43));
+        float reflection=saturate(dot(n,normalize(lightDir+v)));
+        float gleam=pow(reflection,42)*2+pow(reflection,7)*.48;
+        if(_Kind==17){
+            float vein=valueNoise(grainUV*13+fleck.r*3);
+            return half4(baked*(1.02+vein+.49*edge+2.25*_JadeLight)+gleam*.4,1);
+        }
+        float3 metal=baked*(.59+1.22*saturate(dot(n,lightDir))+.43*oxide+.36*fleck.r);
+        metal=lerp(metal,half3(.057,.135,.098),smoothstep(.58,.86,oxide)*.39);
+        return half4(metal*(1+edge*.67)+half3(1,.76,.43)*gleam*(.08+.35*oxide)*saturate(baked.r*6),1);
+    }
     if(_Kind==15){
-        // Closed inner skin stays behind the chipped rim even at grazing angles.
+        // The muscle mesh shares the claw's rest UVs, including the fork.
         Light sun=HeroMainLight(i.ws);
+        float opening=smoothstep(-.02,.35,lesion(i.uv,false));
         float2 st=i.uv*float2(1,3);
         float2 drift=float2(valueNoise(st*5.4),valueNoise(st*7.9+11.2));
-        float2 muscleUV=st+.061*drift;
+        float pressure=_Throb.x*opening;
+        float2 muscleUV=st+.061*drift+.016*pressure*(drift-.5);
         half3 fibre=SAMPLE_TEXTURE2D(_Paint,sampler_Paint,muscleUV).rgb;
         half3 detailFibre=SAMPLE_TEXTURE2D(_Paint,sampler_Paint,muscleUV.yx*2.83+st*.17).rgb;
         half3 raw=fibre*(.75+.76*detailFibre.r)*half3(1.17,.72,.98);
         // Screen derivatives convert relief in the baked folds into wet normals.
-        float relief=.115*fibre.r+.026*detailFibre.r;
+        // Bundles of curved muscle separated by dark capillaries. Suppress
+        // the thin ridges once a pixel covers more than one fold.
+        float phase=st.x*148+drift.y*9+drift.x*3+_Throb.x*.55;
+        float visibleFold=1-smoothstep(.75,3.1,fwidth(phase));
+        float cord=.5+.5*cos(phase);
+        float seam=visibleFold*(1-smoothstep(.02,.22,cord));
+        float tendon=visibleFold*smoothstep(.84,1,cord)*smoothstep(.24,.72,drift.x);
+        float vessels=abs(frac(st.x*9+drift.x*.91+drift.y*.6+.04*pressure)-.5);
+        float vein=1-smoothstep(.012,.052+fwidth(vessels),vessels);
+        vein*=visibleFold*smoothstep(.21,.57,drift.y);
+        float relief=.115*fibre.r+.026*detailFibre.r+.03*vein*(1+pressure);
         float3 dx=ddx(i.ws),dy=ddy(i.ws);
         float3 a=cross(dy,n),b=cross(n,dx);
         float det=dot(dx,a);
-        float3 slope=(a*ddx(relief)+b*ddy(relief))*sign(det)/max(abs(det),.00001);
+        float2 gradient=float2(ddx(relief),ddy(relief))+.029*visibleFold*float2(ddx(cord),ddy(cord));
+        float3 slope=(a*gradient.x+b*gradient.y)*sign(det)/max(abs(det),.00001);
         float3 film=normalize(n-slope*min(1.,rsqrt(max(.001,dot(slope,slope)))));
         float facing=saturate(dot(film,v));
         float direct=saturate(.35+.65*dot(film,sun.direction))*sun.shadowAttenuation;
@@ -155,10 +263,21 @@ Shader "ChudSelect/Vespers"
         float wet=pow(saturate(dot(film,h)),38);
         float rimWet=pow(1-facing,3);
         half3 blood=raw*(.51+.91*direct+.44*_Throb.x);
+        blood=lerp(blood,half3(.055,.003,.014),seam*.77);
+        blood=lerp(blood,half3(.17,.004,.041),vein*.74);
+        blood+=half3(.72,.235,.16)*tendon*(.37+direct+.36*_Throb.x);
         blood+=half3(.94,.75,.65)*(wet*1.28+rimWet*.33)*(.23+fibre.r);
         blood+=half3(.12,.004,.013)*fibre.r*(1+_Throb.x);
         blood+=_Throb.y*(.18+.75*_Throb.x)*half3(.57,.035,.012)*(.38+fibre.r+wet);
         blood+=_Throb.z*(.28+detailFibre.r)*half3(.64,.32,.13);
+        float glaze=pow(saturate(dot(film,h)),9)*.29+pow(facing,18)*.18;
+        blood+=half3(1,.68,.59)*glaze*(.46+pressure+.4*detailFibre.r);
+        // At sky height the amber rim can overwhelm the tissue. Preserve
+        // small wet highlights but keep the shaded muscle deep crimson.
+        float sky=smoothstep(14,47,i.ws.y);
+        blood*=lerp(half3(1,1,1),half3(.58,.115,.22),sky)*(.73+.38*opening);
+        blood+=sky*wet*half3(.66,.39,.31);
+        if(_HuntCloud.w>0)blood=cloudBank(blood,i.ws,-v,0);
         return half4(blood,1);
     }
     if(_Kind==14){
@@ -188,6 +307,8 @@ Shader "ChudSelect/Vespers"
         base+=half3(.26,.14,.042)*smoothstep(.74,.94,fleck);
     }
 
+    if(_Kind==7 && _TitanExcavation>.5 && abs(i.ws.x)<50 && abs(i.ws.z)<50 && i.ws.y<0)
+        clip(.12-SAMPLE_TEXTURE2D(_TitanCut,sampler_TitanCut,i.ws.xz/144.375+.5).r);
     if(_GroundCover>.5 && _TitanExcavation>.5)
         clip(.18-SAMPLE_TEXTURE2D(_TitanCut,sampler_TitanCut,i.ws.xz/144.375+.5).r);
     float surface=0;
@@ -199,6 +320,11 @@ Shader "ChudSelect/Vespers"
         half3 rock=SAMPLE_TEXTURE2D(_Stone,sampler_Stone,p.zy*.53).rgb*axis.x
                   +SAMPLE_TEXTURE2D(_Stone,sampler_Stone,p.xz*.53).rgb*axis.y
                   +SAMPLE_TEXTURE2D(_Stone,sampler_Stone,p.xy*.53).rgb*axis.z;
+        if(_ArenaFinish.y>.5 && _Kind==3){
+            half3 stone=arenaStone(i.ws,n);
+            base=lerp(base,stone*.88,.79);
+            rock=lerp(rock,stone,.88);
+        }
         float relief=dot(rock,float3(.3,.56,.14));
         float detail=1-smoothstep(52,96,dist);
         float grit=clamp(relief*5.4,.29,1.96);
@@ -221,9 +347,10 @@ Shader "ChudSelect/Vespers"
         float3 dx=ddx(i.ws),dy=ddy(i.ws),a=cross(dy,n),b=cross(n,dx);
         float det=dot(dx,a);
         float3 gradient=sign(det)*(ddx(relief)*a+ddy(relief)*b)/max(abs(det),.000001);
-        n=normalize(n-clamp(gradient*.022,-.33,.33)*detail);
+        n=normalize(n-clamp(gradient*(_ArenaFinish.w>.5 && _Kind==3?.006:.022),-.33,.33)*detail);
         surface=grit-1;
     }
+    if(_ArenaFinish.w>.5 && _Kind==3)wear=lerp(wear,half3(.5,.46,.42),.82);
     Light l=HeroMainLight(i.ws);
     AmbientOcclusionFactor ao=HeroOcclusion(i.pos);
     half s=l.shadowAttenuation*ao.directAmbientOcclusion;
@@ -232,6 +359,7 @@ Shader "ChudSelect/Vespers"
     half3 col=base*(.72+.72*wear.g)*(.35+.2*n.y+l.color*(.16+.67*s*saturate(dot(n,l.direction))));
     col+=l.color*(.24*sheen*s+rim*.084)*(.45+wear.b);
     col*=ao.indirectAmbientOcclusion;
+    if(_Kind==3)col=arenaShade(col)*(.98-.19*smoothstep(17,64,dist));
     if(_Kind==11)col+=half3(.76,.37,.07)*s*pow(saturate(dot(n,normalize(l.direction+v))),12);
     // The lowered blade crosses the view at arm's length. Clear the line
     // from the lens to the rider, leaving surfaces beneath the boots intact.
@@ -272,9 +400,12 @@ Shader "ChudSelect/Vespers"
         float3 skull=mul(_FaceSpace,float4(i.ws,1)).xyz;
         half3 sky=EveningSky(-v).rgb;
         half3 eye=IrisLight(i.paint.rgb,TransformWorldToObject(i.ws),n,v,rim,sheen,saturate(_Glow-1));
-        eye=min(half3(.32,.245,.17),eye*half3(.32,.26,.20));
-        half3 wetEye=lerp(half3(.017,.023,.03),eye,.59);
-        float cover=smoothstep(110,148,i.ws.y);
+        half fever=saturate(_Glow-1)*_HuntEyes;
+        half3 limit=lerp(half3(.32,.245,.17),half3(.62,.44,.31),_HuntEyes);
+        half3 gain=lerp(half3(.32,.26,.20),half3(.65,.56,.42),_HuntEyes);
+        eye=min(limit+fever*half3(1.2,.31,.1),eye*gain*(1+fever));
+        half3 wetEye=lerp(half3(.017,.023,.03),eye,lerp(.59,.86,_HuntEyes));
+        float cover=_HuntCloud.x>.5?1:smoothstep(110,148,i.ws.y);
         return half4(SummitVeil(-v,skull,_Altitude,_Glow,sky,half3(.047,.045,.059),wetEye,cover),1);
     }
     if(_Kind==5){
@@ -282,6 +413,34 @@ Shader "ChudSelect/Vespers"
         float stratus=valueNoise(i.ws.xy*float2(.032,.14)+_Time.y*.014);
         float veil=saturate(depth*(.76+.49*stratus)+.16*i.detail.x+.36*smoothstep(64,160,dist));
         half3 rock=col*i.paint.rgb+rim*half3(.18,.09,.04);
+        if(_Articulated>.5){
+            // Keep the shell silhouette continuous through the cloud bank.
+            half3 enamel=rock*half3(1.04,.82,.76)+rim*half3(.16,.095,.045);
+            if(_Throb.y>0){
+                // Transport colour along the skinned tube, never through world
+                // space. Each ridge catches the pulse as the molt passes it.
+                float joint=i.detail.x;
+                float fleck=valueNoise(float2(joint*184,i.detail.y*26));
+                float front=smoothstep(0,.32,_Throb.y-.53-1.28*joint+.095*(fleck-.5));
+                float vent=abs(frac(joint*94+.18*fleck+.07*sin(i.detail.y*18))-.5);
+                half3 lacquer=dot(enamel,half3(.32,.52,.16))*half3(2.35,.24,.17)+half3(.105,.009,.008);
+                lacquer+=half3(.96,.15,.025)*(1-smoothstep(.014,.093,vent))*(.48+1.18*_Throb.x);
+                lacquer+=rim*half3(.4,.19,.08)*(.45+.5*_Throb.x);
+                enamel=lerp(enamel,lacquer,front);
+            }
+            if(_Articulated>1.5 && i.detail.x<.14){
+                float tear=armLesion(i.detail,dist<18);
+                float2 st=float2(i.detail.y*2,i.detail.x*21);
+                float veins=valueNoise(st*19);
+                half3 meat=SAMPLE_TEXTURE2D(_Tissue,sampler_Tissue,st+.03*veins).rgb;
+                float glint=pow(saturate(dot(n,normalize(v+l.direction))),21);
+                half3 fibre=meat*half3(1.21,.76,.95)*(.71+.63*_Throb.x+.52*veins);
+                fibre+=half3(1,.71,.56)*(.91*glint+.31*rim)*(.42+meat.r+.61*_Throb.x);
+                enamel=lerp(enamel,fibre,smoothstep(-.04,.04,tear)*(1-smoothstep(.132,.14,i.detail.x)));
+                enamel+=half3(.34,.18,.056)*(1-smoothstep(.01,.1,abs(tear)));
+            }
+            return half4(cloudBank(enamel,i.ws,-v,i.detail.x),1);
+        }
         // Downward views through the distant limbs must resolve to terrain.
         float aerial=smoothstep(14,68,_WorldSpaceCameraPos.y)*smoothstep(0,.29,v.y);
         float noise=frac(52.982*frac(dot(i.pos.xy,float2(.06711,.00584))));
@@ -292,17 +451,25 @@ Shader "ChudSelect/Vespers"
         half3 shell=i.paint.rgb*half3(.65,.86,.89)*(.32+.84*l.color*s*saturate(dot(n,l.direction))+.14*n.y);
         float2 edge=min(i.uv,1-i.uv);
         half mask=smoothstep(.008,.105,min(edge.x,edge.y));
-        // Keep broad painted facets and warm slit pupils legible at swarm scale.
-        half3 portrait=SAMPLE_TEXTURE2D_BIAS(_Paint,sampler_Paint,i.uv,.65).rgb;
-        half eye=smoothstep(.34,.78,portrait.r)*smoothstep(.16,.45,portrait.g)*saturate(1-6*portrait.b)*smoothstep(.42,.53,i.uv.y);
-        half3 facets=pow(max(portrait,.0001),.86);
-        shell=lerp(shell,facets*(.65+.46*s*max(0,dot(n,l.direction)))+eye*half3(2.15,1.05,.03),mask);
-        return half4(shell+rim*half3(.15,.095,.042)+sheen*.17+i.paint.rgb*_Glow+_Tint.rgb+(1-i.paint.a)*half3(2,1.32,.04),1);
+        half3 portrait=SAMPLE_TEXTURE2D(_Paint,sampler_Paint,i.uv).rgb;
+        half face=smoothstep(.44,.48,i.uv.x);
+        half3 facets=pow(max(portrait,.0001),.85);
+        half shine=lerp(1,smoothstep(.01,.12,portrait.g),face);
+        half3 mineral=SAMPLE_TEXTURE2D(_Patina,sampler_Patina,i.uv*15).rgb;
+        half enamel=.54+.52*mineral.g;
+        half direct=s*saturate(dot(n,l.direction));
+        half3 armour=facets*half3(.64,.56,.6)*enamel*(.72+.42*n.y+.64*direct);
+        half3 skin=facets*(1.12+.42*direct);
+        shell=lerp(shell,lerp(armour,skin,face),mask)*ao.indirectAmbientOcclusion;
+        // Cool upper plates stay legible against amber stone and dark banks.
+        shell+=shine*(rim*half3(.085,.28,.32)+sheen*.16)
+             +half3(.008,.052,.063)*saturate(.48+.52*n.y);
+        return half4(shell+i.paint.rgb*_Glow*(.55-.39*face)+_Tint.rgb+(1-i.paint.a)*half3(2,1.32,.04),1);
     }
     if(_Kind==2){
         // Keep the original painted face in bind UV space. The two high
         // cloud decks cross the brow and jaw independently as the titan rises.
-        float2 u=float2(i.ws.x*.027+_Time.y*.014,i.ws.y*.092+i.ws.z*.016);
+        float2 u=float2(i.ws.x*.027+(_HuntCloud.x>.5?0:_Time.y*.014),i.ws.y*.092+i.ws.z*.016);
         float billow=valueNoise(u)*.52+valueNoise(u*2.4)*.30+valueNoise(u*5.9)*.18;
         half3 sky=EveningSky(-v).rgb;
         half3 pigment=lerp(i.paint.rgb*(.62+.28*n.y),base,smoothstep(.04,.92,i.detail.x));
@@ -321,15 +488,15 @@ Shader "ChudSelect/Vespers"
         float light=saturate(i.detail.y)*smoothstep(12,29,i.ws.y-_Altitude);
         // A continuous mountain silhouette with the same sky reflected
         // across the original spectacles, brow and both separate eyeballs.
-        float bank=valueNoise(float2(i.ws.x*.018+_Time.y*.012,i.ws.y*.18));
+        float bank=valueNoise(float2(i.ws.x*.018+(_HuntCloud.x>.5?0:_Time.y*.012),i.ws.y*.18));
         float fold=valueNoise(skull.xy*float2(.19,.066));
         half3 mountain=lerp(half3(.032,.034,.048),half3(.128,.101,.085),
             saturate(n.y*.36+.31*bank+.33*fold));
         float width=1-.64*smoothstep(33,73,abs(skull.x));
         float ridge=smoothstep(41,86,i.ws.y+14*(billow-.5));
         float lip=skull.y+5*(billow-.5);
-        float head=lerp(.95,smoothstep(-12,-1,lip),smoothstep(.44,.96,_Glow));
-        float cover=ridge*head*width*(.83+.17*billow);
+        float head=lerp(.95,smoothstep(-25,-12,lip),smoothstep(.44,.96,_Glow));
+        float cover=ridge*head*width;
         // Hide emissive feelers until the distant thunder. A tilted resting
         // head exposes the upper shell, not the hardware around the eyes.
         float stem=smoothstep(19,32,skull.y);
@@ -361,14 +528,30 @@ Shader "ChudSelect/Vespers"
             float wake=smoothstep(.0,.27,_Throb.y-.71*(1-saturate(axial(i.uv)/30)));
             float vein=pow(1-saturate(vent*24),2)*smoothstep(.22,.74,grain);
             col+=wake*(.25+1.4*_Throb.x)*half3(1.8,.63,.035)*(vein+.12*rim);
-            col=lerp(col,col*half3(2,.24,.49)+half3(.58,.127,.017)*molten*(.55+_Throb.x),_Throb.y);
+            half stone=dot(col,half3(.32,.52,.16));
+            half3 crust=stone*half3(2.35,.24,.17)+half3(.105,.009,.008);
+            crust+=half3(.96,.15,.025)*(molten+.46*vein)*(.48+1.18*_Throb.x);
+            crust+=rim*half3(.4,.19,.08)*(.45+.5*_Throb.x);
+            col=lerp(col,crust,wake);
         }
         if(_Throb.w>.5){
-            float edge=-lesion(i.uv);
+            float edge=-lesion(i.uv,dist<22);
             clip(edge);
-            col*=.24+.76*smoothstep(.008,.046,edge);
+            // Fractures branch out from the actual wound lip.
+            float2 faultUV=float2(i.uv.x*48,axial(i.uv)*2.5);
+            float vein=abs(frac(valueNoise(faultUV*.58)*2.6+grain*.24)-.5);
+            float crack=(1-smoothstep(.015,.065,vein))*(1-smoothstep(.05,.43,edge));
+            col*=lerp(.24+.76*smoothstep(.008,.083,edge),.045,crack);
             col+=half3(.68,.29,.082)*(1-smoothstep(0,.018,edge));
         }
+        // Sky pincers and their forearms share chitin and backlight. Carry
+        // scratches through the remap but leave combat heat and wounds intact.
+        float distant=smoothstep(22,62,i.ws.y)*(1-saturate(_Throb.y));
+        float lum=dot(col,half3(.26,.62,.12));
+        half3 shellTone=lum*half3(.76,.85,.36)*(.79+.43*grain);
+        shellTone+=half3(.19,.104,.038)*rim*(.44+.56*grain);
+        col=lerp(col,shellTone,distant);
+        mist=lerp(mist,half3(.114,.105,.037),distant);
         haze=.16*smoothstep(20,72,dist);
     }else{
         if(_Kind==3) col=lerp(col,weathered(col,i.uv,wear.g),.59);
@@ -405,7 +588,10 @@ Shader "ChudSelect/Vespers"
     }
     if(_GroundCover>.5)
         haze=max(haze,.29*smoothstep(8,34,dist)*(1-smoothstep(.2,2.8,i.ws.y)));
-    return half4(lerp(col,mist,saturate(haze))+base*_Glow*(_Kind==1?0:1),1);
+    if(_Kind==3)haze*=.72;
+    half3 result=lerp(col,mist,saturate(haze))+base*_Glow*(_Kind==1?0:1);
+    if(_Kind==1 && _HuntCloud.w>0)result=cloudBank(result,i.ws,-v,0);
+    return half4(result,1);
  }
  ENDHLSL
  }

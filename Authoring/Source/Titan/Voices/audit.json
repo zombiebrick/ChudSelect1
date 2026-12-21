@@ -50,18 +50,18 @@
     "peak_db": -2.56
   },
   "Carapace": {
-    "seconds": 0.71,
-    "rms_db": -17.84,
+    "seconds": 0.32,
+    "rms_db": -20.76,
     "peak_db": -2.45
   },
   "Pincer": {
-    "seconds": 0.71,
-    "rms_db": -16.58,
+    "seconds": 0.27115625,
+    "rms_db": -21.3,
     "peak_db": -2.45
   },
   "Brood": {
-    "seconds": 0.71,
-    "rms_db": -18.7,
+    "seconds": 0.209125,
+    "rms_db": -17.75,
     "peak_db": -2.45
   }
 }

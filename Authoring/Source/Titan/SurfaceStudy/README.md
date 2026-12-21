@@ -1,0 +1,5 @@
+# Offline surface study
+
+Editable texture source is bake.py for Blender 5.3.1 with its bundled numpy. Run from the repository root. Review the nine 1024-square PNGs in Tiles before use. There is no new geometry or rig. No reference game textures were imported.
+
+Only the integration owner should run the trial. Read Docs/Tools/README.md. Use an idle isolated worker in Edit mode. Apply preview.cjs immediately after Copy-WorkshopProject in the sync branch of a temporary copy of Authoring/ChudTools/Chud.ps1, before Invoke-WorkshopRequest refresh. Run node Authoring/Source/Titan/SurfaceStudy/preview.cjs from the project root. It only patches four files in the review copy. Check the bridge log after compilation. Then run Take.ps1 from the root with a fresh Library/SurfaceTake output location. Standard stop and sync restore the worker. Confirm the four file hashes against Assets, then shut it down. Running measure.cjs uses the local FFmpeg executable in the Stremio install. The proof images and measured samples are under Docs/Review/Titan/Surfaces.

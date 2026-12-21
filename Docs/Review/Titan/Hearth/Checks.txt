@@ -1,0 +1,45 @@
+rat   1 hits   55 damage   first tick 1
+burger   1 hits   83 damage   first tick 1
+pickle   1 hits   150 damage   first tick 28
+crab   1 hits   96 damage   first tick 1
+kaiser   1 hits   100 damage   first tick 33
+Slam   2 m → 11.5 m in 15 ticks   22 air ticks   3 unique hits
+PASS Travel tick 6
+PASS Bite tick 16
+PASS Recovery tick 43
+PASS Packet tick 68
+PASS Light tick 122
+PASS Smoke tick 134
+PASS Dive tick 148
+PASS Dig tick 169
+PASS Emerge tick 184
+PASS Inhale tick 295
+PASS Rush tick 356
+PASS Expiry tick 952
+
+﻿
+﻿PASS practice gains levels without gold or a draft
+PASS practice refuses funded purchases and picks at the host
+PASS stun holds Upheaval before impact
+PASS resumed Upheaval launches once
+PASS hold charges after two contacts
+PASS held third stays ready
+PASS released third embeds
+PASS Q interrupts the planted recovery
+PASS empowered Upheaval launches
+PASS distant target untouched before the last eruption
+PASS last eruption reaches distant target without repeating close hits
+PASS shield absorbs
+PASS mobile Leafburst
+PASS no early explosion
+PASS single blast on expiry
+PASS host clamps E to 40m
+solo auto Sloan 120 Crick 0 Q starts 0 contacts 0 stunned 0.2%
+solo Q Sloan 120 Crick 0 Q starts 127 contacts 127 stunned 0.2%
+solo warden Sloan 120 Crick 0 Q starts 0 contacts 0 stunned 0.2%
+solo Q+C+warden Sloan 120 Crick 0 Q starts 123 contacts 123 stunned 0.1%
+full auto Sloan 120 Crick 0 Q starts 0 contacts 0 stunned 8.6%
+full Q Sloan 120 Crick 0 Q starts 128 contacts 128 stunned 10.0%
+full warden Sloan 120 Crick 0 Q starts 0 contacts 0 stunned 1.9%
+full Q+C+warden Sloan 120 Crick 0 Q starts 123 contacts 123 stunned 10.0%
+﻿

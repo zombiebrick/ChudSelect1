@@ -14,16 +14,37 @@ namespace ChudSelect.Frontend
         readonly float[] stations;
         readonly Vector3[] bind,normals,world,light;
         static Vector3 Read(BinaryReader r)=>new Vector3(r.ReadSingle(),r.ReadSingle(),r.ReadSingle());
+        // Both anchors are 8 m inside the Likeness mesh in its rest pose.
+        public static Vector3 Shoulder(Transform shell,int side)=>shell.TransformPoint(new Vector3(side*22,-10,14));
 
-        public TitanReach(Transform root)
+        readonly bool articulated;
+        public TitanReach(Transform root,bool articulated=false)
         {
+            this.articulated=articulated;
             var asset=Resources.Load<TextAsset>("Titan/Reach");
             if(!asset){Debug.LogWarning("Missing Titan/Reach");return;}
             using(var r=new BinaryReader(new MemoryStream(asset.bytes)))
             {
                 if(r.ReadInt32()!=0x314d5241)throw new InvalidDataException("Reach format");
-                int rows=r.ReadInt32(),sides=r.ReadInt32();
+                int sourceRows=r.ReadInt32(),sides=r.ReadInt32();
                 stride=sides+1;
+                // Some Blender rings are nearly three damage rows apart.
+                // Only the reachable forearm needs extra samples for local
+                // swelling. Preserve every source ring and the UV seam.
+                var divisions=new int[sourceRows];
+                int rows=0;
+                long start=r.BaseStream.Position;
+                float previous=0;
+                for(int j=0;j<sourceRows;j++)
+                {
+                    float station=r.ReadSingle();
+                    divisions[j]=articulated && j>0 && previous<32
+                        ? Mathf.Max(1,Mathf.CeilToInt((station-previous)/.45f)):1;
+                    rows+=divisions[j];
+                    previous=station;
+                    r.BaseStream.Position+=stride*11*sizeof(float);
+                }
+                r.BaseStream.Position=start;
                 int count=rows*stride;
                 stations=new float[rows];
                 bind=new Vector3[count];normals=new Vector3[count];
@@ -35,16 +56,41 @@ namespace ChudSelect.Frontend
                 {
                     triangles[offset++]=x;triangles[offset++]=y;triangles[offset++]=z;
                 }
+                int ring=-1;
+                foreach(int steps in divisions)
+                {
+                    ring+=steps;
+                    stations[ring]=r.ReadSingle()/240;
+                    for(int k=0;k<stride;k++)
+                    {
+                        int i=ring*stride+k;
+                        bind[i]=Read(r);normals[i]=Read(r);
+                        uv[i]=new Vector2(r.ReadSingle(),r.ReadSingle());
+                        color[i]=new Color(r.ReadSingle(),r.ReadSingle(),r.ReadSingle());
+                    }
+                    for(int d=1;d<steps;d++)
+                    {
+                        float t=(float)d/steps;
+                        stations[ring-d]=Mathf.Lerp(stations[ring],stations[ring-steps],t);
+                        for(int k=0;k<stride;k++)
+                        {
+                            int a=ring*stride+k,b=a-steps*stride,i=a-d*stride;
+                            bind[i]=Vector3.Lerp(bind[a],bind[b],t);
+                            normals[i]=Vector3.Lerp(normals[a],normals[b],t).normalized;
+                            uv[i]=Vector2.Lerp(uv[a],uv[b],t);
+                            color[i]=Color.Lerp(color[a],color[b],t);
+                        }
+                    }
+                }
                 for(int j=0;j<rows;j++)
                 {
-                    stations[j]=r.ReadSingle()/240;
                     for(int k=0;k<=sides;k++)
                     {
                         int i=j*stride+k;
-                        bind[i]=Read(r);normals[i]=Read(r);
-                        uv[i]=new Vector2(r.ReadSingle(),r.ReadSingle());
-                        detail[i]=new Vector2(stations[j],0);
-                        color[i]=new Color(r.ReadSingle(),r.ReadSingle(),r.ReadSingle());
+                        // Across points toward -Side in the planted pose.
+                        float angle=Mathf.Atan2(bind[i].z,-bind[i].y)/(2*Mathf.PI);
+                        if(k>0)angle+=Mathf.Round(detail[i-1].y-angle);
+                        detail[i]=new Vector2(stations[j],angle);
                         if(k==sides || j==rows-1)continue;
                         Face(i,i+1,i+stride);Face(i+1,i+1+stride,i+stride);
                     }
@@ -62,8 +108,10 @@ namespace ChudSelect.Frontend
             arm.AddComponent<MeshFilter>().sharedMesh=mesh;
             chitin=new Material(Resources.Load<Shader>("Titan/Vespers"));
             chitin.SetFloat("_Kind",5);
+            chitin.SetFloat("_Articulated",articulated?1:0);
             chitin.SetTexture("_Stone",Resources.Load<Texture2D>("Titan/Fossil"));
             chitin.SetTexture("_Paint",Resources.Load<Texture2D>("Titan/ClawPaint"));
+            if(articulated)chitin.SetTexture("_Tissue",Resources.Load<Texture2D>("Titan/SystolePaint"));
             chitin.SetTexture("_Patina",Resources.Load<Texture2D>("DanielHarbour/Patina"));
             var renderer=arm.AddComponent<MeshRenderer>();
             renderer.sharedMaterial=chitin;
@@ -80,7 +128,10 @@ namespace ChudSelect.Frontend
             var space=arm.transform;
             Vector3 axis=space.InverseTransformDirection(leg?claw.up:-claw.right);
             Vector3 wrist=space.InverseTransformPoint(claw.TransformPoint(leg?Vector3.up*8.4f:Vector3.right*1.8f));
-            Vector3 shoulder=space.InverseTransformPoint(shell.TransformPoint(new Vector3(side*30,-14,10)));
+            // Bury the final ring inside the shoulder instead of terminating
+            // at the outer spurs, which rotate away as the brow tilts.
+            Vector3 shoulder=space.InverseTransformPoint(articulated?Shoulder(shell,side):
+                shell.TransformPoint(new Vector3(side*30,-14,10)));
             if(severAge>=0)
             {
                 // The first pull snaps the socket away. The elbow then rolls
@@ -99,13 +150,48 @@ namespace ChudSelect.Frontend
             Vector3 a=wrist+axis*Mathf.Clamp(span*.33f,16,105);
             Vector3 b=shoulder+new Vector3(side*1.25f,-.4f,-.25f)*Mathf.Clamp(span*.39f,20,145);
             b+=new Vector3(side*21,63,-19)*load;
+            // Two arcs meet at the heavy carina in the Blender mesh. Keep
+            // the tangent continuous through the elbow as it takes the load.
+            Vector3 elbow=Vector3.Lerp(wrist,shoulder,.43f)
+                +new Vector3(side*(.27f+.044f*load),-.09f+.145f*load,-.071f)*span;
+            Vector3 bend=(shoulder-wrist).normalized*span*.084f;
+            if(articulated)
+            {
+                a=wrist+axis*Mathf.Min(62,span*.18f);
+                b=shoulder+space.InverseTransformDirection(shell.right)*side*span*.19f
+                    +new Vector3(0,-.075f,-.09f)*span;
+                // Raised merus and pendant claw form an arch over each side
+                // of the ridge. The elbow rolls down as the wrist advances.
+                float arch=Mathf.SmoothStep(0,1,Mathf.InverseLerp(156,215,wrist.z));
+                var crown=shoulder+new Vector3(side*89,64,-46-side*14);
+                elbow=Vector3.Lerp(elbow,crown,arch);
+                bend=Vector3.Lerp(bend,new Vector3(-side*21,3,12),arch);
+                a=Vector3.Lerp(a,wrist+axis*44,arch);
+                b=Vector3.Lerp(b,shoulder+new Vector3(side*38,21,-9),arch);
+            }
             Vector3 up=space.InverseTransformDirection(leg?claw.forward:claw.up);
             for(int j=0;j<stations.Length;j++)
             {
-                float t=stations[j],u=1-t;
-                Vector3 p=wrist*(u*u*u)+a*(3*u*u*t)+b*(3*u*t*t)+shoulder*(t*t*t);
-                Vector3 tangent=(a-wrist)*(u*u)+(b-a)*(2*u*t)+(shoulder-b)*(t*t);
+                float t=stations[j],v0=t;
+                Vector3 start=wrist,end=shoulder,c1=a,c2=b;
+                if(articulated)
+                {
+                    if(t<.46f){v0=t/.46f;c2=elbow-bend;end=elbow;}
+                    else{v0=(t-.46f)/.54f;start=elbow;c1=elbow+bend*(.54f/.46f);}
+                }
+                float u=1-v0;
+                Vector3 p=start*(u*u*u)+c1*(3*u*u*v0)+c2*(3*u*v0*v0)+end*(v0*v0*v0);
+                Vector3 tangent=(c1-start)*(u*u)+(c2-c1)*(2*u*v0)+(end-c2)*(v0*v0);
+                if(articulated)tangent/=t<.46f?.46f:.54f;
                 if(tangent.sqrMagnitude>.01f)axis=tangent.normalized;
+                // Only the distant section curves into the overhead cloud
+                // bank. Preserve the shared wrist spline in the playable area.
+                if(articulated && t>.105f)
+                {
+                    float uSky=Mathf.InverseLerp(.105f,.39f,t);
+                    p+=Vector3.up*(95*uSky*uSky);
+                    if(uSky<1)axis=(tangent+Vector3.up*(190*uSky/(.285f*3))).normalized;
+                }
                 Vector3 across=Vector3.Cross(up,axis).normalized;
                 if(across.sqrMagnitude<.01f)across=Vector3.Cross(Vector3.forward,axis).normalized;
                 up=Vector3.Cross(axis,across);
@@ -125,6 +211,18 @@ namespace ChudSelect.Frontend
             }
             mesh.vertices=world;mesh.normals=light;
             mesh.RecalculateBounds();
+        }
+
+        public void Harden(float beat,float growth,float seal=0)
+        {
+            if(chitin)chitin.SetVector("_Throb",new Vector4(beat,growth,0,seal));
+        }
+
+        public void BindShell(Texture2D mask)
+        {
+            if(!chitin)return;
+            chitin.SetTexture("_Chips",mask);
+            chitin.SetFloat("_Articulated",2);
         }
 
         public void Dispose()

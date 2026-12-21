@@ -32,7 +32,7 @@ namespace ChudSelect.Frontend
             this.faceOnly=faceOnly;
             layer=faceOnly?30:28;
             root=new GameObject(faceOnly?"ARAM • Portrait":"Lobby • Reliquary");
-            root.transform.position=faceOnly?new Vector3(1024,0,1024):new Vector3(180+40*slot,0,180);
+            root.transform.position=faceOnly?new Vector3(1024+40*slot,0,1024):new Vector3(180+40*slot,0,180);
             view=Node("Lobby portrait",root.transform).gameObject.AddComponent<Camera>();
             int side=faceOnly?256:slot==0?Clamp(Screen.height,800,2048) / 4 * 4:800;
             image=new RenderTexture(side,side,24,RenderTextureFormat.ARGB32) { name="Champion podium",antiAliasing=2 };
@@ -164,6 +164,12 @@ namespace ChudSelect.Frontend
             current.selected=.42f;
         }
 
+        public void BenFace(Texture mask)
+        {
+            if(current==null || current.benFace==null)return;
+            var texture=mask?mask:current.benNeutral;
+            if(current.benFace.GetTexture("_BaseMap")!=texture)current.benFace.SetTexture("_BaseMap",texture);
+        }
         public void Tick(float deltaTime,float rotationDelta)
         {
             if(current==null) return;
@@ -208,6 +214,8 @@ namespace ChudSelect.Frontend
             internal readonly float radius;
             internal Action<float,float> animate;
             internal Action reset,release;
+            internal Material benFace;
+            internal Texture benNeutral;
             // Only an explicit ability preview starts the action clock.
             internal float selected=5;
             internal int skill;
@@ -301,7 +309,9 @@ namespace ChudSelect.Frontend
                         }
                         else if(id=="burger" && i==2)
                         {
-                            m.SetTexture("_BaseMap",Resources.Load<Texture2D>("Ben/Face"));
+                            benNeutral=Resources.Load<Texture2D>("Ben/Face");
+                            if(r.name=="BenEveryday")benFace=m;
+                            m.SetTexture("_BaseMap",benNeutral);
                             m.SetFloat("_Paint",0);
                         }
                         else if(id=="burger" && i==0 && r is SkinnedMeshRenderer)
@@ -431,7 +441,11 @@ namespace ChudSelect.Frontend
             {
                 const string path="Ben/Tailored";
                 var model=Load(path);
-                var idle=Array.Find(Resources.LoadAll<AnimationClip>(path),c=>c.name.EndsWith("BEN_Idle"));
+                var clips=Resources.LoadAll<AnimationClip>(path);
+                AnimationClip FindBen(string suffix)=>Array.Find(clips,c=>c.name.EndsWith("BEN_"+suffix));
+                var idle=FindBen("Idle");
+                var poses=new[]{idle,FindBen("Chud"),FindBen("Alarm"),FindBen("Launch")};
+                var firing=FindBen("Fire");
                 var everyday=parts["BenEveryday"].GetComponent<SkinnedMeshRenderer>();
                 var glide=parts["BenGlider"].GetComponent<SkinnedMeshRenderer>();
                 everyday.sharedMaterials=glide.sharedMaterials=new Material[3];
@@ -445,19 +459,22 @@ namespace ChudSelect.Frontend
                 animate=(t,dt)=>{
                     glide.enabled=skill==3 && Age<1.5f;
                     everyday.enabled=!glide.enabled;
-                    if(idle && Salute<=0)
+                    var clip=skill>=0 && skill<poses.Length && Age<.8f?poses[skill]:glide.enabled?firing:idle;
+                    if(!clip)return;
+                    float at=clip==idle?t%clip.length:clip==firing?Age%clip.length:Age*clip.length/.8f;
+                    clip.SampleAnimation(model.gameObject,at);
+                    if(skill==0 && Age<.8f)
                     {
-                        idle.SampleAnimation(model.gameObject,t%idle.length);
-                        model.localRotation=facing;model.localPosition=home;
-                        return;
+                        float weight=SmoothStep(0,1,Min(Age,.8f-Age)*9);
+                        float pulse=Sin(Age*10*PI);
+                        parts["Spine"].rotation=Quaternion.AngleAxis((16+2*pulse)*weight,actor.right)*parts["Spine"].rotation;
+                        parts["Head"].rotation=Quaternion.AngleAxis((-15-5*pulse)*weight,actor.right)*parts["Head"].rotation;
                     }
-                    float f=Sin(t*2.7f);
-                    Turn("Body",6*skill*Salute,2*f+(11-8*skill)*Salute,f);
-                    Turn("Head",2*f,5*Sin(t*1.37f));
-                    Turn("Arm-1",-10+2*f);
-                    Turn("Glove-1",12);
-                    Turn("Arm1",-4*f-(108-skill*19)*Salute,0,(32+skill*11)*Salute);
-                    Turn("Glove1",-7,12*Salute,21*Salute*Sin(Age*16));
+                    // FBX pose takes can carry the last preview morph. Gallery and
+                    // portrait always start with the unmodified photographic face.
+                    var skin=glide.enabled?glide:everyday;
+                    for(int k=0;k<skin.sharedMesh.blendShapeCount;k++)skin.SetBlendShapeWeight(k,0);
+                    model.localRotation=facing;model.localPosition=home;
                 };
             }
 

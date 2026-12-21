@@ -1,0 +1,12 @@
+{
+  "Heart": {
+    "vertices": 22204,
+    "triangles": 43720,
+    "parts": 172
+  },
+  "Relay": {
+    "vertices": 5160,
+    "triangles": 10144,
+    "parts": 44
+  }
+}

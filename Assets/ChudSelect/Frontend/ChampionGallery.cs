@@ -8,14 +8,14 @@ namespace ChudSelect.Frontend
         int preview;
         static readonly string[] abilityNames={
             "Chomp","Sewer Dive","Small Cig","Niccy Rush",
-            "Burger Toss","Chud Attack","Gem Alarm","Spaceglider",
+            "Burger Boke","Chud Mode","Gem Alarm","Spaceglider",
             "Upheaval","Vinehook","Leafburst","Heartwood",
             "Bober Kurwa","Polish Literature","Kawaii Overload","Polska Gurom",
             "Fault Line","Monster Shield","Divine Mog","",
             "Brick Recall","Pickle Tab","Brick Surf","Kawaii Catastrophe"};
         static readonly string[] tips={
             "Bite forward. Cheese amplifies damage.","Dive under the ground and erupt.","Press C again or click when the bar turns green.","Inhale for 2s, then rush for 10s and refresh Q and E.",
-            "Fan out a volley of burgers.","Advance with a crushing stomp.","Brace for impact behind a shield.","Glide into rapid piercing fire.",
+            "Hold to spew fat then HP to 50%. No cooldown.","18.75s of rapid fire. Every third shot fires a blue bolt.","Bell stun + shield. 4s of +25% speed, +15% shots and R at 20/s.","Hold fire for 7s of piercing rounds at 15/s.",
             "Tap LMB to chain strikes. Q launches foes.","Throw up to 40 m. Recast to pull. Click to vault.","Shield yourself for 3 seconds, then blast nearby enemies.","Transform into the Warden and gain a new set of abilities.",
             "Send Bober out and back.","Draw enemies toward the open book.","Heal allies and damage nearby foes.","Call down a diving eagle.",
             "Chain a slam after either swing.","Spend Mog on a shield and swing faster.","Full Mog unlocks empowered attacks.","",

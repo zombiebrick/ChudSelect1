@@ -47,6 +47,7 @@ namespace ChudSelect.Champions.Ben
             public Skill Kind;
             public V Position, Direction;
             public float Y, Slope, Range, Speed, Radius;
+            public bool Blue;
             internal HashSet<int> Hits;
             public bool Piercing => Hits != null;
         }
@@ -94,9 +95,42 @@ namespace ChudSelect.Champions.Ben
             return v.LengthSquared()>0 ? V.Normalize(v) : V.Zero;
         }
 
+        public bool Interrupted {get;private set;}
+        public bool Down {get;private set;}
+        public int Maximum {get;private set;}
+        public bool Arena {get;private set;}
+        public bool Spewing,Missile,BlueBolt,InFlight;
+
+        // Arena presentation consumes accepted casts. No second attack cooldown,
+        // jump integrator or damage prediction on a guest.
+        internal void Mirror(V pos,V forward,float height,bool low,float speed,int glide,float buff,
+            int combo,int maximum,bool dead,bool interrupt,Skill cast,bool fire)
+        {
+            Tick++;Events.Clear();
+            Position=pos;Aim=forward;Y=height;Duck=low;Sprint=speed>10 && glide==0;
+            Arena=true;Maximum=maximum;Interrupted=interrupt;Down=dead;
+            Glide=dead?0:glide;Fury=dead?0:(int)Math.Round(buff*60);Scroll=combo%6;
+            if(dead){Shots.Clear();Waves.Clear();return;}
+            if(!interrupt)
+            {
+                // Arena Q is a continuous mouth attack. Keep the legacy toss
+                // simulation exclusively in Step for the HTML reference traces.
+                if(cast==Skill.Q || cast==Skill.E || cast==Skill.C)Emit(cast,pos);
+                else if(cast==Skill.R)Cast(cast,0);
+                if(fire)
+                {
+                    var kind=Missile || BlueBolt || Scroll==0?Skill.Heavy:Skill.Sauce;
+                    Emit(kind,pos);
+                    if(!Missile)Fire(kind,forward,0);
+                }
+            }
+            AdvanceEffects(Array.Empty<BenTarget>(),false);
+        }
+
         public void Step(BenInput i, IReadOnlyList<BenTarget> foes)
         {
             Tick++;
+            Down=i.Dead;Interrupted=i.Disabled;
             i.Move=Unit(i.Move);
             i.Aim=Unit(i.Aim);
             i.Slope=Axis(i.Slope,6);
@@ -147,13 +181,18 @@ namespace ChudSelect.Champions.Ben
                     Position+=i.Move*(v/60);
                 }
             }
+            AdvanceEffects(foes,i.Dead);
+        }
+
+        void AdvanceEffects(IReadOnlyList<BenTarget> foes,bool dead)
+        {
             // Source step resolves shots before zones, including the first bell.
             for (int n=0;n<Shots.Count;n++)
                 if (!Travel(Shots[n],foes)) Shots.RemoveAt(n--);
             for (int n=0;n<Waves.Count;n++)
             {
                 Wave w=Waves[n];
-                if (w.Kind==Skill.Bell && i.Dead) { Waves.RemoveAt(n--); continue; }
+                if (w.Kind==Skill.Bell && dead) { Waves.RemoveAt(n--); continue; }
                 if (w.Due>Tick) continue;
                 Area(w.Kind,w.Kind==Skill.Bell?Position:w.Position,w.Radius,foes);
                 Waves.RemoveAt(n--);
@@ -194,7 +233,8 @@ namespace ChudSelect.Champions.Ben
         {
             bool toss=kind==Skill.Q, pierce=!toss && Glide>0;
             Shots.Add(new Shot{Kind=kind,Position=Position,Direction=dir,Y=Y+(Duck?.9f:1.35f),
-                Slope=slope,Speed=toss?39:pierce?74:60,Range=toss?23:pierce?24:17,
+                Blue=Arena && BlueBolt,
+                Slope=slope,Speed=toss?39:pierce?74:60,Range=toss?23:pierce?24:Arena?18:17,
                 Radius=toss?.9f:kind==Skill.Heavy?.61f:.33f,Hits=pierce?new HashSet<int>():null});
         }
         bool Travel(Shot p,IReadOnlyList<BenTarget> foes)

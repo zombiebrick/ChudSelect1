@@ -10,8 +10,8 @@ function Save-RampartFrame([string]$tag,[switch]$wide){
  Copy-Item $frame.result (Join-Path $folder.FullName "$tag.png")
 }
 
-& $c run idle -Ticks 520|Out-Null
-& $c run idle -Ticks 132|Out-Null
+& $c run idle -Ticks 600|Out-Null
+& $c run idle -Ticks 600|Out-Null
 & $c run idle -Ticks 174 -X 1 -Z .11 -Yaw 90|Out-Null
 Save-RampartFrame Approach
 & $c run jump -Ticks 9 -X 1 -Yaw 90|Out-Null

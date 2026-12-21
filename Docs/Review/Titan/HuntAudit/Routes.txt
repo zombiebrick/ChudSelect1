@@ -1,0 +1,29 @@
+﻿
+﻿
+﻿rat swarm bites 11 simultaneous 2 unattended damage 195
+burger swarm bites 11 simultaneous 2 unattended damage 195
+pickle swarm bites 11 simultaneous 2 unattended damage 195
+crab swarm bites 11 simultaneous 2 unattended damage 195
+kaiser swarm bites 11 simultaneous 2 unattended damage 130
+hero route result seconds firstHitTick hp bossHp mutationTicks slamDodges peakBrood
+rat primary lost 18.5 613 0 2019 0 0 11
+rat duel won 49.6 638 695 0 210 9 12
+rat climb won 43.8 662 775 0 210 7 12
+rat switch won 46.5 638 731 0 210 8 12
+burger primary lost 17.3 651 0 1970 0 0 12
+burger duel won 39.5 658 994 0 210 7 12
+burger climb won 58.7 678 785 0 210 11 12
+burger switch won 57.5 812 1129 0 210 11 12
+pickle primary lost 18.5 -1 0 3200 0 0 12
+pickle duel won 56.9 737 328 0 210 9 12
+pickle climb won 43.4 701 1728 0 210 7 12
+pickle switch won 52.0 705 131 0 210 8 12
+crab primary lost 18.5 649 0 2178 0 0 11
+crab duel won 45.9 620 1138 0 210 9 12
+crab climb won 50.5 660 977 0 210 9 12
+crab switch won 51.0 675 1529 0 210 9 12
+kaiser primary lost 21.7 735 0 2540 0 0 12
+kaiser duel won 57.8 622 979 0 210 11 12
+kaiser climb won 66.7 767 868 0 210 12 12
+kaiser switch won 59.2 628 951 0 210 11 12
+﻿

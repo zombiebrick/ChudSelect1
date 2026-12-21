@@ -85,6 +85,8 @@ namespace ChudSelect.Editor
                 Check(report,"Checklist assets and HUD / "+id,()=>{
                     HeroVisualChecklist.CheckRegistration(id);
                     Asset<Texture2D>("Aram/Hud/"+id);
+                    var frame=ParishAssets.Hud(id);
+                    if(frame.width<5*frame.height)throw new Exception("Expected wide HUD frame for "+id);
                     Asset<Texture2D>(id=="pickle"?"BriarDials":"Aram/Hud/Glyphs"+id);
                 });
             Check(report,"Zombie Brick Caster skin, cloth and motion tracks",()=>{
@@ -160,6 +162,8 @@ namespace ChudSelect.Editor
                         tracker.Tick(lens,Vector3.up,pitch,yaw,zoom,0,true,1f/60);
                         if(Mathf.Abs(Mathf.DeltaAngle(yaw,lens.transform.eulerAngles.y))>.002f)
                             throw new Exception("sprint turns away from W");
+                        if(Mathf.Abs(Mathf.DeltaAngle(pitch,lens.transform.eulerAngles.x))>.002f)
+                            throw new Exception("sprint pitch trails input");
                     }
                 }
                 finally{UnityEngine.Object.DestroyImmediate(go);}
@@ -178,14 +182,77 @@ namespace ChudSelect.Editor
                     if(last>.03f || spring.Follow(23,1f/hz,true)!=23)throw new Exception("follow did not settle");
                 }
             });
+            Check(report,"Spring arm hits static walls and ignores moving limbs",()=>{
+                var wall=new GameObject("Temporary camera clearance check",typeof(BoxCollider));
+                try
+                {
+                    wall.hideFlags=HideFlags.HideAndDontSave;
+                    var pivot=new Vector3(700,700,700);
+                    wall.transform.position=pivot+Vector3.forward*5+Vector3.right*.68f;
+                    Physics.SyncTransforms();
+                    float Probe()=>TitanCamera.Clearance(null,pivot,Vector3.forward,10,.3f,1);
+                    if(Probe()<9.99f)throw new Exception("dynamic limb pushed the camera");
+                    wall.isStatic=true;
+                    float hit=Probe();
+                    if(hit<4 || hit>4.5f)throw new Exception("off-axis static wall missed "+hit);
+                    if(TitanCamera.Clearance(null,pivot,Vector3.forward,10,.3f,0)<9.99f)
+                        throw new Exception("mask ignored");
+                }
+                finally{UnityEngine.Object.DestroyImmediate(wall);}
+            });
+            Check(report,"Titan reliquary animation and baked pigments",()=>{
+                var seal=Resources.Load<GameObject>("Titan/Reliquary").GetComponentInChildren<SkinnedMeshRenderer>().sharedMesh;
+                for(int i=1;i<=3;i++)
+                    if(seal.GetBlendShapeIndex("Unseal"+i)<0)throw new Exception("Missing hinge pose "+i);
+                foreach(string id in new[]{"RelicPaint","ReliquaryPaint"})
+                    if(Resources.Load<Texture2D>("Titan/"+id).width<2048)throw new Exception("Missing 2K atlas "+id);
+            });
+            foreach(string finish in new[]{"Slate","Wall","Bank","Moss","Wash","Brick","Basalt","Inlay","Chalk"})
+                Check(report,"Appearance map "+finish,()=>Asset<Texture2D>("ArenaFinishes/"+finish));
+            Check(report,"Strike warning material",()=>Asset<Shader>("Titan/Strike"));
+            Check(report,"Local player silhouette",()=>Asset<Shader>("Titan/HunterRim"));
             Check(report,"Maple cutout",()=>Asset<Texture2D>("Titan/October"));
             Check(report,"Maple shader",()=>Asset<Shader>("Titan/Maple"));
             Check(report,"Claw muscle atlas",()=>Asset<Texture2D>("Titan/SystolePaint"));
+            Check(report,"Chuddle gills and blue relays",()=>{
+                var shader=Resources.Load<Shader>("Titan/Hemolymph");
+                if(!shader || ShaderUtil.ShaderHasError(shader))throw new Exception("Check Hemolymph shader");
+                var bytes=Resources.Load<TextAsset>("Titan/Ventricle").bytes;
+                using(var reader=new System.IO.BinaryReader(new System.IO.MemoryStream(bytes)))
+                {
+                    if(reader.ReadUInt32()!=0x314e4556)throw new Exception("Unexpected claw rig version");
+                    for(int i=0;i<2;i++)
+                    {
+                        int vertices=reader.ReadInt32(),indices=reader.ReadInt32();
+                        if(vertices<100 || vertices>65535 || indices<3 || indices%3!=0)throw new Exception("Invalid claw mesh");
+                        reader.BaseStream.Position+=vertices*44L;
+                        for(int k=0;k<indices;k++)if(reader.ReadUInt16()>=vertices)throw new Exception("Invalid claw index");
+                    }
+                    if(reader.BaseStream.Position!=bytes.Length)throw new Exception("Trailing claw data");
+                }
+            });
             Check(report,"Claw material",()=>Asset<Shader>("Titan/Vespers"));
-            Check(report,"Brood face paint",()=>Asset<Texture2D>("Titan/BroodFace"));
+            Check(report,"Single animated hatchling mesh",()=>{
+                var prefab=Resources.Load<GameObject>("Titan/Hatchling");
+                var skins=prefab.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+                if(skins.Length!=1 || prefab.GetComponentsInChildren<Renderer>(true).Length!=1 ||
+                    skins[0].sharedMesh.subMeshCount!=1 || skins[0].sharedMaterials.Length!=1)
+                    throw new InvalidOperationException("Expected one mesh and one material");
+                foreach(string key in new[]{"Roll","Twist","Left","Right","Gape","Breath","Coil","Strike","Flinch","Emerge","Burst"})
+                    if(skins[0].sharedMesh.GetBlendShapeIndex(key)<0)throw new InvalidOperationException(key);
+            });
+            Check(report,"Cinder shares all ordered brood morphs",()=>{
+                var red=Resources.Load<GameObject>("Titan/Cinder").GetComponentInChildren<SkinnedMeshRenderer>().sharedMesh;
+                var blue=Resources.Load<GameObject>("Titan/Hatchling").GetComponentInChildren<SkinnedMeshRenderer>().sharedMesh;
+                if(red.blendShapeCount!=blue.blendShapeCount || red.subMeshCount!=1)throw new Exception("Check Cinder export");
+                for(int i=0;i<blue.blendShapeCount;i++)
+                    if(red.GetBlendShapeName(i)!=blue.GetBlendShapeName(i))throw new Exception("Mismatched Cinder morph "+i);
+            });
+            Check(report,"Shrouded body paint",()=>Asset<Texture2D>("Titan/MantlePaint"));
+            Check(report,"Brood face paint",()=>Asset<Texture2D>("Titan/ChuddlePortrait"));
             foreach(string key in new[]{"Hall","SkyIsles","Kacper/titan","Titan/Reach"})
                 Check(report,"Stage resource / "+key,()=>Asset<TextAsset>(key));
-            foreach(string key in new[]{"Aram/Parish","Titan/Abbey","Titan/Escarpment","Titan/Caldera","Titan/Bell","Titan/City","Titan/Shell","Titan/Claw","Titan/Relic","Titan/Splinters","Titan/Hatchling","Titan/Oculus","Titan/Precinct","Titan/Fault","Titan/Basin","Titan/Keep","Titan/Ward","Titan/Keystone","Titan/Talon","Titan/Autumn","Titan/CastlePassage","Titan/Fragments"})
+            foreach(string key in new[]{"Aram/Parish","Titan/Abbey","Titan/Escarpment","Titan/Caldera","Titan/Bell","Titan/City","Titan/Shell","Titan/Mantle","Titan/Claw","Titan/Relic","Titan/Reliquary","Titan/Splinters","Titan/Hatchling","Titan/Oculus","Titan/Precinct","Titan/Fault","Titan/Basin","Titan/Keep","Titan/Ward","Titan/Keystone","Titan/Talon","Titan/Autumn","Titan/CastlePassage","Titan/Fragments"})
                 Check(report,"Map model / "+key,()=>Asset<GameObject>(key));
             return report.ToString();
         }

@@ -1,0 +1,202 @@
+﻿
+﻿hero route result seconds firstHitTick hp bossHp mutationTicks slamDodges peakBrood startSide rollLead
+stats rat duel 0 4 0 3300 390.1793 1886 0 11
+rat duel won 55.0 620 390 0 210 11 12 0 4
+stats rat switch 0 4 0 3510 199.0192 1886 0 11
+rat switch won 58.5 656 199 0 210 11 12 0 4
+stats rat duel 0 8 0 2580 499.5001 1814 0 7
+rat duel won 43.0 620 500 0 210 7 12 0 8
+stats rat switch 0 8 0 2672 836.0797 1886 0 7
+rat switch won 44.5 615 836 0 210 7 12 0 8
+stats rat duel 0 11 0 2976 694.6292 1886 0 9
+rat duel won 49.6 638 695 0 210 9 12 0 11
+stats rat switch 0 11 0 2790 731.4998 1886 0 8
+rat switch won 46.5 638 731 0 210 8 12 0 11
+stats rat duel 0 16 0 2832 601.21 1886 0 9
+rat duel won 47.2 602 601 0 210 9 12 0 16
+stats rat switch 0 16 0 3008 715.6296 1886 0 9
+rat switch won 50.1 602 716 0 210 9 12 0 16
+stats rat duel 0 20 1 1819 0 1814 1600 0
+rat duel lost 30.3 602 0 1600 210 0 10 0 20
+stats rat switch 0 20 1 1299 0 1742 2090.5 0
+rat switch lost 21.7 602 0 2091 0 0 10 0 20
+stats rat duel 1 4 0 3339 938.2888 1886 0 11
+rat duel won 55.7 632 938 0 210 11 12 1 4
+stats rat switch 1 4 0 4046 713.429 1958 0 13
+rat switch won 67.4 632 713 0 210 13 12 1 4
+stats rat duel 1 8 0 2609 843.2898 1814 0 7
+rat duel won 43.5 657 843 0 210 7 12 1 8
+stats rat switch 1 8 0 3463 416.3101 1886 0 11
+rat switch won 57.7 694 416 0 210 11 12 1 8
+stats rat duel 1 11 0 2774 1256 1886 0 8
+rat duel won 46.2 620 1256 0 210 8 12 1 11
+stats rat switch 1 11 0 3826 478.4097 1958 0 13
+rat switch won 63.8 620 478 0 210 13 12 1 11
+stats rat duel 1 16 0 2441 1009.919 1814 0 6
+rat duel won 40.7 602 1010 0 210 6 12 1 16
+stats rat switch 1 16 0 3313 870.3885 1886 0 11
+rat switch won 55.2 659 870 0 210 11 12 1 16
+stats rat duel 1 20 1 1299 0 1742 2237.5 0
+rat duel lost 21.7 602 0 2238 0 0 10 1 20
+stats rat switch 1 20 1 1669 0 1814 1619.6 0
+rat switch lost 27.8 658 0 1620 0 0 10 1 20
+stats burger duel 0 4 0 2660 1027 1736 0 8
+burger duel won 44.3 643 1027 0 210 8 12 0 4
+stats burger switch 0 4 0 2759 1439 1736 0 8
+burger switch won 46.0 675 1439 0 210 8 12 0 4
+stats burger duel 0 8 0 2880 1315 1736 0 9
+burger duel won 48.0 643 1315 0 210 9 12 0 8
+stats burger switch 0 8 0 3315 1270 1736 0 11
+burger switch won 55.3 675 1270 0 210 11 12 0 8
+stats burger duel 0 11 0 2368 994 1664 0 7
+burger duel won 39.5 658 994 0 210 7 12 0 11
+stats burger switch 0 11 0 3448 1129 1736 0 11
+burger switch won 57.5 812 1129 0 210 11 12 0 11
+stats burger duel 0 16 0 2528 1243 1664 0 7
+burger duel won 42.1 657 1243 0 210 7 12 0 16
+stats burger switch 0 16 0 2554 1384 1664 0 7
+burger switch won 42.6 657 1384 0 210 7 12 0 16
+stats burger duel 0 20 1 2003 0 1664 1600 0
+burger duel lost 33.4 675 0 1600 210 0 11 0 20
+stats burger switch 0 20 1 2003 0 1664 1600 0
+burger switch lost 33.4 692 0 1600 210 0 10 0 20
+stats burger duel 1 4 0 2606 1423 1664 0 7
+burger duel won 43.4 660 1423 0 210 7 12 1 4
+stats burger switch 1 4 0 3360 1533 1736 0 9
+burger switch won 56.0 692 1533 0 210 9 12 1 4
+stats burger duel 1 8 0 2697 1470 1736 0 8
+burger duel won 45.0 657 1470 0 210 8 12 1 8
+stats burger switch 1 8 0 3947 1498 1808 0 13
+burger switch won 65.8 719 1498 0 210 13 12 1 8
+stats burger duel 1 11 0 2805 1143 1736 0 8
+burger duel won 46.8 652 1143 0 210 8 12 1 11
+stats burger switch 1 11 0 3342 1512 1736 0 9
+burger switch won 55.7 667 1512 0 210 9 12 1 11
+stats burger duel 1 16 0 2374 564 1664 0 5
+burger duel won 39.6 652 564 0 210 5 12 1 16
+stats burger switch 1 16 0 3093 1285 1736 0 10
+burger switch won 51.6 652 1285 0 210 10 12 1 16
+stats burger duel 1 20 1 1967 0 1664 1600 0
+burger duel lost 32.8 652 0 1600 210 0 11 1 20
+stats burger switch 1 20 1 1669 0 1664 1789.189 0
+burger switch lost 27.8 652 0 1789 0 0 10 1 20
+stats pickle duel 0 4 1 3032 0 2376 192.36 8
+pickle duel lost 50.5 737 0 192 210 8 12 0 4
+stats pickle switch 0 4 0 3383 484 2376 0 11
+pickle switch won 56.4 737 484 0 210 11 12 0 4
+stats pickle duel 0 8 0 3052 1096 2376 0 9
+pickle duel won 50.9 737 1096 0 210 9 12 0 8
+stats pickle switch 0 8 0 2996 233 2376 0 8
+pickle switch won 49.9 705 233 0 210 8 12 0 8
+stats pickle duel 0 11 0 3413 328 2376 0 9
+pickle duel won 56.9 737 328 0 210 9 12 0 11
+stats pickle switch 0 11 0 3122 131 2376 0 8
+pickle switch won 52.0 705 131 0 210 8 12 0 11
+stats pickle duel 0 16 1 3572 0 2376 91.80005 9
+pickle duel lost 59.5 769 0 92 210 9 12 0 16
+stats pickle switch 0 16 0 2516 246 2304 0 6
+pickle switch won 41.9 673 246 0 210 6 12 0 16
+stats pickle duel 0 20 1 1891 0 2304 1600 0
+pickle duel lost 31.5 673 0 1600 210 0 10 0 20
+stats pickle switch 0 20 1 1973 0 2304 1600 0
+pickle switch lost 32.9 673 0 1600 210 0 12 0 20
+stats pickle duel 1 4 1 5417 0 2520 548.08 17
+pickle duel lost 90.3 2470 0 548 210 17 12 1 4
+stats pickle switch 1 4 1 3030 0 2376 2782.4 9
+pickle switch lost 50.5 2465 0 2782 0 9 12 1 4
+stats pickle duel 1 8 1 3187 0 2376 287.8 8
+pickle duel lost 53.1 1041 0 288 210 8 12 1 8
+stats pickle switch 1 8 1 3730 0 2448 1182.4 10
+pickle switch lost 62.2 1665 0 1182 210 10 12 1 8
+stats pickle duel 1 11 0 3191 656 2376 0 8
+pickle duel won 53.2 1186 656 0 210 8 12 1 11
+stats pickle switch 1 11 1 3848 0 2448 295.36 11
+pickle switch lost 64.1 1246 0 295 210 11 12 1 11
+stats pickle duel 1 16 0 2581 331 2304 0 5
+pickle duel won 43.0 673 331 0 210 5 12 1 16
+stats pickle switch 1 16 0 3419 755 2376 0 9
+pickle switch won 57.0 767 755 0 210 9 12 1 16
+stats pickle duel 1 20 1 1371 0 2232 1984.312 0
+pickle duel lost 22.9 673 0 1984 0 0 10 1 20
+stats pickle switch 1 20 1 1669 0 2304 1737.2 0
+pickle switch lost 27.8 769 0 1737 0 0 10 1 20
+stats crab duel 0 4 0 2608 1160 1924 0 8
+crab duel won 43.5 626 1160 0 210 8 12 0 4
+stats crab switch 0 4 0 3242 1537 1996 0 10
+crab switch won 54.0 632 1537 0 210 10 12 0 4
+stats crab duel 0 8 0 2208 1117 1924 0 6
+crab duel won 36.8 622 1117 0 210 6 12 0 8
+stats crab switch 0 8 0 2735 1398 1996 0 8
+crab switch won 45.6 631 1398 0 210 8 12 0 8
+stats crab duel 0 11 0 2755 1138 1996 0 9
+crab duel won 45.9 620 1138 0 210 9 12 0 11
+stats crab switch 0 11 0 3060 1529 1996 0 9
+crab switch won 51.0 675 1529 0 210 9 12 0 11
+stats crab duel 0 16 0 2432 928 1924 0 6
+crab duel won 40.5 620 928 0 210 6 12 0 16
+stats crab switch 0 16 0 2807 1530 1996 0 8
+crab switch won 46.8 620 1530 0 210 8 12 0 16
+stats crab duel 0 20 1 1834 0 1924 1679.307 0
+crab duel lost 30.6 610 0 1679 0 0 10 0 20
+stats crab switch 0 20 1 1661 0 1924 1723.865 0
+crab switch lost 27.7 610 0 1724 0 0 12 0 20
+stats crab duel 1 4 0 2760 1300 1996 0 8
+crab duel won 46.0 675 1300 0 210 8 12 1 4
+stats crab switch 1 4 0 3364 1855 1996 0 10
+crab switch won 56.1 692 1855 0 210 10 12 1 4
+stats crab duel 1 8 0 3015 1311 1996 0 9
+crab duel won 50.3 675 1311 0 210 9 12 1 8
+stats crab switch 1 8 0 3977 1462 2068 0 13
+crab switch won 66.3 692 1462 0 210 13 12 1 8
+stats crab duel 1 11 0 2880 1150 1996 0 8
+crab duel won 48.0 670 1150 0 210 8 12 1 11
+stats crab switch 1 11 0 3459 1686 1996 0 11
+crab switch won 57.7 670 1686 0 210 11 12 1 11
+stats crab duel 1 16 0 2880 1248 1996 0 7
+crab duel won 48.0 642 1248 0 210 7 12 1 16
+stats crab switch 1 16 0 3241 1678 1996 0 10
+crab switch won 54.0 675 1678 0 210 10 12 1 16
+stats crab duel 1 20 1 1299 0 1852 2348.88 0
+crab duel lost 21.7 640 0 2349 0 0 10 1 20
+stats crab switch 1 20 1 1860 0 1924 2040.771 0
+crab switch lost 31.0 675 0 2041 0 0 10 1 20
+stats kaiser duel 0 4 0 4098 387 2238 0 13
+kaiser duel won 68.3 629 387 0 210 13 12 0 4
+stats kaiser switch 0 4 0 3528 556 2166 0 11
+kaiser switch won 58.8 633 556 0 210 11 12 0 4
+stats kaiser duel 0 8 1 3967 0 2238 414 12
+kaiser duel lost 66.1 625 0 414 210 12 12 0 8
+stats kaiser switch 0 8 0 4048 709 2238 0 13
+kaiser switch won 67.5 630 709 0 210 13 12 0 8
+stats kaiser duel 0 11 0 3467 979 2166 0 11
+kaiser duel won 57.8 622 979 0 210 11 12 0 11
+stats kaiser switch 0 11 0 3552 951 2166 0 11
+kaiser switch won 59.2 628 951 0 210 11 12 0 11
+stats kaiser duel 0 16 0 2930 979 2166 0 8
+kaiser duel won 48.8 621 979 0 210 8 12 0 16
+stats kaiser switch 0 16 0 3084 882 2166 0 9
+kaiser switch won 51.4 627 882 0 210 9 12 0 16
+stats kaiser duel 0 20 1 1930 0 2094 1600 0
+kaiser duel lost 32.2 621 0 1600 210 0 11 0 20
+stats kaiser switch 0 20 1 1860 0 2094 2097.2 0
+kaiser switch lost 31.0 621 0 2097 0 0 11 0 20
+stats kaiser duel 1 4 0 3896 953 2238 0 12
+kaiser duel won 64.9 632 953 0 210 12 12 1 4
+stats kaiser switch 1 4 1 6889 0 2382 778.2401 23
+kaiser switch lost 114.8 801 0 778 210 23 12 1 4
+stats kaiser duel 1 8 0 4424 819.5 2238 0 14
+kaiser duel won 73.7 629 820 0 210 14 12 1 8
+stats kaiser switch 1 8 0 5366 210.5 2310 0 18
+kaiser switch won 89.4 801 211 0 210 18 12 1 8
+stats kaiser duel 1 11 0 3602 1358.5 2166 0 10
+kaiser duel won 60.0 627 1359 0 210 10 12 1 11
+stats kaiser switch 1 11 0 3824 978 2238 0 12
+kaiser switch won 63.7 705 978 0 210 12 12 1 11
+stats kaiser duel 1 16 0 3306 1332 2166 0 10
+kaiser duel won 55.1 622 1332 0 210 10 12 1 16
+stats kaiser switch 1 16 0 4247 653 2238 0 14
+kaiser switch won 70.8 795 653 0 210 14 12 1 16
+stats kaiser duel 1 20 1 2002 0 2094 1600 0
+kaiser duel lost 33.4 621 0 1600 210 0 11 1 20
+stats kaiser switch 1 20 1 1860 0 2094 2722.24 0
+kaiser switch lost 31.0 771 0 2722 0 0 11 1 20

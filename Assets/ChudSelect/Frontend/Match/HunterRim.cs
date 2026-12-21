@@ -18,12 +18,14 @@ namespace ChudSelect.Frontend
         bool active;
         static readonly int Shape=Shader.PropertyToID("_HunterMask");
 
-        public HunterRim(Camera lens)
+        readonly ArenaGrade grade;
+        public HunterRim(Camera lens,ArenaGrade grade)
         {
             this.lens=lens;
+            this.grade=grade;
             var shader=Resources.Load<Shader>("Titan/HunterRim");
             if(!shader || !shader.isSupported ||
-                !SystemInfo.IsFormatSupported(GraphicsFormat.R8_UNorm,FormatUsage.Blend))return;
+                !SystemInfo.IsFormatSupported(GraphicsFormat.R8G8_UNorm,FormatUsage.Blend))return;
             material=CoreUtils.CreateEngineMaterial(shader);
             renderPassEvent=RenderPassEvent.BeforeRenderingPostProcessing;
             ConfigureInput(ScriptableRenderPassInput.Depth);
@@ -34,13 +36,14 @@ namespace ChudSelect.Frontend
         {
             body=hero;
             active=game.Me.Hp>0 && game.Winner<0 && !game.Catching && !game.EnteringCourt &&
-                (game.Me.Deck<-.2f || game.Exposed || game.Backlash);
+                (!game.Titan || game.HuntTick>=112 && !game.MutationCinematic);
         }
 
         void Schedule(ScriptableRenderContext context,Camera camera)
         {
             if(!active || camera!=lens || !body || camera.stereoEnabled ||
                !camera.TryGetComponent<UniversalAdditionalCameraData>(out var data))return;
+            if(grade)material.SetColor("_RimTint",grade.RimColour);
             body.GetComponentsInChildren(false,skins);
             if(skins.Count>0 && data.scriptableRenderer is UniversalRenderer renderer)renderer.EnqueuePass(this);
         }
@@ -48,14 +51,14 @@ namespace ChudSelect.Frontend
         public override void OnCameraSetup(CommandBuffer cmd,ref RenderingData data)
         {
             var desc=data.cameraData.cameraTargetDescriptor;
-            float scale=Mathf.Min(.5f,960f/desc.width);
+            float scale=Mathf.Min(1f,2560f/desc.width);
             desc.width=Mathf.Max(1,Mathf.RoundToInt(desc.width*scale));
             desc.height=Mathf.Max(1,Mathf.RoundToInt(desc.height*scale));
-            desc.graphicsFormat=GraphicsFormat.R8_UNorm;
+            desc.graphicsFormat=GraphicsFormat.R8G8_UNorm;
             desc.depthBufferBits=0;
             desc.msaaSamples=1;
             desc.bindMS=desc.useMipMap=desc.autoGenerateMips=desc.useDynamicScale=false;
-            RenderingUtils.ReAllocateIfNeeded(ref mask,desc,FilterMode.Point,TextureWrapMode.Clamp,name:"Hunter visibility");
+            RenderingUtils.ReAllocateIfNeeded(ref mask,desc,FilterMode.Bilinear,TextureWrapMode.Clamp,name:"Hunter visibility");
             material.SetTexture(Shape,mask.rt);
         }
 

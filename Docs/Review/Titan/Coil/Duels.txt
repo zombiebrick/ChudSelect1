@@ -1,0 +1,9 @@
+PASS host clamps E to 40m
+solo auto Sloan 118 Crick 2 Q starts 0 contacts 0 stunned 0.3%
+solo Q Sloan 120 Crick 0 Q starts 127 contacts 127 stunned 0.4%
+solo warden Sloan 120 Crick 0 Q starts 0 contacts 0 stunned 0.2%
+solo Q+C+warden Sloan 120 Crick 0 Q starts 123 contacts 123 stunned 0.3%
+full auto Sloan 115 Crick 5 Q starts 0 contacts 0 stunned 8.6%
+full Q Sloan 120 Crick 0 Q starts 128 contacts 128 stunned 10.0%
+full warden Sloan 120 Crick 0 Q starts 0 contacts 0 stunned 2.4%
+full Q+C+warden Sloan 120 Crick 0 Q starts 120 contacts 120 stunned 9.9%

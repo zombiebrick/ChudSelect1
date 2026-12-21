@@ -77,13 +77,13 @@ namespace ChudSelect.Frontend
             bool grove=Abs(here.x)<22 && here.z> -17 && here.z<21;
             if(!avenue && !grove)return;
             foot.travel+=d;
-            float stride=avenue?.49f:.82f;
+            float stride=avenue?.93f:1.26f;
             if(foot.travel<stride)return;
             foot.travel%=stride;
             var forward=step/d;
             var cross=Vector3.Cross(Vector3.up,forward);
             float force=Clamp01(d*6/dt);
-            int count=avenue?4:2;
+            int count=avenue?2:1;
             for(int i=0;i<count;i++)
             {
                 float seed=Repeat((leafTick%1024)*.071f+nextLeaf*.618f,1);

@@ -11,6 +11,8 @@ Read this before game work. Use the existing Unity 2022.3.62f3 project. The inte
 
 ## Live Unity Bridge and automated review
 
+For a 3840 × 2160 game-camera still use `./Authoring/ChudTools/Chud.ps1 frame -Property uhd` in the isolated paused worker. This renders a single offscreen frame without OnGUI. Film capture remains 1280 × 720.
+
 PowerShell from the project root on Windows. Check ownership first. Run this example only when the review copy is free.
 
 ```powershell
@@ -147,3 +149,13 @@ Read [Change Review](ChangeReview.md) for every change. Use Chud Select > Tools 
 ### Daniel HUD handoff
 
 Use Chud.ps1 frame hud in paused offline Play for the full Game view including OnGUI. It steps one render frame with no queued simulation input. World and orbit captures still omit OnGUI. From a fresh rat at tick zero run ./Authoring/ChudTools/DanielHandoff.ps1 -Take Handoff02. Repeat with a new take after stop and play -Hero rat, adding -Miss for timeout. Inspect Home, Lift, Grab, Draw, Lighter, Light, Ignite, Exhale, Return and Settled. Confirm the top-right close-up, the pointer and the packet travelling in both directions. A successful click spends one cigarette. Timeout spends none. See Docs/Previews/DanielArena/Handoff.
+
+## Live appearance review
+
+From the isolated fresh titan-rat at tick zero run Authoring/ChudTools/Appearance.ps1 -Take Appearance01. Use a new take each time. It ends in paused ARAM. Compare the six profile captures at the court entrance, strike and both other modes. The original and return captures use the F4 comparison methods. Verify the open and closed HUD independently. See [in-game controls](../Review/Appearance/README.md). The old offline SurfaceStudy overlay predates the live panel and is unnecessary for these checks.
+
+### Titan Hunt molt and relay capture
+
+From a fresh isolated paused titan-rat at frame zero run `./Authoring/ChudTools/HuntRelay.ps1 -Take Relay01` with a new take name. It saves HUD frames in Library/<take>, stages both green breaks and each red cell with finishclaw (including a health refill), and uses combat input followed by movement to collect the amulet. Compare the numbered frames, molt samples, red0/1 and cell0/1, then the end sequence across takes. This verifies transitions and pickup, not full encounter balance.
+
+For contact damage run `./Authoring/ChudTools/HuntContact.ps1 -Take Contact01` from a fresh paused isolated titan-rat worker. Compare the opening, tap frames and 48-tick hold in perf.csv. The flank action positions Daniel near the selected station without changing damage. The next tap tests contact. Review hitSection and hitCell alongside the captures because moving the player for this fixture can clip the camera. The final two green breaks use finishclaw and test cinematic continuity only.

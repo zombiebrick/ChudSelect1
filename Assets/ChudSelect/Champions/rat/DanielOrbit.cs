@@ -6,16 +6,115 @@ namespace ChudSelect
     // Keep camera orbit separate from the body heading sent to combat and Relay.
     public static class ChampionOrbit
     {
-        public static void Read(ref float yaw,ref float pitch,ref float zoom,float sensitivity,bool sword=false,float maxZoom=12f,bool arrowOrbit=false)
+        [System.Serializable]
+        public sealed class Settings
         {
-            if(Cursor.lockState==CursorLockMode.Locked)
-            {
-                yaw+=Input.GetAxisRaw("Mouse X")*2*sensitivity;
-                pitch=Clamp(pitch-Input.GetAxisRaw("Mouse Y")*1.6f*sensitivity,-10,sword?78:50);
-            }
-            if(arrowOrbit)yaw+=((Input.GetKey(KeyCode.RightArrow)?1:0)-(Input.GetKey(KeyCode.LeftArrow)?1:0))*172*Time.deltaTime;
-            zoom=Clamp(zoom-Input.mouseScrollDelta.y*.5f,3,maxZoom);
+            [Tooltip("Vertical follow time for falls and landings."),Min(.01f)] public float followSmoothTime=.105f;
+            [Min(0)] public float lookSensitivity=1;
+            [Tooltip("Seconds to contract the spring arm."),Min(.01f)] public float collisionInSpeed=.05f;
+            [Tooltip("Seconds to extend the spring arm."),Min(.01f)] public float collisionOutSpeed=.35f;
+            [Min(.01f)] public float cutsceneBlendTime=.5f;
+            public LayerMask sceneryMask=1;
         }
+
+        // Input and combat consume the same heading. LateUpdate still handles
+        // vertical follow, wheel zoom and scenery clearance once per frame.
+        public sealed class FreeLook
+        {
+            float targetYaw,targetPitch,targetZoom,zoomRate;
+            Vector3 pivot;
+            float verticalVelocity;
+            bool anchored,locked;
+            float armLength=-1,armVelocity;
+            public void Reset(float yaw,float pitch,float zoom)
+            {
+                Target(yaw,pitch);
+                targetZoom=zoom;
+                zoomRate=0;
+                anchored=locked=false;
+                armLength=-1;armVelocity=0;
+                verticalVelocity=0;
+            }
+            public void Target(float heading,float elevation)
+            {
+                targetYaw=Repeat(heading+180,360)-180;
+                targetPitch=Clamp(elevation,-35,84);
+            }
+            public void Sample(float sensitivity,float limit,float dt)
+            {
+                bool captured=Cursor.lockState==CursorLockMode.Locked;
+                // Discard the first OS cursor warp on recapture.
+                float dx=captured && locked?Input.GetAxisRaw("Mouse X"):0;
+                float dy=captured && locked?Input.GetAxisRaw("Mouse Y"):0;
+                locked=captured;
+                var stick=Vector2.ClampMagnitude(new Vector2(Input.GetAxisRaw("Orbit X"),Input.GetAxisRaw("Orbit Y")),1);
+                Target(targetYaw+sensitivity*(2*dx+165*dt*stick.x),
+                    targetPitch-sensitivity*(1.6f*dy+130*dt*stick.y));
+                targetZoom=Clamp(targetZoom-Input.mouseScrollDelta.y*.5f,3,limit);
+            }
+            public void Release()=>locked=false;
+            // Exact critically damped step for a constant target. Input deltas
+            // are already displacements. Only stick rates are integrated by dt.
+            static float Damp(float current,float target,ref float speed,float seconds,float dt)
+            {
+                float w=2/Max(.01f,seconds),decay=Exp(-w*dt);
+                float delta=current-target,k=speed+w*delta;
+                speed=(speed-w*k*dt)*decay;
+                return target+(delta+k*dt)*decay;
+            }
+            public void ApplyLook(ref float yaw,ref float pitch,Transform eye=null,Vector3 anchor=default)
+            {
+                if(yaw==targetYaw && pitch==targetPitch)return;
+                yaw=targetYaw;
+                pitch=targetPitch;
+                if(!eye)return;
+                // Reticle raycasts run in Update. Orbit the existing boom now so
+                // their bearing and shoulder offset both include this input.
+                var rotation=Quaternion.Euler(pitch,yaw,0);
+                var offset=Quaternion.Inverse(eye.rotation)*(eye.position-anchor);
+                eye.SetPositionAndRotation(anchor+rotation*offset,rotation);
+            }
+            public void AdvanceZoom(ref float zoom,float dt)
+            {
+                if(dt>0)zoom=Damp(zoom,targetZoom,ref zoomRate,.15f,dt);
+            }
+            public float Arm(float clear,Settings settings,float dt)
+            {
+                float target=Max(.65f,clear);
+                if(armLength<0)armLength=target;
+                // A spring switching to its slower return should never carry
+                // inward momentum through the first clear frames (or vice versa).
+                if((target-armLength)*armVelocity<0)armVelocity=0;
+                float seconds=target<armLength?settings.collisionInSpeed:settings.collisionOutSpeed;
+                if(dt>0)armLength=SmoothDamp(armLength,target,ref armVelocity,Max(.01f,seconds),Mathf.Infinity,dt);
+                return armLength;
+            }
+            // In the other arenas preserve the authored hero shots. Smooth
+            // only the portion of the boom lost to static scenery.
+            public void ProtectView(Camera lens,Vector3 origin,Settings settings,float dt)
+            {
+                Vector3 arm=lens.transform.position-origin;
+                float reach=arm.magnitude;
+                if(reach<.001f)return;
+                float clear=Frontend.TitanCamera.Clearance(null,origin,arm,reach,.29f,settings.sceneryMask);
+                if(clear>=reach && armLength<0)return;
+                float limit=Arm(clear,settings,dt);
+                lens.transform.position=origin+arm.normalized*Min(limit,reach);
+                if(clear>=reach && Abs(limit-reach)<.01f){armLength=-1;armVelocity=0;}
+            }
+            public Vector3 Follow(Vector3 focus,float seconds,float dt)
+            {
+                if(!anchored || (focus-pivot).sqrMagnitude>225)
+                {
+                    anchored=true;verticalVelocity=0;return pivot=focus;
+                }
+                pivot.x=focus.x;
+                pivot.z=focus.z;
+                if(dt>0)pivot.y=SmoothDamp(pivot.y,focus.y,ref verticalVelocity,Max(.01f,seconds),Mathf.Infinity,dt);
+                return pivot;
+            }
+        }
+
         // One vertical spring per view. A change of floor is continuous even
         // when simulation drops a supporting platform in a single tick.
         public struct Elevation
@@ -58,25 +157,23 @@ namespace ChudSelect
         public sealed class Tracker
         {
             Vector3 pivot;
-            float tilt,distance,extension,plunge;
+            float distance,extension,plunge;
             bool initialized;
             public void Tick(Camera lens,Vector3 focus,float pitch,float yaw,float zoom,float kick,bool sprint,float dt,float diveZoom=0,bool filtered=false)
             {
-                pitch=Clamp(pitch,-10,78);
+                pitch=Clamp(pitch,-35,84);
                 zoom=Clamp(zoom,3,12);
                 if(!initialized || (pivot-focus).sqrMagnitude>25)
                 {
-                    pivot=focus; tilt=pitch; distance=zoom; extension=plunge=0;
+                    pivot=focus; distance=zoom; extension=plunge=0;
                     initialized=true;
                 }
                 float height=filtered?focus.y:Lerp(pivot.y,focus.y,1-Exp(-13*dt));
-                pivot=Vector3.Lerp(pivot,focus,1-Exp(-40*dt));
+                pivot=focus;
                 pivot.y=height;
-                float look=1-Exp(-47*dt);
-                tilt=Lerp(tilt,pitch,look);
                 distance=Lerp(distance,zoom,1-Exp(-15*dt));
                 extension=Lerp(extension,sprint?.55f:0,1-Exp(-6*dt));
-                ShoulderView(lens,pivot,tilt,yaw,distance+extension,0,kick);
+                ShoulderView(lens,pivot,pitch,yaw,distance+extension,0,kick);
                 // Dolly along the E reticle ray so the target stays under the cursor.
                 plunge=Lerp(plunge,Clamp01(diveZoom),1-Exp(-(diveZoom>plunge?24:12)*dt));
                 if(plunge>.001f)
@@ -101,9 +198,12 @@ namespace ChudSelect
             // Translate the rig sideways as a unit. Turning the lens toward
             // the bite endpoint made W travel diagonally across the reticle.
             var rotation=Quaternion.Euler(Lerp(pitch,-9,shot),yaw,0);
-            float offset=Min(1.04f,zoom*.132f)*Min(1,lens.aspect/1.6f)
-                *(1-SmoothStep(0,1,InverseLerp(42,76,pitch)))*(1-shot);
-            var pos=pivot+right*offset-rotation*Vector3.forward*Lerp(zoom,14,shot);
+            float offset=Max(.94f,Min(1.04f,zoom*.132f)*Min(1,lens.aspect/1.6f))
+                *(1-shot);
+            var forward=rotation*Vector3.forward;
+            float arm=Lerp(zoom,14,shot);
+            if(forward.y>0)arm=Min(arm,Max(.65f,(pivot.y-.35f)/forward.y));
+            var pos=pivot+right*offset-forward*arm;
             pos.y=Max(.35f,pos.y);
             lens.transform.SetPositionAndRotation(pos,rotation);
         }
@@ -112,7 +212,7 @@ namespace ChudSelect
         {
             if(melee)
             {
-                pitch=Clamp(pitch,-10,78);
+                pitch=Clamp(pitch,-35,84);
                 float scale=SmoothStep(.52f,1,InverseLerp(3,8,zoom));
                 float overhead=SmoothStep(0,1,InverseLerp(38,78,pitch));
                 var flat=Quaternion.Euler(0,yaw,0);

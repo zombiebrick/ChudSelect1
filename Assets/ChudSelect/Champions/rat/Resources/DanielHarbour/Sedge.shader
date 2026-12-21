@@ -14,6 +14,7 @@ Shader "ChudSelect/Daniel/Sedge"
             #pragma fragment Frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "Grove.hlsl"
+            #include "Assets/ChudSelect/Art/ArenaFinish.hlsl"
             float4 _Lamp;
             float4 _Walker;
             TEXTURE2D(_TitanCut); SAMPLER(sampler_TitanCut);
@@ -33,6 +34,8 @@ Shader "ChudSelect/Daniel/Sedge"
                 float bend=(1-smoothstep(.05,1.34,length(away)))*growth;
                 float wave=.24*gustField(p)+.055*sin(_Time.y*4+eventData.y*9+p.z);
                 float h=uv.y*growth;
+                if(_TitanExcavation>.5)
+                    h*=.64*smoothstep(.05,1.21,titanPavingEdge(p.xz));
                 p+=right*(uv.x*(.28+.72*growth)+wave*h)+front*eventData.y;
                 p.y+=h*(1-.68*bend);
                 p.xz+=away.xz*rsqrt(dot(away.xz,away.xz)+.03)*bend*h*1.1;
@@ -61,7 +64,7 @@ Shader "ChudSelect/Daniel/Sedge"
                     shade*=GetScreenSpaceAmbientOcclusion(GetNormalizedScreenSpaceUV(i.pos)).indirectAmbientOcclusion;
                 }
                 shade+=lantern(i.world,half3(0,1,0),_Lamp.xyz);
-                return half4(horizon(i.world,i.paint*shade,sun.direction),1);
+                return half4(horizon(i.world,arenaLeaf(i.paint)*shade,sun.direction),1);
              }
             ENDHLSL
         }

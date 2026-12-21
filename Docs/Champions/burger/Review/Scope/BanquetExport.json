@@ -1,0 +1,270 @@
+{
+  "source": {
+    "bones": {
+      "Root": null,
+      "Body": "Root",
+      "Spine": "Body",
+      "Chest": "Spine",
+      "Neck": "Chest",
+      "Head": "Neck",
+      "Clavicle-1": "Chest",
+      "Arm-1": "Clavicle-1",
+      "Glove-1": "Arm-1",
+      "Fist-1": "Glove-1",
+      "Vintage": "Fist-1",
+      "Clavicle1": "Chest",
+      "Arm1": "Clavicle1",
+      "Glove1": "Arm1",
+      "Fist1": "Glove1",
+      "Meal": "Fist1",
+      "Hip-1": "Root",
+      "Knee-1": "Hip-1",
+      "Foot-1": "Knee-1",
+      "Hip1": "Root",
+      "Knee1": "Hip1",
+      "Foot1": "Knee1"
+    },
+    "BenEverydayForms": [
+      "Feast",
+      "Hungry",
+      "Inhale",
+      "Stuffed"
+    ],
+    "BenEveryday": {
+      "vertices": 64419,
+      "blended": 6006,
+      "error": 3.934837877750397e-08,
+      "slots": [
+        "Twill",
+        "BenPaint",
+        "BenFaceSkin"
+      ]
+    },
+    "BenGliderForms": [
+      "Feast",
+      "Hungry",
+      "Inhale",
+      "Stuffed"
+    ],
+    "BenGlider": {
+      "vertices": 29654,
+      "blended": 3583,
+      "error": 4.470348358154297e-08,
+      "slots": [
+        "Twill",
+        "BenPaint",
+        "BenFaceSkin"
+      ]
+    },
+    "actions": [
+      "Alarm",
+      "BrakeBack",
+      "BrakeForward",
+      "BrakeLeft",
+      "BrakeRight",
+      "Chud",
+      "Eat",
+      "Fall",
+      "Fire",
+      "GliderIdle",
+      "Idle",
+      "Jump",
+      "Land",
+      "Launch",
+      "Low",
+      "LowBack",
+      "LowLeft",
+      "LowRight",
+      "Pull",
+      "Sixth",
+      "Skate",
+      "SkateBack",
+      "SkateLeft",
+      "SkateRight",
+      "Sprint",
+      "SprintBack",
+      "SprintLeft",
+      "SprintRight",
+      "Toss",
+      "Walk",
+      "WalkBack",
+      "WalkLeft",
+      "WalkRight"
+    ],
+    "loops": {
+      "BEN_Idle": {
+        "start": 1,
+        "end": 181,
+        "seam": 0.0,
+        "feet": 0.0,
+        "moving": 14
+      },
+      "BEN_GliderIdle": {
+        "start": 1,
+        "end": 181,
+        "seam": 0.0,
+        "feet": 0.0,
+        "moving": 14
+      }
+    }
+  },
+  "roundtrip": {
+    "bones": {
+      "Root": null,
+      "Body": "Root",
+      "Spine": "Body",
+      "Chest": "Spine",
+      "Neck": "Chest",
+      "Head": "Neck",
+      "Clavicle-1": "Chest",
+      "Arm-1": "Clavicle-1",
+      "Glove-1": "Arm-1",
+      "Fist-1": "Glove-1",
+      "Vintage": "Fist-1",
+      "Clavicle1": "Chest",
+      "Arm1": "Clavicle1",
+      "Glove1": "Arm1",
+      "Fist1": "Glove1",
+      "Meal": "Fist1",
+      "Hip-1": "Root",
+      "Knee-1": "Hip-1",
+      "Foot-1": "Knee-1",
+      "Hip1": "Root",
+      "Knee1": "Hip1",
+      "Foot1": "Knee1"
+    },
+    "BenEverydayForms": [
+      "Feast",
+      "Hungry",
+      "Inhale",
+      "Stuffed"
+    ],
+    "BenEveryday": {
+      "vertices": 64419,
+      "blended": 6006,
+      "error": 3.934837877750397e-08,
+      "slots": [
+        "Twill",
+        "BenPaint",
+        "BenFaceSkin"
+      ]
+    },
+    "BenGliderForms": [
+      "Feast",
+      "Hungry",
+      "Inhale",
+      "Stuffed"
+    ],
+    "BenGlider": {
+      "vertices": 29654,
+      "blended": 3583,
+      "error": 4.470348358154297e-08,
+      "slots": [
+        "Twill",
+        "BenPaint",
+        "BenFaceSkin"
+      ]
+    },
+    "actions": [
+      "Alarm",
+      "BrakeBack",
+      "BrakeForward",
+      "BrakeLeft",
+      "BrakeRight",
+      "Chud",
+      "Eat",
+      "Fall",
+      "Fire",
+      "GliderIdle",
+      "Idle",
+      "Jump",
+      "Land",
+      "Launch",
+      "Low",
+      "LowBack",
+      "LowLeft",
+      "LowRight",
+      "Pull",
+      "Sixth",
+      "Skate",
+      "SkateBack",
+      "SkateLeft",
+      "SkateRight",
+      "Sprint",
+      "SprintBack",
+      "SprintLeft",
+      "SprintRight",
+      "Toss",
+      "Walk",
+      "WalkBack",
+      "WalkLeft",
+      "WalkRight"
+    ],
+    "loops": {
+      "BEN_Idle": {
+        "start": 1,
+        "end": 181,
+        "seam": 0.0,
+        "feet": 0.0,
+        "moving": 14
+      },
+      "BEN_GliderIdle": {
+        "start": 1,
+        "end": 181,
+        "seam": 0.0,
+        "feet": 0.0,
+        "moving": 14
+      }
+    }
+  },
+  "stress": {
+    "neutral": {
+      "BenEveryday": {
+        "moving": 0,
+        "p99Stretch": 1.0,
+        "maxStretch": 1.0
+      },
+      "BenGlider": {
+        "moving": 0,
+        "p99Stretch": 1.0,
+        "maxStretch": 1.0
+      }
+    },
+    "toss": {
+      "BenEveryday": {
+        "moving": 6962,
+        "p99Stretch": 1.0097711086273193,
+        "maxStretch": 11.916650772094727
+      },
+      "BenGlider": {
+        "moving": 6946,
+        "p99Stretch": 1.0413299798965454,
+        "maxStretch": 9.74105453491211
+      }
+    },
+    "stride": {
+      "BenEveryday": {
+        "moving": 3898,
+        "p99Stretch": 1.0000029802322388,
+        "maxStretch": 5.212094306945801
+      },
+      "BenGlider": {
+        "moving": 4348,
+        "p99Stretch": 1.137923002243042,
+        "maxStretch": 4.481646537780762
+      }
+    },
+    "crouch": {
+      "BenEveryday": {
+        "moving": 64050,
+        "p99Stretch": 1.0000563859939575,
+        "maxStretch": 1.9082906246185303
+      },
+      "BenGlider": {
+        "moving": 29499,
+        "p99Stretch": 1.0881435871124268,
+        "maxStretch": 2.2779040336608887
+      }
+    }
+  }
+}

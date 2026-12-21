@@ -40,4 +40,18 @@ float coverFade(float3 p,float3 actor)
     float t=saturate(dot(toward,delta)/max(.01,dot(toward,toward)));
     return smoothstep(.52,2.7,length(delta-t*toward)+smoothstep(.87,1,t)*3);
 }
+// Signed distance in metres to the edge of the Titan court paving.
+// Both the ground and the grass use this so the sight lines stay open.
+float titanPavingEdge(float2 xz)
+{
+    float2 route=float2(18,-9);
+    float2 south=float2(abs(xz.x),xz.y+5);
+    float track=length(south-route*saturate(dot(south,route)/dot(route,route)));
+    float crossStreet=abs(xz.y-13)+max(0,abs(xz.x+5)-18);
+    float fork=smoothstep(1,20,xz.y);
+    float climb=abs(abs(xz.x)-11+5*fork+sign(xz.x)*fork*(1-fork)*5);
+    climb+=max(0,abs(xz.y-11)-9);
+    float nave=min(length(xz)-7.75,abs(xz.x)-3.64);
+    return min(nave,min(climb-1.55,min(crossStreet-2.05,track-1.64)));
+}
 #endif

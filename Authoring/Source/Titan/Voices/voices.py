@@ -132,17 +132,18 @@ for i in range(1,8):
 layer(0,1.87,179,76,1,.029,1.65,55)
 finish('Strain',.83)
 
-# A blunt, hollow shell fundamental with damped overtones and a short fluid tail.
-for name,root in [('Carapace',147),('Pincer',225),('Brood',307)]:
-    begin(.71,root)
-    for ratio,g in [(1,1),(1.49,.63),(2.73,.37),(4.84,.16)]:
-        f=ratio*root
-        layer(0,.43,f,f*.76,g,.005,11+ratio,5)
-    layer(0,.28,2400,314,.76,.005,33,1100)
-    layer(0,.31,170,63,1,.009,13,59)
-    for i in range(9):
-        f=rnd.uniform(320,1120)
-        layer(rnd.uniform(.02,.115),.09,f,f*1.54,.16,.009,36,34,rnd.uniform(-.52,.52))
+# Dry chitin fracture. Avoid sustained pitched modes competing with the weapon.
+for name,seed,scale in [('Carapace',147,1.),('Pincer',225,1.18),('Brood',307,1.53)]:
+    begin(.32/scale,seed)
+    layer(0,.23/scale,155*scale,46*scale,1.15,.004,19*scale,90*scale)
+    layer(.003,.16/scale,560*scale,121,.82,.002,32*scale,430)
+    layer(.004,.066,3960,830,.91,.002,64,2300)
+    # Successively smaller chips, scattered in time and stereo.
+    for i in range(14):
+        t=.008+rnd.random()**2*.116/scale
+        f=rnd.uniform(1000,5900)
+        layer(t,rnd.uniform(.012,.047),f,f*.61,.47*exp(-18*t),
+              .0006,85,f*.42,rnd.uniform(-.62,.62))
     finish(name,.84)
 print(results)
 (here/'audit.json').write_text(json.dumps(results,indent=2),newline=chr(10))

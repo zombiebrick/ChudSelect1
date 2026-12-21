@@ -27,6 +27,7 @@ Shader "ChudSelect/Daniel/Brine"
             #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "Grove.hlsl"
+            #include "Assets/ChudSelect/Art/ArenaFinish.hlsl"
             TEXTURE2D(_Pavers);
             TEXTURE2D(_TitanCut); SAMPLER(sampler_TitanCut);
             float _TitanExcavation;
@@ -92,17 +93,9 @@ Shader "ChudSelect/Daniel/Brine"
                         // The abbey way meets a cross street between the bells.
                         // Two thinner tracks lead back to the southern keeps.
                         float2 weather=Salt(p.xz*.028).bg-.5;
-                        float crossStreet=abs(p.z-13+weather.y*2)+max(0,abs(p.x+5)-18);
-                        float approach=abs(p.x)-3.25;
-                        float2 south=float2(abs(p.x),p.z+5);
-                        float2 route=float2(18,-9);
-                        float track=length(south-route*saturate(dot(south,route)/dot(route,route)));
-                        float fork=smoothstep(1,20,p.z);
-                        float climb=abs(abs(p.x)-11+5*fork+sign(p.x)*fork*(1-fork)*5);
-                        climb+=max(0,abs(p.z-11)-9);
-                        float edge=min(climb-1.15,min(approach,min(crossStreet-1.85,track-1.23)));
-                        float erosion=weather.x*3.6+(grain.b-.5)*1.55+(pits.g-.5)*.72;
-                        float road=1-smoothstep(-.7,1.15,edge+erosion);
+                        float edge=titanPavingEdge(p.xz);
+                        float erosion=weather.x*.84+(grain.b-.5)*.33+(pits.g-.5)*.21;
+                        float road=1-smoothstep(-.28,.76,edge+erosion);
                         float2 paving=p.xz*.188+weather*.065;
                         float2 block=1-abs(frac(paving*.5)*2-1);
                         half3 stone=SAMPLE_TEXTURE2D(_Pavers,sampler_Patina,block).rgb;
@@ -113,11 +106,48 @@ Shader "ChudSelect/Daniel/Brine"
                         // in the grass beyond the broken edges of the street.
                         float joint=smoothstep(.025,.12,stone.g);
                         float slabs=smoothstep(.19,.36,joint*.28-erosion*.28);
-                        float exposed=lerp(slabs,.9+.1*joint,road);
+                        float exposed=lerp(.38*slabs,.96+.04*joint,road);
                         half3 turf=lerp(half3(.047,.063,.019),half3(.205,.124,.037),
                             smoothstep(-.22,.24,weather.y+grain.r-.5));
-                        baseCol=lerp(lerp(baseCol,turf,.65),stone*half3(1.42,1.19,1),exposed);
-                        grain.r*=.15+.85*exposed*joint;
+                        // Silver slate with a bronze compass rose cut into the same
+                        // deformable paving. The crater pass below breaks its inlay.
+                        half3 slate=stone*half3(.86,.94,1.02)+half3(.068,.077,.084);
+                        baseCol=lerp(lerp(baseCol,turf,.42),slate,exposed);
+                        // Keep both paving and its inlay on the level court. Use
+                        // the deformed mesh normal before the relief normal map.
+                        float level=smoothstep(.924,.991,abs(N.y))*
+                            (1-smoothstep(.13,.64,abs(p.y)+.11*(grain.g-.5)));
+                        half3 hillside=lerp(turf,half3(.075,.063,.052),.55);
+                        float radius=length(p.xz);
+                        float2 axis=abs(p.xz);
+                        float2 diag=abs(float2(p.x+p.z,p.x-p.z))*.70710678;
+                        float rayA=max(axis.x,axis.y)+min(axis.x,axis.y)*3.35-6.18;
+                        float rayB=max(diag.x,diag.y)+min(diag.x,diag.y)*3.35-5.25;
+                        float rose=min(rayA,rayB)*.286;
+                        float filterWidth=max(.012,fwidth(radius)+.5*fwidth(edge));
+                        float band=min(abs(radius-6.56),abs(edge+.32));
+                        float trim=min(abs(band-.135),abs(rose));
+                        float bronze=1-smoothstep(.034,.054+filterWidth,trim);
+                        float inset=1-smoothstep(.12,.19+filterWidth,band);
+                        float star=1-smoothstep(-filterWidth,filterWidth,rose);
+                        float detail=1-smoothstep(.08,.34,filterWidth);
+                        baseCol*=1-.32*max(inset,star);
+                        baseCol=lerp(baseCol,half3(.31,.19,.076)*(.71+.5*joint),bronze*detail*.81);
+                        grain.r*=.15+.48*exposed*joint;
+                        if(_ArenaFinish.x>.5){
+                            half3 slab=SAMPLE_TEXTURE2D(_ArenaRoad,sampler_ArenaRoad,p.xz/9).rgb;
+                            float3 w=pow(abs(N),4);
+                            w/=max(.001,w.x+w.y+w.z);
+                            half3 bank=SAMPLE_TEXTURE2D(_ArenaBank,sampler_ArenaRoad,p.xz/10).rgb*w.y
+                                +SAMPLE_TEXTURE2D(_ArenaBank,sampler_ArenaRoad,p.zy/10).rgb*w.x
+                                +SAMPLE_TEXTURE2D(_ArenaBank,sampler_ArenaRoad,p.xy/10).rgb*w.z;
+                            hillside=lerp(bank,hillside,.24);
+                            baseCol=lerp(bank,slab,1-smoothstep(-.5,.53,edge+weather.x*.42))*(.96+.1*weather.y);
+                            float trimEdge=1-smoothstep(.045,.079+filterWidth,abs(edge+.21));
+                            baseCol=lerp(baseCol,half3(.27,.18,.09),trimEdge*detail*.65);
+                        }
+                        baseCol=lerp(hillside*(.82+.34*grain.g),baseCol,level);
+                        grain.r*=level;
                         if(_TitanExcavation>.5)
                         {
                             // Only fade a foreground bank above the player's footing in Titan Hunt.
@@ -145,11 +175,22 @@ Shader "ChudSelect/Daniel/Brine"
                             grain.r*=1-.88*damage;
                         }
                     }
+                    if(_Hunt<.5 && _ArenaFinish.x>.5){
+                        half3 paving=SAMPLE_TEXTURE2D(_ArenaRoad,sampler_ArenaRoad,p.xz/8).rgb;
+                        // Follow the same three paths used to keep ReedBeds clear.
+                        float east=_Lamp.x<0?-1:1;
+                        float lane=abs(p.x*east-1.45*sin(.33*p.z));
+                        float bend=abs(p.z+2.2+.88*sin(.5*p.x*east))+.7;
+                        float ring=abs(length(p.xz)-11-.7*sin(.6*p.x))+.42;
+                        float path=1-smoothstep(.8,1.62,min(lane,min(bend,ring))+.18*(grain.g-.5));
+                        half3 turf=SAMPLE_TEXTURE2D(_ArenaBank,sampler_ArenaRoad,p.xz/10).rgb;
+                        baseCol=lerp(lerp(baseCol,turf,.43),paving,path*.92);
+                    }
                     float3 bump=LinearToSRGB(SAMPLE_TEXTURE2D(_Relief,sampler_Patina,i.uv).rgb)*2-1;
                     float3 U=normalize(ddx(p)*ddy(i.uv.y)-ddy(p)*ddx(i.uv.y));
                     float3 B=normalize(ddy(p)*ddx(i.uv.x)-ddx(p)*ddy(i.uv.x));
                     float hand=sign(ddx(i.uv.x)*ddy(i.uv.y)-ddy(i.uv.x)*ddx(i.uv.y));
-                    N=normalize(N+.62*hand*(U*bump.x+B*bump.y));
+                    N=normalize(N+(_ArenaFinish.w>.5?.08:_Hunt>.5?.34:.62)*hand*(U*bump.x+B*bump.y));
                     float2 da=p.xz-_Actor.xz, db=p.xz-_Target.xz;
                     baseCol*=1-.52*exp(-dot(da,da)*2.2)*saturate(1-_Actor.y);
                     baseCol*=1-.67*exp(-dot(db,db)*1.43);
@@ -165,6 +206,10 @@ Shader "ChudSelect/Daniel/Brine"
                 half wear=saturate(.52+(grain.g-.5)*2+(pits.r-.5)*.85);
                 half3 c=baseCol*lerp(.54,1.36,wear)*(1-.24*grain.a);
                 c=lerp(c,half3(.055,.107,.093),smoothstep(.62,.85,grain.b)*.45);
+                if(_Hunt>.5 && _Kind>3.5 && _Kind<4.5) c=lerp(c,baseCol,.55);
+                if(_ArenaFinish.w>.5 && _Kind==4)c=lerp(c,baseCol,.9);
+                if(_ArenaFinish.y>.5 && _Kind==0)c=lerp(c,arenaStone(p,N),.82);
+                if(_Kind==5)c=arenaLeaf(c);
                 half spec=.025;
                 if(_Kind>.5 && _Kind<1.5)
                 {
@@ -204,7 +249,7 @@ Shader "ChudSelect/Daniel/Brine"
                 if(_Hunt>.5 && _Kind>3.5 && _Kind<4.5)
                 {
                     half glint=pow(saturate(dot(N,normalize(V+key.direction))),13);
-                    lit+=half3(1,.43,.12)*shadow*glint*(.08+.62*wear)*saturate(grain.r*2);
+                    lit+=half3(1,.43,.12)*shadow*glint*(_ArenaFinish.w>.5?.04:1)*(.08+.62*wear)*saturate(grain.r*2);
                 }
                 float3 ember=_Fire.xyz-p;
                 lit+=half3(1,.23,.045)*_Fire.w*saturate(dot(N,ember))*.38/(.18+dot(ember,ember)*2);
@@ -213,6 +258,7 @@ Shader "ChudSelect/Daniel/Brine"
                     lit+=lantern(p,N,_Lamp.xyz)*(c+.033);
                     if(_Kind<4.5) lit*=lerp(.77,1.04,smoothstep(.2,.68,Salt(p.xz*.046+_Time.y*.0015).g));
                 }
+                if(_Kind==4 || _Kind==0)lit=arenaShade(lit);
                 half3 distant=horizon(p,lit,key.direction);
                 // Fortress walls and rock skirts share the same warm haze
                 // as the ward above the harbour during the Titan descent.

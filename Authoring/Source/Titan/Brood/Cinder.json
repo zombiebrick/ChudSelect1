@@ -1,0 +1,23 @@
+{
+  "verts": 2501,
+  "tris": 4810,
+  "keys": [
+    "Basis",
+    "Roll",
+    "Twist",
+    "Left",
+    "Right",
+    "Gape",
+    "Breath",
+    "Coil",
+    "Strike",
+    "Flinch",
+    "Emerge",
+    "Burst"
+  ],
+  "dims": [
+    1.5055804252624512,
+    1.6798566579818726,
+    1.3043763637542725
+  ]
+}

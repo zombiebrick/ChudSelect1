@@ -18,6 +18,7 @@ namespace ChudSelect.Frontend
         readonly Material priorSky;
         readonly float far;
         Material carapace;
+        readonly Transform mantle;
         readonly Light sun;
         readonly Quaternion sunrise;
         readonly float daylight;
@@ -47,6 +48,7 @@ namespace ChudSelect.Frontend
         public TitanCourt(Transform parent,Camera camera,SharedBattle battle)
         {
             lens=camera;b=battle;
+            Shader.SetGlobalVector("_HuntCloud",b.Trial==0?new Vector4(1,0,1,0):Vector4.zero);
             root=new GameObject("The Holy Crick").transform;
             root.SetParent(parent,true);
             far=lens.farClipPlane;lens.farClipPlane=850;
@@ -104,6 +106,7 @@ namespace ChudSelect.Frontend
             }
             Model("Caldera",Vector3.zero);
             shell=Model("Shell",new Vector3(74,63,192));
+            if(b.Trial==0)mantle=Model("Mantle",shell.position);
             face=shell.GetComponentInChildren<SkinnedMeshRenderer>();
             claw=Model("Claw",Vector3.zero);
             jaw=claw.GetComponentInChildren<SkinnedMeshRenderer>();
@@ -115,11 +118,12 @@ namespace ChudSelect.Frontend
             shards=spray.GetComponentInChildren<SkinnedMeshRenderer>();
             shards.localBounds=new Bounds(new Vector3(0,5,0),Vector3.one*60);
             relic=Model("Relic",new Vector3(0,2,17));
+            if(b.Trial==0 && b.EnteringCourt)MakeReliquary();
             danger=Ring("Impact",new Color(3,.12f,.015f),.17f);
-            goal=Ring("Sanctuary",new Color(1.48f,.82f,.12f),.12f);
+            goal=Ring("Sanctuary",new Color(1.15f,.58f,.085f),.12f);
             fault=Model("Fault",Vector3.zero);
-            forearm=new TitanReach(root);
-            if(b.Trial==0)BuildMuscle();
+            forearm=new TitanReach(root,b.Trial==0);
+            if(b.Trial==0)muscle=BuildMuscle(jaw);
             for(int i=0;i<4;i++){
                 talons[i]=Model("Talon",Vector3.zero);
                 talons[i].localScale=new Vector3(1.5f,1.16f,1.5f);
@@ -129,7 +133,14 @@ namespace ChudSelect.Frontend
             hook=Model("Claw",Vector3.zero);
             hook.localScale=Vector3.one*.76f;
             secondJaw=hook.GetComponentInChildren<SkinnedMeshRenderer>();
-            secondArm=new TitanReach(root);
+            secondArm=new TitanReach(root,b.Trial==0);
+            if(b.Trial==0)
+            {
+                idleMuscle=BuildMuscle(secondJaw);
+                var quiet=new MaterialPropertyBlock();
+                quiet.SetFloat("_Glow",0);
+                secondJaw.SetPropertyBlock(quiet);
+            }
             hookWarning=Ring("Pursuit",new Color(3,.24f,.025f),.19f);
             oculus=Model("Oculus",Vector3.zero);
             iris=oculus.GetComponentInChildren<SkinnedMeshRenderer>();
@@ -218,8 +229,16 @@ namespace ChudSelect.Frontend
                             if(name=="Talon")m.SetFloat("_Kind",8);
                             if(name=="Basin")m.SetFloat("_Kind",7);
                             if(name=="Caldera")m.SetFloat("_Kind",14);
-                            if(name=="Oculus")m.SetFloat("_Kind",6);
+                            if(name=="Oculus"){
+                                m.SetFloat("_Kind",6);
+                                m.SetFloat("_HuntEyes",b.Trial==0?1:0);
+                            }
                             if((stage>0 || name=="Precinct" || name=="Autumn" || name=="Keystone") && (id=="Ashlar" || id=="Limestone" || id=="Slate")) m.SetFloat("_Kind",3);
+                            if(name=="Mantle")
+                            {
+                                m.SetFloat("_Kind",18);
+                                m.SetTexture("_Paint",Resources.Load<Texture2D>("Titan/MantlePaint"));
+                            }
                             if(name=="Shell")
                             {
                                 carapace=m;
@@ -229,7 +248,13 @@ namespace ChudSelect.Frontend
                             ColorUtility.TryParseHtmlString("#"+(colours.TryGetValue(id,out var hex)?hex:"BD9455"),out var c);
                             if(name=="CastlePassage" && id=="Votive")c=new Color(.87f,.28f,.048f);
                             if(name=="CastlePassage" && id=="Wax")c=new Color(.68f,.41f,.16f);
-                            if(name=="Relic" && id=="Jade")c=new Color(.15f,.91f,.70f);
+                            if(name=="Relic" || name=="Reliquary")
+                            {
+                                if(id=="Jade")c=new Color(.022f,.78f,.48f);
+                                if(id=="Obsidian")c=new Color(.018f,.038f,.057f);
+                                m.SetTexture("_Paint",Resources.Load<Texture2D>("Titan/"+name+"Paint"));
+                                m.SetFloat("_Kind",id=="Jade"?17:16);
+                            }
                             m.SetColor("_Tint",name=="Shell"?Color.white:c);
                             m.SetFloat("_Glow",id=="Wax"?4f:(id=="Maple" || id=="Cider")?.12f:id=="Lantern"?2.8f:id=="Votive"?3.4f:name=="Relic"?.85f:0);
                         }
@@ -238,7 +263,7 @@ namespace ChudSelect.Frontend
                     mats[i]=m;
                 }
                 r.sharedMaterials=mats;
-                if(name=="Shell" || name=="City" || name=="Basin" || r.name.StartsWith("Panorama"))r.shadowCastingMode=ShadowCastingMode.Off;
+                if(name=="Shell" || name=="Mantle" || name=="City" || name=="Basin" || r.name.StartsWith("Panorama"))r.shadowCastingMode=ShadowCastingMode.Off;
                 if(stage>0 && r.name.StartsWith("Fracture")){
                     if(name=="Ward" && r.name.Contains("_Pier"))piers.Add(r);
                     int group=stage;
@@ -271,7 +296,7 @@ namespace ChudSelect.Frontend
                         Circle(landing[k],end,1.6f);
                     }
                     float t=Clamp01(age/(float)SharedBattle.StoneTime(j));
-                    landing[k].enabled=t<1;
+                    landing[k].enabled=t<1 && !b.Mutating;
                     if(t>=1 && stones[k].position==end)continue;
                     var start=new Vector3(SharedBattle.SiteX(i),i>=11?13:7,SharedBattle.SiteZ(i));
                     var pos=Vector3.Lerp(start,end,t);
@@ -338,6 +363,23 @@ namespace ChudSelect.Frontend
                 float u=Clamp01((battle.HuntTick+residualTicks-hit-delay)/(38+Sqrt(Max(0,start.y))*10+index%11));
                 float y=Lerp(start.y,.12f+index%4*.14f,u*u)+(3+index%7)*u*(1-u);
                 var p=start+flight*(1-Pow(1-u,2));p.y=y;
+                if((stage==2 || stage==3 && hit==battle.FrenzyTick+SharedBattle.BellCrash) &&
+                    battle.MutationAge>=SharedBattle.BellCrash)
+                {
+                    // Re-throw settled rubble if the tower was already down.
+                    float age=battle.MutationAge-SharedBattle.BellCrash;
+                    float f=Clamp01((age-index%4)/(46f+index%21));
+                    float arc=4*f*(1-f);
+                    float angle=index*2.39996f;
+                    float launch=1-Pow(1-f,3);
+                    p+=new Vector3(Cos(angle),0,Sin(angle))*(7+index%10)*launch;
+                    p.y+=arc*(4+index%10);
+                    piece.localScale=originalScale*(1-.62f*Ease(.58f,1,f));
+                    p.y-=Ease(.62f,1,f)*(.29f+index%4*.14f);
+                    piece.SetPositionAndRotation(p+Vector3.up*(Max(f,u)*battle.ScarHeight(p.x,p.z)),
+                        Quaternion.Euler(100*f,Sign(Cos(angle))*(85+index%7*18)*f,125*f)*Quaternion.Euler((78+index%5*7)*u*Sign(Cos(index)),77*u*Sin(index),u*flight.x*23)*rotation);
+                    return;
+                }
                 if(localBreak)p+=impulse*(1-Pow(1-u,3));
                 if(stage>=4)
                 {
@@ -363,6 +405,7 @@ namespace ChudSelect.Frontend
             finishes[id]=m;
             m.SetColor("_BaseColor",colour);
             line.sharedMaterial=m;line.loop=true;line.widthMultiplier=width;
+            line.positionCount=0;
             line.shadowCastingMode=ShadowCastingMode.Off;
             return line;
         }
@@ -455,30 +498,31 @@ namespace ChudSelect.Frontend
             var fall=Quaternion.Slerp(foot.rotation,Quaternion.Euler(0,180+side*4,pitch),roll);
             foot.SetPositionAndRotation(p,fall*Quaternion.AngleAxis(side*(202*roll+8*bounce),Vector3.up));
         }
-        SkinnedMeshRenderer muscle;
+        SkinnedMeshRenderer muscle,idleMuscle;
         Material tissue;
         readonly MaterialPropertyBlock wound=new MaterialPropertyBlock();
-        void BuildMuscle()
+        SkinnedMeshRenderer BuildMuscle(SkinnedMeshRenderer jaw)
         {
             // Reuse the actual Blender pincer, including the animated jaw and wrist.
             // Bounds, weights and transforms stay identical across both layers.
             var obj=new GameObject("Subdermal filaments");
             obj.transform.SetParent(jaw.transform,false);
-            muscle=obj.AddComponent<SkinnedMeshRenderer>();
+            var muscle=obj.AddComponent<SkinnedMeshRenderer>();
             muscle.sharedMesh=jaw.sharedMesh;
             muscle.bones=jaw.bones;
             muscle.rootBone=jaw.rootBone;
             muscle.localBounds=jaw.localBounds;
             muscle.shadowCastingMode=ShadowCastingMode.Off;
-            tissue=new Material(Resources.Load<Shader>("Titan/Vespers"));
+            if(!tissue)tissue=new Material(Resources.Load<Shader>("Titan/Vespers"));
             tissue.SetTexture("_Paint",Resources.Load<Texture2D>("Titan/SystolePaint"));
             tissue.SetFloat("_Kind",15);
             muscle.sharedMaterial=tissue;
             muscle.enabled=false;
+            return muscle;
         }
-        // The host phase clock drives the lift, two spasms, snap and recoil.
-        // Shared timing avoids replaying impulses when a guest catches up.
-        Vector3 molt;
+        // Cut from Chuddle's eyes to the eastern belfry. The jaw closes
+        // around the bell on the same host tick as the masonry breaks.
+        bool moltShot;
         float rupture;
         static float Surge(float t,float at,float span)
         {
@@ -488,75 +532,146 @@ namespace ChudSelect.Frontend
 
         void MoltPose(float t,float grow)
         {
-            float enter=Ease(62,140,t),open=Ease(127,222,t);
-            float pull=Ease(283,342,t);
-            float thump=Surge(t,160,5)+1.2f*Surge(t,190,6);
-            float snap=Ease(239,248,t)-Ease(256,291,t);
-            float ripple=Sin((t-248)*.52f)*Exp(-Max(0,t-248)*.094f)*snap;
-            rupture=Surge(t,248,6)+.46f*thump;
-            molt=new Vector3(b.AimX,b.AimY+24,b.AimZ+7);
-            var hinge=molt+new Vector3(-34*(1-enter)-38*pull+2*open,
-                18*(1-enter)+24*pull+3*open-4*snap+thump+.63f*ripple,
-                16*(1-enter)+25*pull-1.6f*open);
-            elbow=.65f*enter-.47f*snap;
-            Quaternion turn=Quaternion.Euler(-21+30*enter-24*open+9*snap,
-                -27+39*enter-14*open-17*pull, -17+18*enter+12*open-18*snap+3*thump+3*ripple);
-            claw.gameObject.SetActive(t>=62 && t<342);
-            float swell=.11f*grow+.028f*thump;
-            claw.localScale=new Vector3(1+.06f*grow,1+swell,1+1.38f*swell);
-            claw.SetPositionAndRotation(hinge-turn*Vector3.Scale(claw.localScale,new Vector3(20,1.25f,0)),turn);
+            float age=b.MutationAge;
+            float charge=Ease(SharedBattle.HardenEnd,SharedBattle.BellDrop,age);
+            float drop=SharedBattle.FallFraction(age-SharedBattle.BellCrash,SharedBattle.BellCrash-SharedBattle.BellDrop);
+            float pull=Ease(102,157,t);
+            float thump=Surge(t,57,1.35f)+Surge(t,71,1.35f);
+            float snap=Ease(82,84,t)-Ease(112,151,t);
+            float recoil=Max(0,age-SharedBattle.BellCrash);
+            float ripple=Sin(recoil*.37f)*Exp(-recoil*.068f);
+            rupture=Surge(age,SharedBattle.BellCrash,7)+.32f*thump;
+            var hinge=new Vector3(13,b.MutationBreaksTower?11.8f:4.4f,13);
+            hinge+=Vector3.up*((43+15*charge+thump)*(1-drop)-2*snap+1.6f*ripple);
+            hinge.y-=(b.MutationBreaksTower?10:3)*Ease(0,10,recoil)*(1-pull);
+            hinge+=new Vector3(-24,39,38)*pull;
+            elbow=.86f*charge-.97f*snap;
+            Quaternion turn=Quaternion.Euler(-9+9*drop, -14+14*drop-19*pull,
+                -37-28*charge+29*drop+3*thump+4*ripple);
+            float swell=(.21f*grow+.06f*thump)*(1-pull);
+            claw.localScale=new Vector3(1+.35f*swell,1+swell,1+1.38f*swell);
+            float open=Ease(43,64,t);
+            claw.SetPositionAndRotation(hinge-turn*Vector3.Scale(claw.localScale,new Vector3(28,.25f,0)),turn);
             jaw.SetBlendShapeWeight(0,Clamp(79-74*open+14*thump+95*snap+6*ripple,0,100));
             if(jaw.sharedMesh.blendShapeCount>1)jaw.SetBlendShapeWeight(1,Clamp(73*snap+18*thump,0,100));
             jaw.sharedMaterial.SetFloat("_Glow",.25f*grow+1.6f*rupture);
         }
 
-        void MoltView(float t)
+        // Face, paired regrowth, then a wide tilt that leads the impact.
+        void MoltView(float age)
         {
-            float join=Ease(0,36,t)*(1-Ease(300,SharedBattle.MutationTicks-1,t));
-            float study=Ease(72,147,t),push=Ease(108,215,t);
-            float arc=Ease(95,255,t),back=Ease(237,279,t);
-            // Leave room around the serrations when the jaw swells to full span.
-            float span=Ease(164,212,t)*(1-Ease(238,265,t));
-            float hit=FrontPrefs.Shake?rupture:0;
-            Vector3 eye=molt+new Vector3(-2+9*arc,-10+7*study+5*push-5*back,-27+11*push-9*back-4.8f*span);
-            eye+=new Vector3(.12f*Sin(t*1.2f),.26f*Cos(t*.86f),-.47f)*hit;
-            Vector3 gaze=(shell.position-eye).normalized;
-            Vector3 detail=(molt+new Vector3(-1+2*arc+span,1+2*push-2*back+.75f*span,0)-eye).normalized;
-            Vector3 axis=Vector3.Slerp(gaze,detail,study);
-            Quaternion view=Quaternion.LookRotation(axis)*Quaternion.AngleAxis(-3*Sin(PI*study)+1.2f*hit,Vector3.forward);
-            lens.fieldOfView=Lerp(arrivalField,34+18*study-5*push+8*back,join);
-            lens.transform.SetPositionAndRotation(Vector3.Lerp(lens.transform.position,eye,join),
-                Quaternion.Slerp(lens.transform.rotation,view,join));
+            moltShot=true;
+            var cam=lens.transform;
+            float rise=Ease(0,98,age),pan=Ease(174,SharedBattle.HardenStart,age);
+            float orbit=Ease(215,466,age),wide=Ease(455,531,age);
+            float tilt=Ease(475,543,age),pull=Ease(578,651,age);
+            var high=new Vector3(12,31,-12);
+            // The tips face inward at x=13 and 29. Frame both wrists
+            // symmetrically, allowing room for their growing outer ridges.
+            var close=new Vector3(16+10*orbit,52+7*orbit,-42-3*orbit);
+            var eye=Vector3.Lerp(high,Vector3.Lerp(close,new Vector3(29,19,-16),wide),pan);
+            var bell=new Vector3(13,b.MutationBreaksTower?11:5,13);
+            var pincer=Vector3.Lerp(new Vector3(21,bell.y+52,11),bell+new Vector3(-6,68,0),wide);
+            // Establish the belfry before the descending claw fills the lens.
+            eye+=new Vector3(-4,-5,6)*tilt*(1-pull);
+            eye+=new Vector3(4,10,1)*pull;
+            var tower=bell+new Vector3(-1,-4-6*pull,0);
+            var aim=Quaternion.Slerp(Quaternion.LookRotation(pincer-eye),Quaternion.LookRotation(tower-eye),tilt);
+            var gaze=Quaternion.Slerp(Quaternion.LookRotation(shell.position-eye),aim,pan);
+            float back=Ease(638,SharedBattle.MutationHandoff,age);
+            float mix=rise*(1-back);
+            // Clear the gallery horizontally before lowering the crane.
+            // Descend over the collision-tested orbit, away from the roof.
+            var origin=Vector3.Lerp(cam.position,eye,rise*(1-Ease(608,686,age)));
+            float height=rise*(1-Ease(652,SharedBattle.MutationHandoff,age));
+            origin.y=Lerp(cam.position.y,eye.y,height)+Sin(PI*height)*4;
+            float shock=Max(0,age-SharedBattle.BellCrash);
+            if(FrontPrefs.Shake)origin.y+=.6f*Sin(shock*.48f)*Exp(-shock*.08f);
+            cam.SetPositionAndRotation(origin,Quaternion.Slerp(cam.rotation,gaze,mix));
+            float pairField=Max(46-2*orbit,2*Rad2Deg*Atan(.72f/Max(.5f,lens.aspect)));
+            float field=Lerp(Lerp(21,pairField,pan),62,wide)+4*pull;
+            lens.fieldOfView=Lerp(arrivalField,field,mix);
         }
-        readonly float[] peeled=new float[SharedBattle.ShellSections];
-        int lastRendTick=-1;
-        void Cardiac(float age,float release)
+
+        float shotClock,returnAge;
+        bool shotActive;
+        Vector3 returnOffset,trackedFeet;
+        Quaternion returnTurn;
+        float returnField;
+        void FinishShot(float seconds,float dt)
         {
-            float mutation=b.MutationAge;
-            float grow=Ease(113,228,mutation);
+            var cam=lens.transform;
+            if(shotActive)
+            {
+                shotActive=false;
+                returnAge=0;
+                lens.nearClipPlane=arrivalNear;
+            }
+            else if(!moltShot && !arriving)return;
+            returnAge+=dt;
+            float remaining=1-Ease(0,Max(.01f,seconds),returnAge);
+            cam.SetPositionAndRotation(cam.position+returnOffset*remaining,
+                Quaternion.Slerp(Quaternion.identity,returnTurn,remaining)*cam.rotation);
+            lens.fieldOfView=Lerp(arrivalField,returnField,remaining);
+            if(remaining<=0)arriving=moltShot=false;
+        }
+        // One byte per shell fragment, no per-chip Unity objects or mesh
+        // rebuilds. Only send the 1 KiB atlas to the GPU after a changed hit.
+        readonly Skin activeSkin=new Skin(),restSkin=new Skin();
+        sealed class Skin
+        {
+            public readonly ulong[] lastMask=new ulong[SharedBattle.ShellRegions];
+            readonly byte[] shellBits=new byte[SharedBattle.ShellRegions*64];
+            public Texture2D holes;
+            public void UpdateFractures(SharedBattle b,TitanReach forearm,int side)
+            {
+                bool dirty=!holes;
+                for(int i=0;i<lastMask.Length;i++)
+                {
+                    ulong mask=b.MoltFrame<76?b.GreenMask(side,i):b.RedMask(side,i);
+                    if(mask==lastMask[i])continue;
+                    dirty=true;
+                    lastMask[i]=mask;
+                    for(int cell=0;cell<64;cell++)
+                        shellBits[i*64+cell]=(byte)(((mask>>cell)&1)*255);
+                }
+                if(!dirty)return;
+                if(!holes)
+                {
+                    holes=new Texture2D(16,4*lastMask.Length,TextureFormat.R8,false,true){
+                        name="Chuddle • chipped enamel",filterMode=FilterMode.Bilinear,
+                        wrapModeU=TextureWrapMode.Repeat,wrapModeV=TextureWrapMode.Clamp};
+                    forearm.BindShell(holes);
+                }
+                holes.LoadRawTextureData(shellBits);
+                holes.Apply(false,false);
+            }
+        }
+        void Cardiac()
+        {
+            float mutation=b.MoltFrame;
+            float grow=Ease(44,76,mutation);
             float phase=Repeat(b.HuntTick,b.SecondClaw?38:54);
             float Beat(float t)=>Exp(-t*t*.087f);
             float beat=Beat(phase-6)+.73f*Beat(phase-17);
-            if(b.Mutating)MoltPose(mutation,grow);
-            Vector4 near=Vector4.zero,farPlates=Vector4.zero;
+            DressHand(activeSkin,forearm,jaw,muscle,b.Side,beat,grow,mutation);
+            DressHand(restSkin,secondArm,secondJaw,idleMuscle,-b.Side,beat,grow,mutation);
+            Biomech(beat,mutation,grow);
+        }
+        void DressHand(Skin skin,TitanReach arm,SkinnedMeshRenderer jaw,SkinnedMeshRenderer muscle,
+            int side,float beat,float grow,float mutation)
+        {
+            float seal=mutation<76?grow:0;
+            arm.Harden(beat,grow,seal);
+            skin.UpdateFractures(b,arm,side);
             bool gashed=false;
-            // Advance fracture independently on each plate. Guest snapshots
-            // may skip damage levels. Do not jump straight to a naked pincer.
-            int elapsed=b.HuntTick-lastRendTick;
-            bool reset=lastRendTick<0 || elapsed<0;
-            lastRendTick=b.HuntTick;
-            for(int i=0;i<SharedBattle.ShellSections;i++){
-                float target=1-b.PlateHealth(i);
-                float loss=peeled[i]=reset || target<peeled[i]?target:
-                    MoveTowards(peeled[i],target,elapsed/18f);
-                gashed|=loss>.001f;
-                if(i<4)near[i]=loss;else farPlates[i-4]=loss;
-            }
+            for(int i=0;i<SharedBattle.ShellSections;i++)gashed|=skin.lastMask[i]!=0;
             wound.Clear();
             wound.SetFloat("_Tine",1);
-            wound.SetVector("_Rend",near);
-            wound.SetVector("_Wrist",farPlates);
-            wound.SetVector("_Throb",new Vector4(beat,grow,Clamp01(b.Claw.Flash*5),1));
+            wound.SetTexture("_Chips",skin.holes);
+            wound.SetVector("_Ecdysis",new Vector4(0,beat,0,seal));
+            if(side!=b.Side)wound.SetFloat("_Glow",0);
+            wound.SetVector("_Throb",new Vector4(beat,grow,Clamp01(b.Claw.Flash*5),gashed?1:0));
             jaw.SetPropertyBlock(wound);
             muscle.enabled=gashed;
             if(!gashed)return;
@@ -605,6 +720,7 @@ namespace ChudSelect.Frontend
                 legs[i].Pose(foot,shell,side,true);
             }
             if(finishes.TryGetValue("TalonVotive",out var fire))fire.SetFloat("_Glow",1.3f+.52f*Sin(b.HuntTick*.11f)+b.Claw.Flash*7);
+            if(b.Trial==0)return;
             int a=b.HookAge;
             bool active=b.HookAt>0 && a<=76 && b.Winner<0;
             hook.gameObject.SetActive(active);
@@ -641,11 +757,174 @@ namespace ChudSelect.Frontend
             secondArm.Pose(hook,shell,b.HookSide,false,Ease(-44,-19,a)-Ease(-8,3,a));
         }
         float death,elbow;
+        // Both chelae stay attached between attacks. Carry the wrist back
+        // through the sky rather than toggling the pincer and arm renderers.
+        Vector3 woundedWrist;
+        Quaternion woundedTurn;
+        float woundedClose,woundedLoad;
+        int trackedSide,switchedAt;
+        public Vector3 ArmFocus(int side)=>(side==b.Side?claw:hook).TransformPoint(Vector3.right*18);
+
+        // The reveal and the first plunge share the playable guard pose.
+        static void ReadyPose(int tick,int side,bool injured,out Vector3 wrist,out Quaternion turn,out float breath)
+        {
+            float time=tick*.023f+side*1.4f;
+            breath=Sin(time);
+            float flex=Cos(.77f*time);
+            wrist=new Vector3(38+side*(73+3*breath),51+3*flex,156);
+            if(injured)wrist+=new Vector3(18,-13,31);
+            turn=Quaternion.Euler(6*flex,(side>0?180:0)-side*(18+6*flex),
+                (injured?-27:-12)+4*breath);
+        }
+        float RestPose(Transform limb,SkinnedMeshRenderer skin,int side,float effort,float load,bool injured)
+        {
+            ReadyPose(b.HuntTick,side,injured,out var wrist,out var turn,out var breath);
+            float start=SharedBattle.FirstRise+(side>0?SharedBattle.RiseStagger:0);
+            float end=SharedBattle.CrownShot+(start-SharedBattle.FirstRise);
+            if(b.Trial==0 && b.HuntTick<end)
+            {
+                // Lead with closed tips below the ridge. The wrist follows an
+                // S-curve, rolls over the crest and sinks into the live guard.
+                float u=InverseLerp(start,end,b.HuntTick);
+                float draw=SmoothStep(0,1,u);
+                float swell=Sin(PI*u);
+                float coil=swell*swell*Sin(2*PI*(u+.16f));
+                float crest=Ease(.12f,.73f,u)-Ease(.73f,1,u);
+                wrist+=new Vector3(side*(-34*(1-draw)-28*swell+14*crest)+23*(1-draw),
+                    -107*(1-draw)+45*crest,56*(1-draw));
+                float curl=89*(1-Ease(.35f,.84f,u))-21*crest;
+                turn*=Quaternion.Euler(14*coil,-side*23*coil,curl);
+            }
+            wrist+=new Vector3(0,-102,35)*death;
+            float flight=Sin(PI*effort);
+            var lift=new Vector3(side*7,b.Mutating?12:2,1)*flight;
+            limb.SetPositionAndRotation(Vector3.Lerp(wrist,limb.position,effort)+lift,
+                Quaternion.Slerp(turn,limb.rotation,effort));
+            limb.localScale=Vector3.Lerp(Vector3.one,limb.localScale,effort);
+            float closed=Lerp(93,42+11*breath,Ease(start+97,start+183,b.HuntTick));
+            skin.SetBlendShapeWeight(0,Lerp(injured?92:closed,skin.GetBlendShapeWeight(0),effort));
+            if(skin.sharedMesh.blendShapeCount>1)
+                skin.SetBlendShapeWeight(1,skin.GetBlendShapeWeight(1)*effort);
+            return Lerp(.21f*breath,load,effort)+.43f*flight;
+        }
+        const int TowerLead=135;
+        void TowerPlunge(float age)
+        {
+            ReadyPose(b.Impact-TowerLead,b.Side,false,out var from,out var orientation,out var breath);
+            float charge=Ease(-TowerLead,-60,age);
+            float travel=SharedBattle.FallFraction(age,60);
+            var local=new Vector3(29.98f,.14f,0);
+            var contact=claw.TransformPoint(local);
+            var high=contact+Vector3.up*68;
+            var tip=Vector3.Lerp(Vector3.Lerp(from+orientation*local,high,charge),contact,travel);
+            var raised=Quaternion.Euler(0,b.Side>0?180:0,-52);
+            var turn=Quaternion.Slerp(Quaternion.Slerp(orientation,raised,charge),claw.rotation,travel);
+            claw.localScale=Vector3.Lerp(Vector3.one,claw.localScale,charge);
+            claw.SetPositionAndRotation(tip-turn*Vector3.Scale(claw.localScale,local),turn);
+            jaw.SetBlendShapeWeight(0,Lerp(42+11*breath,jaw.GetBlendShapeWeight(0),travel));
+            if(jaw.sharedMesh.blendShapeCount>1)
+                jaw.SetBlendShapeWeight(1,jaw.GetBlendShapeWeight(1)*travel);
+            elbow=Lerp(Lerp(.21f*breath,.86f,charge),elbow,travel);
+        }
+        void Articulate(float age,bool first,float reach)
+        {
+            int side=b.Side;
+            float t=b.MoltFrame;
+            if(b.Reacting)elbow=RestPose(claw,jaw,side,0,0,false);
+            else if(!b.Mutating && (first || !b.SweepAttack) && age<0)
+            {
+                if(!first && age< -SharedBattle.LockLead)
+                {
+                    float load=Ease(b.SecondClaw && b.Impact-b.FrenzyTick==SharedBattle.MutationTicks+SharedBattle.HammerWindup?
+                        -SharedBattle.HammerWindup:b.SecondClaw?-65:-104,-SharedBattle.LockLead,age);
+                    var turn=Quaternion.Euler(0,side>0?180:0,-66);
+                    var tip=new Vector3(b.AimX,b.AimY+b.HammerHeight,b.AimZ);
+                    claw.SetPositionAndRotation(tip-turn*new Vector3(29.98f,.14f,0),turn);
+                    jaw.SetBlendShapeWeight(0,92);
+                    elbow=RestPose(claw,jaw,side,load,.86f,false);
+                }
+                else if(!first)
+                {
+                    // The host supplies the descending tip and rotation below.
+                    float fall=SharedBattle.FallFraction(age,SharedBattle.LockLead);
+                    jaw.SetBlendShapeWeight(0,Lerp(92,jaw.GetBlendShapeWeight(0),fall));
+                    elbow=Lerp(.86f,elbow,fall);
+                }
+                else if(age< -TowerLead)elbow=RestPose(claw,jaw,side,0,elbow,false);
+                else TowerPlunge(age);
+            }
+            else
+            {
+                float effort=b.Mutating?Ease(12,42,t)*(1-Ease(111,163,t)):
+                    first || !b.SweepAttack?reach:Ease(-65,-44,age)*reach;
+                elbow=RestPose(claw,jaw,side,effort,elbow,false);
+            }
+            // When the hand is in play, draw it at the exact rotation and tip
+            // used by the host. Keep the short recoil cosmetic and local.
+            if(b.ClawInReach && b.Winner<0)
+            {
+                b.PoseJaw();
+                var t0=b.jawTip;
+                var q=b.jawTurn;
+                var turn=new Quaternion(q.X,q.Y,q.Z,q.W);
+                claw.SetPositionAndRotation(new Vector3(t0.X,t0.Y,t0.Z)-turn*new Vector3(29.98f,.14f,0),turn);
+                ichor.Recoil(b,5,claw);
+            }
+            if(trackedSide!=side)
+            {
+                switchedAt=trackedSide==0?-10000:b.HuntTick;
+                trackedSide=side;
+            }
+            float withdraw=1-Ease(0,49,b.HuntTick-switchedAt);
+            if(withdraw>0)
+            {
+                hook.SetPositionAndRotation(woundedWrist,woundedTurn);
+                secondJaw.SetBlendShapeWeight(0,woundedClose);
+            }
+            else
+            {
+                woundedWrist=claw.position;woundedTurn=claw.rotation;
+                woundedClose=jaw.GetBlendShapeWeight(0);woundedLoad=elbow;
+            }
+            hook.localScale=Vector3.one;
+            float idleLoad=RestPose(hook,secondJaw,-side,withdraw,woundedLoad,b.SecondGreen);
+            if(b.Mutating)
+            {
+                float pose=Ease(14,42,t)*(1-Ease(75,84,t));
+                var turn=Quaternion.Euler(9,194,-37+3*Sin(t*.54f));
+                var tip=new Vector3(29,54+Sin(t*.54f),13);
+                hook.localScale=Vector3.Lerp(Vector3.one,claw.localScale,pose);
+                hook.SetPositionAndRotation(Vector3.Lerp(hook.position,tip-turn*Vector3.Scale(hook.localScale,new Vector3(28,.25f,0)),pose),
+                    Quaternion.Slerp(hook.rotation,turn,pose));
+                secondJaw.SetBlendShapeWeight(0,Lerp(secondJaw.GetBlendShapeWeight(0),jaw.GetBlendShapeWeight(0),pose));
+            }
+            if(b.SecondClaw && b.CellHealth(1-b.ActiveCell)<=0)
+            {
+                float sink=Ease(0,136,b.HuntTick-switchedAt);
+                hook.position+=new Vector3(-side*42,-58,99)*sink;
+                secondJaw.SetBlendShapeWeight(0,Lerp(secondJaw.GetBlendShapeWeight(0),99,sink));
+            }
+            if(b.Reacting)
+            {
+                float ageInShot=b.ReactionAge;
+                float inspect=Ease(0,64,ageInShot)*(1-Ease(108,164,ageInShot));
+                float curl=Ease(53,92,ageInShot);
+                var wrist=new Vector3(72-4*curl,65+3*curl,76);
+                hook.SetPositionAndRotation(Vector3.Lerp(hook.position,wrist,inspect),
+                    Quaternion.Slerp(hook.rotation,Quaternion.Euler(27-18*curl,193,-24+7*curl),inspect));
+                secondJaw.SetBlendShapeWeight(0,Lerp(secondJaw.GetBlendShapeWeight(0),35+32*curl,inspect));
+                idleLoad=Lerp(idleLoad,.5f,inspect);
+            }
+            secondArm.Pose(hook,shell,-side,false,idleLoad);
+        }
         static float Ease(float a,float b,float t)=>SmoothStep(0,1,InverseLerp(a,b,t));
         // The tip is the pivot while pinned. The elbow continues driving past
         // contact, buckles, and levers against the socket before tearing free.
         float Stroke(Vector3 target,float age,bool first,float side,float release)
         {
+            // Build a single destination pose for the flight. Aim is locked
+            // before launch. The planted pincer hinges around the same tip.
+            if(b.Trial==0 && (first || !b.SweepAttack))age=Max(0,age);
             var retract=Ease(0,first?48:27,release);
             float gather=Ease(first?-136:-79,first?-42:-29,age);
             float high=Ease(-53,-22,age);
@@ -687,11 +966,23 @@ namespace ChudSelect.Frontend
             var tip=target+Quaternion.Euler(0,-b.Heading,0)*new Vector3(side*lateral,height,
                 .38f+sky*18+free*(sweep?7:22)-roll*6+.18f*wrench+heave*5);
             float gape=(sweep?57:38)*backswing+15*roll+14*Ease(12,38,age)+4*wrench;
+            if(b.Trial==0 && sweep && !first)
+            {
+                // Skim through the marked strip and carry the momentum away.
+                // A rake never plants a climbable claw.
+                float rake=Ease(-42,0,age),fly=Ease(0,26,age);
+                float line=Ease(-69,-44,age)*(1-Ease(-14,0,age));
+                var guard=target+new Vector3(side*(10-6*rake),4+2*rake,23-12*rake);
+                tip=Vector3.Lerp(tip,guard,line)+new Vector3(side*16,7,8)*fly;
+                turn=Quaternion.Slerp(turn,Quaternion.Euler(0,side>0?211:-31,-6),line);
+                gape=Lerp(gape,78-29*rake,line);
+            }
             if(b.FoldsDown)
             {
                 float fold=Ease(0,16,age)*(1-Ease(0,12,release));
                 turn=Quaternion.Slerp(turn,Quaternion.Euler(0,side>0?180:0,b.Trial==0?-9:5),fold);
                 tip=Vector3.Lerp(tip,target-Vector3.up*(b.Trial==0?.57f:1.35f),fold);
+                if(b.Trial==0 && release<0)tip=target-Vector3.up*.57f;
                 gape=Lerp(gape,0,fold);
                 tear*=1-fold;
             }
@@ -706,17 +997,20 @@ namespace ChudSelect.Frontend
             float clock=b.HuntTick;
             // Finish the wake before the crane returns. The earlier timeline
             // only opened the lids as the camera was already leaving the sky.
-            float wake=clock+(b.Trial==0?67:0);
+            float wake=b.Trial==0?Lerp(-169,72,Ease(SharedBattle.RidgeShot,-256,clock)):clock;
             float rise=Ease(-169,72,wake);
             float chin=Ease(-132,78,wake);
-            float stare=Ease(-42,39,wake);
+            float stare=b.Trial==0?Ease(-307,-260,clock):Ease(-42,39,wake);
             float sweep=(b.Trial>0 && b.Trial%2==0?-1:1)*(Ease(-8,84,clock)-Ease(103,216,clock));
             float search=Ease(-21,39,clock)-Ease(79,153,clock);
             float gaze=Lerp(-.65f,.97f,search)+Ease(69,118,clock)*(.65f+.52f*Sin(time*.48f));
             float breath=Ease(86,152,clock);
             if(sun)sun.intensity=daylight*(1.04f-.34f*rise+.29f*death);
-            float fury=Ease(10,91,b.MutationAge);
-            float snarl=Surge(b.MutationAge,61,28)*fury;
+            float reaction=b.ReactionAge;
+            float scowl=Ease(12,57,reaction)*(1-Ease(195,SharedBattle.ReactionTicks,reaction));
+            float lookDown=Ease(111,152,reaction);
+            float fury=Ease(16,31,b.MoltFrame)+.36f*scowl;
+            float snarl=Surge(b.MoltFrame,32,16)*fury+.53f*Surge(reaction,104,38)*scowl;
             shell.localScale=Vector3.one*(1.66f+.37f*fury);
             shell.position=new Vector3(130+2*breath*Sin(time*.32f),69+116*rise+breath*Sin(time),339);
             shell.rotation=Quaternion.Euler(-50+26*chin+breath*Sin(time*.55f),
@@ -725,36 +1019,63 @@ namespace ChudSelect.Frontend
             float recoil=Clamp01(b.Claw.Flash*5);
             shell.position+=new Vector3(-48,3,-31)*fury+new Vector3(-4,11,-8)*snarl;
             shell.Rotate(4*snarl,-3*snarl,3*snarl);
-            gaze=Lerp(gaze,-.63f,Ease(50,96,b.MutationAge)-Ease(220,310,b.MutationAge));
+            gaze=Lerp(gaze,-.63f,Ease(18,38,b.MoltFrame)-Ease(110,167,b.MoltFrame));
             shell.Rotate(-6*flinch-2*recoil,3*b.Side*flinch,1.5f*b.Side*recoil);
-            float blink=Max(breath*Pow(Max(0,Cos(time*1.51f)),180),Pow(flinch,4));
+            float blink=b.Mutating?0:Max(breath*Pow(Max(0,Cos(time*1.51f)),180),Pow(flinch,4));
             Morph(face,"Blink",23*blink);
             float follow=SmoothStep(0,1,InverseLerp(-85,-22,b.Age))*(1-SmoothStep(0,1,InverseLerp(25,90,b.Age)));
             shell.Rotate(follow*Clamp(b.AimZ*.085f-1,-4,3),follow*Clamp(b.AimX*.14f,-5,5),follow*b.Side*1.2f);
             gaze=Lerp(gaze,Clamp(b.AimX*.04f,-1,1),follow);
+            // Lead the head with the pupils. The face points along -Z,
+            // so negative pitch dips the brow towards the arena floor.
+            gaze=Lerp(gaze,.94f-1.06f*Ease(95,121,reaction),scowl);
+            shell.Rotate(scowl*Lerp(6,-9,lookDown),scowl*Lerp(-12,-2,lookDown),scowl*Lerp(-6,3,lookDown));
             Morph(face,"Watch",gaze*76);
             Morph(face,"Feelers",95-rise*52+stare*18*Sin(time*1.3f)+38*snarl);
-            if(b.Winner==0)
+            if(b.FinaleAge>=0)
+            {
+                float t=b.FinaleAge-SharedBattle.DrainTicks;
+                float rear=Ease(-22,72,t);
+                death=Ease(78,244,t);
+                shell.position+=new Vector3(35*death,5*rear-288*death,82*death);
+                shell.Rotate(-13*rear+28*death,19*death,-8*rear+26*death);
+                Morph(face,"Blink",100*Ease(62,170,t));
+            }
+            else if(b.Winner==0)
             {
                 death=Clamp01(death+Time.unscaledDeltaTime*.34f);
                 shell.position-=Vector3.up*(death*death*140);
                 shell.Rotate(0,0,death*31);
                 Morph(face,"Blink",100);
             }
+            if(mantle)
+            {
+                // The hanging body remains in the distant ridge, never on
+                // a gameplay collider. The head turns independently.
+                mantle.SetPositionAndRotation(shell.position+new Vector3(14,27,38),
+                    Quaternion.Euler(-6+5*chin,22,-3+2*chin));
+                mantle.localScale=Vector3.one*(1.06f+.2f*fury);
+                Shader.SetGlobalVector("_HuntMass",new Vector4(130,185,339,2));
+                // Only the dark backing follows the silhouette. Cloud texture
+                // coordinates stay fixed while the shell rises and sinks.
+                var centre=shell.position;
+                Shader.SetGlobalVector("_HuntFace",new Vector4(centre.x,centre.y,centre.z,(1-death)*shell.localScale.x));
+            }
             carapace.SetFloat("_Altitude",shell.position.y);
             carapace.SetFloat("_Glow",rise+fury);
             carapace.SetMatrix("_FaceSpace",shell.worldToLocalMatrix);
-            float lids=b.Winner==0?100:100*Max(1-stare,.22f+.78f*blink);
+            float lids=b.Winner==0?100:b.FinaleAge>=0?100*Ease(99,151,b.FinaleAge-SharedBattle.DrainTicks):b.MutationCinematic?0:100*Max(1-stare,.22f+.78f*blink);
+            lids=Lerp(lids,12+26*lookDown+46*Surge(reaction,108,8),scowl);
             Morph(iris,"Flinch",lids);
             Morph(otherIris,"Flinch",lids);
             Morph(iris,"Focus",48+42*gaze);
             Morph(otherIris,"Focus",48-42*gaze);
             // Let the wet eyes catch the sunset just as the lids part.
-            float glint=b.Trial==0?Ease(-71,-16,clock)*(1-Ease(19,71,clock)):0;
+            float glint=b.Trial==0?Ease(-300,-255,clock)*(1-Ease(26,95,clock)):0;
             iris.sharedMaterial.SetFloat("_Glow",rise+fury+.58f*glint);
             iris.sharedMaterial.SetMatrix("_FaceSpace",shell.worldToLocalMatrix);
             iris.sharedMaterial.SetFloat("_Altitude",shell.position.y);
-            int residualTicks=RoundToInt(death*176);
+            int residualTicks=b.FinaleAge>=0?0:RoundToInt(death*176);
             foreach(var ruin in ruins)ruin.Fall(b,residualTicks);
             foreach(var prop in props)prop.Fall(b,residualTicks);
             TrialEffects();
@@ -775,12 +1096,12 @@ namespace ChudSelect.Frontend
             float age=b.Age;
             bool first=b.Strike==0;
             float damageAge=age;
-            fault.gameObject.SetActive((!b.Mutating && !first && damageAge>=0 && damageAge<100 && b.Winner<0));
+            fault.gameObject.SetActive((!b.Reacting && !b.Mutating && !first && damageAge>=0 && damageAge<100 && b.Winner<0));
             if(fault.gameObject.activeSelf){
                 float burst=SmoothStep(0,1,damageAge/8);
                 float decay=SmoothStep(0,1,InverseLerp(43,100,damageAge));
                 fault.position=p-Vector3.up*(decay*1.25f);
-                float size=(b.SweepAttack?.76f:1.19f)*(.29f+.71f*burst);
+                float size=(b.SweepAttack?.76f:b.SecondClaw?1.55f:1.25f)*(.29f+.71f*burst);
                 fault.localScale=new Vector3(size,burst*(1.2f-.45f*decay),size);
                 if(finishes.TryGetValue("FaultVotive",out var cracks))cracks.SetFloat("_Glow",.2f+4*Exp(-damageAge*.07f));
             }
@@ -788,22 +1109,43 @@ namespace ChudSelect.Frontend
             float reach=(1-Ease(0,first?48:27,release))*(1-death);
             float side=b.Side;
 
-            claw.gameObject.SetActive(reach>.001f && age>(first?-136:-79));
+            if(b.Trial!=0)claw.gameObject.SetActive(reach>.001f && age>(first?-136:-79));
             claw.localScale=first?new Vector3(1.94f,1.26f,1.59f):Vector3.one;
             float close=Stroke(p,age,first,side,release);
-            ichor.Recoil(b,5,claw);
+            if(!b.ClawInReach)ichor.Recoil(b,5,claw);
             if(jaw && jaw.sharedMesh.blendShapeCount>0)
                 jaw.SetBlendShapeWeight(0,close*reach);
             if(jaw && jaw.sharedMesh.blendShapeCount>1)jaw.SetBlendShapeWeight(1,first?100:0);
             if(jaw)jaw.sharedMaterial.SetFloat("_Glow",b.Claw.Flash*3+(!first ? 2.4f*(1-SmoothStep(0,1,InverseLerp(0,24,Abs(age)))):0));
-            if(muscle)Cardiac(age,release);
+            if(muscle && b.Mutating)MoltPose(b.MoltFrame,Ease(44,76,b.MoltFrame));
+            if(b.Trial==0)Articulate(age,first,reach);
+            if(muscle)Cardiac();
+            if(b.FinaleAge>=0)WithdrawHands();
+            else {lastJaw=claw.position;lastJawRotation=claw.rotation;}
             ichor.Molt(claw);
-            danger.enabled=b.Winner<0 && (age<0 && age>=-SharedBattle.LockLead || b.Exposed);
+            danger.enabled=!b.Reacting && b.Winner<0 && (age<0 && age>=-SharedBattle.LockLead || b.Exposed);
             danger.sharedMaterial.SetColor("_BaseColor",b.Exposed?new Color(1.48f,.82f,.12f):b.RollCue(b.Me)?new Color(1.9f,.64f,.19f):new Color(3,.12f,.015f));
-            inner.enabled=outer.enabled=false;
-            pulse.enabled=b.Backlash && !b.EvadedSlam(b.Me) && b.Winner<0;
+            outer.enabled=false;
+            inner.enabled=b.Trial==0 && b.Pattern==3 && age<0 && danger.enabled;
+            if(inner.enabled)
+            {
+                // Keep the true impact perimeter fixed as the thin ring
+                // contracts with the diving pincer.
+                float remaining=Clamp01(-age/SharedBattle.LockLead);
+                Circle(inner,p,b.SlamRadius*remaining);
+                inner.widthMultiplier=.075f;
+            }
+            bool charging=b.SecondClaw && b.Exposed && age>=60 && age<100;
+            pulse.enabled=(charging || b.Backlash && !b.EvadedSlam(b.Me)) && b.Winner<0;
+            pulse.sharedMaterial.SetColor("_BaseColor",charging || b.Rebound?new Color(3,.13f,.045f):new Color(1.6f,.48f,.045f));
+            if(charging){
+                float charge=InverseLerp(60,100,age);
+                Circle(pulse,new Vector3(p.x,0,p.z),Lerp(2.8f,.4f,charge));
+                pulse.widthMultiplier=.08f+.21f*charge;
+                jaw.sharedMaterial.SetFloat("_Glow",.4f+charge*charge*3);
+            }
             if(b.Backlash){
-                float advance=InverseLerp(9,SharedBattle.BacklashAt,age);
+                float advance=b.Rebound?InverseLerp(100,149,age):InverseLerp(9,SharedBattle.BacklashAt,age);
                 Circle(pulse,new Vector3(p.x,0,p.z),b.WaveRadius);
                 pulse.widthMultiplier=.17f+.075f*advance;
             }
@@ -820,11 +1162,20 @@ namespace ChudSelect.Frontend
                 Strip(danger,p-along*2,along*(length+2),across);
             }
             else if(danger.enabled)Circle(danger,p,b.SlamRadius);
-            goal.enabled=b.RelicTick>0 && b.BlessingTick==0 && b.Winner<0;
+            if(b.Trial==0 && b.Strike>0)
+            {
+                danger.enabled=b.Exposed && b.Winner<0;
+                danger.widthMultiplier=.058f;
+                inner.enabled=pulse.enabled=false;
+            }
+            if(b.FinaleAge>=0){ReturnAmulet(time);return;}
+            goal.enabled=b.Trial!=0 && b.RelicTick>0 && b.BlessingTick==0 && b.Winner<0 && !b.MutationCinematic;
             float shrine=b.WalkingFloor(0,17);
             if(goal.enabled)Circle(goal,new Vector3(0,shrine,17),3);
             if(relic)
             {
+                bool theft=b.Trial==0 && b.EnteringCourt && b.HuntTick< -350;
+                if(theft)return;
                 relic.gameObject.SetActive(goal.enabled);
                 relic.position=new Vector3(0,shrine+2+.25f*Sin(3*time),17);
                 relic.rotation=Quaternion.Euler(0,70*time,0);
@@ -935,8 +1286,16 @@ namespace ChudSelect.Frontend
                     // opposing trees, even when they frame a distant wind-up.
                     float along=(span.x*d.x+span.z*d.z)/length2;
                     float corridor=b.Trial==5?6:Min(4.5f,Max(bounds.extents.x,bounds.extents.z)+.85f);
-                    fade=b.HuntTick>=112 && bounds.max.y>closest.y-.35f
+                    fade=focus.w>0 && bounds.max.y>closest.y-.35f
                         ? (1-Ease(corridor,corridor+1.2f,r))*(1-Ease(.89f,1.13f,along)):0;
+                    // The cinematic lens faces the bell, not the hunter. Cut
+                    // away only the foreground maples in that narrow shot.
+                    if(b.MutationCinematic && b.MoltFrame>=44)
+                    {
+                        var seat=GroveSeat(pier.name);
+                        if(seat.x>6 && seat.z>=-10 && seat.z<13)
+                            fade=Max(fade,1-Ease(698,SharedBattle.MutationHandoff,b.MutationAge));
+                    }
                 }
                 if(fade<=0){if(pier.HasPropertyBlock())pier.SetPropertyBlock(null);continue;}
                 cutaway.SetFloat("_PierFade",fade);
@@ -945,11 +1304,11 @@ namespace ChudSelect.Frontend
         }
         readonly float arrivalField,arrivalNear;
         bool arriving=true;
-        public void Procession(Vector3 feet)
+        public void Procession(Vector3 feet,float blendTime,float dt)
         {
             forearm.Pose(claw,shell,b.Side,false,elbow);
             // Only materials owned by this encounter use the sightline cutout.
-            Vector4 focus=new Vector4(feet.x,feet.y+1.06f,feet.z,b.HuntTick>=112?(b.BridgeDown?2:1):0);
+            Vector4 focus=new Vector4(feet.x,feet.y+1.06f,feet.z,b.HuntTick>=112 && (!b.MutationCinematic || b.MutationAge<60 || b.MoltFrame>=110)?(b.BridgeDown?2:1):0);
             Shader.SetGlobalVector("_TitanSight",focus);
             float bounce=0;
             for(int i=b.Scars.Count-1;i>=0;i--)
@@ -966,40 +1325,47 @@ namespace ChudSelect.Frontend
             AnimateGrove();
             BrushLeaves();
             AnimateLeaves();
-            float t=b.HuntTick;
-            if(passage && passage.gameObject.activeSelf!=(b.Trial==0 && t<85))passage.gameObject.SetActive(b.Trial==0 && t<85);
-            if(b.Mutating){MoltView(b.MutationAge);return;}
-            if(t>=112){if(arriving){lens.fieldOfView=arrivalField;lens.nearClipPlane=arrivalNear;}arriving=false;return;}
-            if(b.Trial>0){TrialArrival(t,feet);return;}
-            lens.nearClipPlane=Lerp(.58f,arrivalNear,InverseLerp(-340,-260,t));
+            if(passage && passage.gameObject.activeSelf!=(b.Trial==0 && b.HuntTick<SharedBattle.RidgeShot))
+                passage.gameObject.SetActive(b.Trial==0 && b.HuntTick< -402);
+            bool retreat=b.Draining || b.Retreating;
+            if(!retreat && !b.Cinematic && b.HuntTick>=112){FinishShot(blendTime,dt);return;}
+
             var cam=lens.transform;
-            float open=SmoothStep(0,1,InverseLerp(-242,-145,t));
-            float skyward=Ease(-191,-66,t);
-            float returnToCourt=Ease(7,112,t);
-            lens.fieldOfView=Lerp(arrivalField,37f,skyward*(1-returnToCourt));
-            float summitLift=Ease(-121,-4,t);
-            // Each party member sees the approach from their lane. The host's
-            // clock anchors the crane, the rising brow and footfall.
-            var dolly=feet+new Vector3(-feet.x*.23f,2.2f+open*.32f,-6.2f+open*2);
-            // Crane above the right-hand tree line instead of looking through
-            // its crown. Keep the same sightline across all five start lanes.
-            dolly+=skyward*new Vector3(-2.3f-feet.x*.77f,5.8f,1.3f);
-            var summit=new Vector3(110,128+38*summitLift,339);
-            var gaze=Vector3.Slerp(new Vector3(.02f,-.092f+open*.14f,1).normalized,(summit-dolly).normalized,skyward);
-            cam.position=Vector3.Lerp(dolly,cam.position,returnToCourt);
-            cam.rotation=Quaternion.Slerp(Quaternion.LookRotation(gaze),cam.rotation,returnToCourt);
+            var orbitPosition=cam.position;
+            var orbitRotation=cam.rotation;
+            // Interpolate at regular playback speed between host snapshots.
+            float tick=retreat?b.FinaleAge:b.Reacting?b.ReactionAge:b.MutationCinematic?b.MutationAge:b.HuntTick;
+            if(!shotActive){shotClock=tick;trackedFeet=feet;shotActive=true;}
+            else shotClock=Clamp(shotClock+60*dt,tick-3,tick+3);
+            trackedFeet=Vector3.Lerp(trackedFeet,feet,1-Exp(-16*dt));
+            float t=shotClock;
+            if(retreat)RetreatView(t);
+            else if(b.Reacting)ReactionView(t);
+            else if(b.MutationCinematic)MoltView(t);
+            else if(b.Trial>0)TrialArrival(t,trackedFeet);
+            else Opening(t,orbitPosition,orbitRotation);
+            returnOffset=cam.position-orbitPosition;
+            returnTurn=cam.rotation*Quaternion.Inverse(orbitRotation);
+            returnField=lens.fieldOfView;
         }
         public void Dispose()
         {
+            Shader.SetGlobalFloat("_JadeLight",0);
+            Shader.SetGlobalVector("_HuntCloud",Vector4.zero);
+            Shader.SetGlobalVector("_HuntMass",Vector4.zero);
+            Shader.SetGlobalVector("_HuntFace",Vector4.zero);
             Shader.SetGlobalVector("_TitanSight",Vector4.zero);
             Shader.SetGlobalVector("_TitanBounce",Vector4.zero);
             TitanWeather.Reset(sun);
             Shader.SetGlobalInt("_GroveCount",0);
             DisposeLeaves();
+            DisposeBiomech();
             fracture?.Dispose();
             if(ground)ground.localScale=groundScale;
             foreach(var leg in legs)leg.Dispose();secondArm.Dispose();
             if(tissue)Destroy(tissue);
+            if(activeSkin.holes)Destroy(activeSkin.holes);
+            if(restSkin.holes)Destroy(restSkin.holes);
             forearm.Dispose();brood.Dispose();impact.Dispose();
             ichor.Dispose();
             if(sky)sky.material=priorSky;
@@ -1092,6 +1458,13 @@ namespace ChudSelect.Frontend
         {
             var b=battle;
             float x=w/2;
+            if(b.AmuletReady)
+            {
+                float metres=Vector2.Distance(new Vector2(b.Me.X,b.Me.Z),new Vector2(SharedBattle.AmuletX,SharedBattle.AmuletZ));
+                Box(x,18,414,38,Ink);
+                Caption(x,24,406,"Collect the amulet at the centre   •   "+CeilToInt(metres)+" m",Gold,17);
+                return;
+            }
             if(b.Trial!=0)JointGuide(w,h);
 
             if(b.Trial>0 && hunt!=null && b.HuntTick>=112 && b.Winner<0)
@@ -1100,19 +1473,22 @@ namespace ChudSelect.Frontend
                 Caption(x,54,482,hunt.StudyName,Gold,15);
                 Caption(x,75,482,hunt.StudyHint,Parchment,13);
             }
-            if(b.HuntTick<(b.Trial==0?205:112))
+            if(b.HuntTick<(b.Trial==0?SharedBattle.ScoutTick:112))
             {
                 hunt?.HitHud(w,h);
-                if(b.Trial==0 && b.HuntTick>0)Caption(x,45,570,"Watch the sky   •   Move through the hollows",Parchment,16);
+                if(b.Trial==0 && b.HuntTick>0)Caption(x,45,570,"Brood approaching   •   Watch the centre",Parchment,16);
                 return;
             }
             bool threatened=b.Strike>0 && b.Age<0 && b.Age>=-SharedBattle.LockLead && b.Danger(b.Me.X,b.Me.Z) && (!b.SweepAttack || Abs(b.Me.Deck+b.Me.Y-b.AimY)<=1.1f);
 
             bool hooked=b.HookVictim==b.Me.Id;
             bool hookWarning=b.HookAt>0 && b.HookAge>=-28 && b.HookAge<0;
-            bool crest=b.Backlash && !b.EvadedSlam(b.Me) && (!b.BridgeDown || (b.Me.Deck+b.Me.Y<=.82f &&
-                Vector2.Distance(new Vector2(b.Me.X,b.Me.Z),new Vector2(b.AimX,b.AimZ))+.22f>=b.WaveRadius));
-            bool combat=threatened || crest || hooked || hookWarning;
+            float distance=Vector2.Distance(new Vector2(b.Me.X,b.Me.Z),new Vector2(b.AimX,b.AimZ));
+            bool crest=b.Backlash && !b.EvadedSlam(b.Me) && !b.AboveCrest(b.Me) &&
+                (b.Rebound?distance+.22f>=b.WaveRadius && distance<=b.OuterRadius+.22f:
+                distance-.22f<=b.WaveRadius && distance>=b.InnerRadius-.22f);
+            bool reboundWarning=b.SecondClaw && b.Exposed && b.Age>=60 && b.Age<100;
+            bool combat=threatened || crest || hooked || hookWarning || reboundWarning;
             bool frenzy=b.FrenzyTick>0;
             Box(x,12,424,41,Brass);
             Box(x,13,422,39,HuntWine);
@@ -1124,21 +1500,25 @@ namespace ChudSelect.Frontend
                 else Jewel(end,32,18,Gold);
             }
             Caption(x,12,180,"C H U D D L E",Gold,18);
-            Caption(x-138,16,112,b.Trial==0?(b.SecondClaw?"II   Enraged":"I   First claw"):frenzy?"IV   Frenzy":b.RelicTick>0?"III   Broken shell":b.Strike==0?"I   Watcher":"II   Hunt",Gold,12);
-            Caption(x+144,16,96,b.Trial==0?CeilToInt(b.FleshHealth*100)+"%":CeilToInt(b.Claw.Hp)+" HP",Parchment,12);
-            float fill=380*(b.Trial==0?b.FleshHealth:Clamp01(b.Claw.Hp/b.Claw.MaxHp));
+            Caption(x-138,16,112,b.Trial==0?(b.BlueCellsVisible?"III   Relay":b.SecondClaw?(b.Side>0?"III   Red right":"III   Red left"):b.SecondGreen?"II   Left claw":"I   Right claw"):frenzy?"IV   Frenzy":b.RelicTick>0?"III   Broken shell":b.Strike==0?"I   Watcher":"II   Hunt",Gold,12);
+            float remainingHp=b.Trial!=0?Clamp01(b.Claw.Hp/b.Claw.MaxHp):b.BlueCellsVisible?
+                .5f*(b.CellHealth(0)+b.CellHealth(1)):Clamp01((b.ShellHealth-.125f)/.875f);
+            Caption(x+144,16,96,b.Trial==0?CeilToInt(remainingHp*100)+"%":CeilToInt(b.Claw.Hp)+" HP",Parchment,12);
+            float fill=380*remainingHp;
             Box(x,37,384,11,Ink);
             Box(x-190+fill/2,38,fill,8,frenzy?new Color32(239,95,28,255):new Color32(207,27,30,255));
             Box(x-190+fill/2,38,fill,2,frenzy?Gold:new Color(1,.41f,.32f));
             if(b.Trial==0)
             {
-                for(int plate=0;plate<SharedBattle.ShellSections;plate++)
+                Box(x,37,2,10,Gold);
+                int count=b.BlueCellsVisible?2:1;
+                for(int plate=0;plate<count;plate++)
                 {
-                    float width=378f/SharedBattle.ShellSections;
+                    float width=378f/count;
                     float left=x-189+plate*width;
-                    float remaining=b.PlateHealth(plate);
+                    float remaining=b.BlueCellsVisible?b.CellHealth(plate):remainingHp;
                     Box(left+width*.5f,48,width-2,4,new Color32(78,21,32,255));
-                    if(remaining>0)Box(left+width*remaining*.5f,48,(width-2)*remaining,4,Gold);
+                    if(remaining>0)Box(left+width*remaining*.5f,48,(width-2)*remaining,4,b.BlueCellsVisible?Color.cyan:Gold);
                 }
             }
             hunt?.HitHud(w,h);
@@ -1147,10 +1527,10 @@ namespace ChudSelect.Frontend
             bool hookThreat=hookWarning && b.HookMode!=1 && b.HookDanger(b.Me);
             bool hookNow=hookThreat && b.HookAge>=-SharedBattle.RollLead &&
                 b.CanRoll(b.Me);
-            if(!hooked && (hookNow || b.RollCue(b.Me)))
+            if(!hooked && (hookNow || b.RollCue(b.Me) && !b.Me.Evading && (b.Trial!=0 || threatened)))
             {
                 float t=Clamp01(-(hookNow?b.HookAge:b.Age)/(float)SharedBattle.RollLead);
-                float y=h*.4f-67;
+                float y=b.Trial==0?57:h*.4f-67;
                 Box(x,y,156,36,Color.Lerp(Gold,Parchment,Pow(t,6)));
                 Box(x+18,y+2,116,32,HuntWine);
                 Label(x-59,y+3,36,"F",HuntWine,21);
@@ -1158,12 +1538,22 @@ namespace ChudSelect.Frontend
                 Box(x,y+36,156*t,3,Parchment);
                 return;
             }
-            string goal=hooked?"SPACE    Break free":
+            bool pack=false;
+            if(b.Trial==0 && b.Strike==0)
+                foreach(var larva in b.Brood)if(larva.Hp>0){pack=true;break;}
+            string goal=b.Mutating?"Reposition   •   Overhead smash incoming":
+                hooked?"SPACE    Break free":
+                b.Trial==0 && b.Strike>0 && b.Age<0 && b.SweepAttack?(b.Age< -SharedBattle.LockLead?"Low sweep incoming":"Low sweep   •   Jump or sidestep"):
+                b.Trial==0 && b.Strike>0 && b.Age<0 && b.Pattern==3?(b.Age< -SharedBattle.LockLead?"Chuddle is lining up a dive":threatened?"Diving strike   •   Leave the circle":"Diving strike"):
                 threatened?(b.Me.Evading?"Rolling":b.Me.RollCooldown>0?"Sprint clear":b.SweepAttack?"Cross the sweep":"Leave the impact zone"):
                 hookWarning?(b.HookMode==1?"Jump the rake":b.HookMode==2?"Evade the grab":"Clear the crushing claw"):
+                reboundWarning?(b.AboveCrest(b.Me)?"Aftershock building   •   Stay high":"Aftershock building   •   Climb the claw"):
+                crest && b.Rebound?"Outward shock   •   Jump the crest":
                 crest?(b.CanRoll(b.Me)?"Jump or roll through the crest":"Jump the crest"):
-                b.Trial==0 && b.Exposed?(b.ShellOpen?"Cut exposed flesh or split another plate":"Break any plate along the claw")+"   •   "+CeilToInt((b.ExposureTicks-b.Age)/60f)+"s":
-                b.Trial==0 && b.Strike==0?"Clear the brood   •   Wait for the plunge":
+                b.Trial==0 && b.Strike>0 && b.SweepAttack && b.Age>=0?"Sweep passing   •   Prepare for the plunge":
+                b.BlueCellsVisible && b.Exposed?("Destroy the blue cell at the tip"):
+                b.Trial==0 && b.Exposed?(b.SecondClaw?"Crack the red shell":"Strip the green shell")+"   •   "+CeilToInt((b.ExposureTicks-b.Age)/60f)+"s":
+                b.Trial==0 && b.Strike==0?(pack?"Kill brood to charge venom":b.HuntTick<360?"Keep clear of the west tower":"Watch for the plunge"):
                 b.BridgeDown?(b.OnTine?"Push higher for a stronger hit":"Walk up the claw or strike its side"):
                 b.Me.Venom>0 && (b.Exposed || b.Age< -64)?"Venom ×"+b.Me.Venom+"   •   Strike Chuddle":
                 b.Exposed?"Strike the claw":b.Strike==0?"Avoid the tower":
@@ -1173,10 +1563,18 @@ namespace ChudSelect.Frontend
             {
                 float top=b.Trial>0?101:51;
                 RatHud.Stamp(0,x-206,top,412,31,Ink);
-                Caption(x,top+3,370,goal,combat?Gold:Parchment,15);
+                bool punish=b.Trial==0 && b.Exposed && !combat;
+                Color signal=punish?Gold:combat?new Color32(255,153,103,255):Parchment;
+                Caption(x,top+3,370,goal,signal,15);
+                if(b.Trial==0 && b.Strike>0 && !b.Mutating)
+                {
+                    float left=punish?1-b.Age/(float)b.ExposureTicks:
+                        b.Age<0 && b.Age>=-SharedBattle.LockLead?-b.Age/(float)SharedBattle.LockLead:0;
+                    if(left>0)Box(x,top+29,410*left,2,signal);
+                }
             }
-            if(b.RelicTick>0 && !combat)
-                Caption(x,78,500,b.BlessingTick>0?"Holy Crick    •    +35% party damage":"Touch the amulet at the rose window to heal and empower the party",Gold,13);
+            if(b.Trial!=0 && b.RelicTick>0 && !combat && !b.Mutating && !b.Exposed && b.Age>=0 && (!b.SweepAttack || b.Age>SharedBattle.BacklashAt))
+                Caption(x,78,500,b.BlessingTick>0?(b.Trial==0?"Holy Crick    •    +20% party damage":"Holy Crick    •    +35% party damage"):"Rose window   •   Amulet heals and empowers the party",Gold,13);
         }
     }
 }

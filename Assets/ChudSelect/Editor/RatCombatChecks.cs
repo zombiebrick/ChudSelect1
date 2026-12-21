@@ -90,7 +90,7 @@ namespace ChudSelect
             steer.Step(new RatCombat.InputFrame {Forward=Vector2.right,Cast=Skill.Chomp});
             Require(steer.BitePending==0 && steer.Hits==1 && steer.ChompTarget==1 &&
                 steer.Targets[0].Hp==1670 && steer.Targets[1].Hp==1614,"Q uses the crosshair on press");
-            Require(!steer.BeginRoll() && steer.Q>0,"roll cannot cancel a committed Q");
+            Require(steer.BeginRoll() && steer.Q>0,"roll exits Q recovery without refund");
             Tick(steer,10);
             Require(steer.Hits==1 && steer.Targets[0].Hp==1670 && steer.BeginRoll(),"no delayed bite and roll after recovery");
             steer.RollStep(Vector2.right,.5f);
@@ -121,7 +121,7 @@ namespace ChudSelect
             target.Position = rat.Position + Vector2.up * 2;
             Tick(rat, attack:true);
             Require(target.Burn == 3 && rat.LastDamage == 52, "lit sweep");
-            Require(Near(rat.Period,.295f/1.35f),"lit auto");
+            Require(Near(rat.Period,.25f/1.35f),"lit auto");
             rat.Cheese[0].Count=3;
             Tick(rat,cast:Skill.Chomp);
             Require(rat.LastDamage==353 && target.PoisonStacks==3,"lit chomp");

@@ -1,0 +1,5 @@
+Round 1 checks=1014 routes=15/15 timing=71/100 studies=49/50
+Round 2 checks=1014 routes=15/15 timing=71/100 studies=49/50
+Round 3 checks=1014 routes=15/15 timing=71/100 studies=49/50
+Round 4 checks=1014 routes=15/15 timing=71/100 studies=49/50
+Round 5 checks=1014 routes=15/15 timing=71/100 studies=49/50

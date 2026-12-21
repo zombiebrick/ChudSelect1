@@ -259,7 +259,7 @@ public class Illuminator
         }
         Marshal.Copy(b,0,d.Scan0,b.Length);m.UnlockBits(d);
     }
-    public static void Run(string root) {
+    public static void Run(string root,string only=null) {
         var path=Path.GetFullPath(Path.Combine(root,"../../Assets/ChudSelect/Frontend/Resources/Aram/Hud"));
         Directory.CreateDirectory(path);
         string[] palettes={
@@ -275,6 +275,7 @@ public class Illuminator
             int j=0;
             foreach(var line in palettes){
                 var p=line.Split(' ');
+                if(only!=null && p[0]!=only)continue;
                 var a=new Illuminator {hero=p[0],shade=C(p[1]),skin=C(p[2]),mid=C(p[3]),hi=C(p[4]),gem=C(p[5]),aura=C(p[6])};
                 using(var big=new Bitmap(2880,544))
                 using(var draft=Graphics.FromImage(big))
@@ -290,7 +291,7 @@ public class Illuminator
                     screen.DrawImage(dest,10,7+146*j++,720,136);
                 }
             }
-            sheet.Save(Path.Combine(root,"Preview.png"),ImageFormat.Png);
+            if(only==null)sheet.Save(Path.Combine(root,"Preview.png"),ImageFormat.Png);
         }
     }
 }

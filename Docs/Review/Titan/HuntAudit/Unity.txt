@@ -1,0 +1,427 @@
+2026-12-20 14:32:46Z   Offline simulation and project bindings
+PASS Map setup and ARAM bounds / rat / training
+PASS Map setup and ARAM bounds / rat / aram
+PASS Map setup and ARAM bounds / rat / titan
+PASS Map setup and ARAM bounds / burger / training
+PASS Map setup and ARAM bounds / burger / aram
+PASS Map setup and ARAM bounds / burger / titan
+PASS Map setup and ARAM bounds / pickle / training
+PASS Map setup and ARAM bounds / pickle / aram
+PASS Map setup and ARAM bounds / pickle / titan
+PASS Map setup and ARAM bounds / crab / training
+PASS Map setup and ARAM bounds / crab / aram
+PASS Map setup and ARAM bounds / crab / titan
+PASS Map setup and ARAM bounds / kaiser / training
+PASS Map setup and ARAM bounds / kaiser / aram
+PASS Map setup and ARAM bounds / kaiser / titan
+PASS Steer through the four second Titan entrance / rat / training
+PASS Steer through the four second Titan entrance / rat / aram
+PASS Steer through the four second Titan entrance / rat / titan
+PASS Steer through the four second Titan entrance / burger / training
+PASS Steer through the four second Titan entrance / burger / aram
+PASS Steer through the four second Titan entrance / burger / titan
+PASS Steer through the four second Titan entrance / pickle / training
+PASS Steer through the four second Titan entrance / pickle / aram
+PASS Steer through the four second Titan entrance / pickle / titan
+PASS Steer through the four second Titan entrance / crab / training
+PASS Steer through the four second Titan entrance / crab / aram
+PASS Steer through the four second Titan entrance / crab / titan
+PASS Steer through the four second Titan entrance / kaiser / training
+PASS Steer through the four second Titan entrance / kaiser / aram
+PASS Steer through the four second Titan entrance / kaiser / titan
+PASS Hunt retry requires a result / rat / training
+PASS Hunt retry requires a result / rat / aram
+PASS Hunt retry requires a result / rat / titan
+PASS Hunt retry requires a result / burger / training
+PASS Hunt retry requires a result / burger / aram
+PASS Hunt retry requires a result / burger / titan
+PASS Hunt retry requires a result / pickle / training
+PASS Hunt retry requires a result / pickle / aram
+PASS Hunt retry requires a result / pickle / titan
+PASS Hunt retry requires a result / crab / training
+PASS Hunt retry requires a result / crab / aram
+PASS Hunt retry requires a result / crab / titan
+PASS Hunt retry requires a result / kaiser / training
+PASS Hunt retry requires a result / kaiser / aram
+PASS Hunt retry requires a result / kaiser / titan
+PASS Q cast / rat / training
+PASS Q cast / rat / aram
+PASS Q cast / rat / titan
+PASS Q cast / burger / training
+PASS Q cast / burger / aram
+PASS Q cast / burger / titan
+PASS Q cast / pickle / training
+PASS Q cast / pickle / aram
+PASS Q cast / pickle / titan
+PASS Q cast / crab / training
+PASS Q cast / crab / aram
+PASS Q cast / crab / titan
+PASS Q cast / kaiser / training
+PASS Q cast / kaiser / aram
+PASS Q cast / kaiser / titan
+PASS Jump beside exposed claw / rat / training
+PASS Jump beside exposed claw / rat / aram
+PASS Jump beside exposed claw / rat / titan
+PASS Jump beside exposed claw / burger / training
+PASS Jump beside exposed claw / burger / aram
+PASS Jump beside exposed claw / burger / titan
+PASS Jump beside exposed claw / pickle / training
+PASS Jump beside exposed claw / pickle / aram
+PASS Jump beside exposed claw / pickle / titan
+PASS Jump beside exposed claw / crab / training
+PASS Jump beside exposed claw / crab / aram
+PASS Jump beside exposed claw / crab / titan
+PASS Jump beside exposed claw / kaiser / training
+PASS Jump beside exposed claw / kaiser / aram
+PASS Jump beside exposed claw / kaiser / titan
+PASS Choir ascent from crater / rat / training
+PASS Choir ascent from crater / rat / aram
+PASS Choir ascent from crater / rat / titan
+PASS Choir ascent from crater / burger / training
+PASS Choir ascent from crater / burger / aram
+PASS Choir ascent from crater / burger / titan
+PASS Choir ascent from crater / pickle / training
+PASS Choir ascent from crater / pickle / aram
+PASS Choir ascent from crater / pickle / titan
+PASS Choir ascent from crater / crab / training
+PASS Choir ascent from crater / crab / aram
+PASS Choir ascent from crater / crab / titan
+PASS Choir ascent from crater / kaiser / training
+PASS Choir ascent from crater / kaiser / aram
+PASS Choir ascent from crater / kaiser / titan
+PASS Roll through a slam / rat / training
+PASS Roll through a slam / rat / aram
+PASS Roll through a slam / rat / titan
+PASS Roll through a slam / burger / training
+PASS Roll through a slam / burger / aram
+PASS Roll through a slam / burger / titan
+PASS Roll through a slam / pickle / training
+PASS Roll through a slam / pickle / aram
+PASS Roll through a slam / pickle / titan
+PASS Roll through a slam / crab / training
+PASS Roll through a slam / crab / aram
+PASS Roll through a slam / crab / titan
+PASS Roll through a slam / kaiser / training
+PASS Roll through a slam / kaiser / aram
+PASS Roll through a slam / kaiser / titan
+PASS Ward traversal and debris / rat / training
+PASS Ward traversal and debris / rat / aram
+PASS Ward traversal and debris / rat / titan
+PASS Ward traversal and debris / burger / training
+PASS Ward traversal and debris / burger / aram
+PASS Ward traversal and debris / burger / titan
+PASS Ward traversal and debris / pickle / training
+PASS Ward traversal and debris / pickle / aram
+PASS Ward traversal and debris / pickle / titan
+PASS Ward traversal and debris / crab / training
+PASS Ward traversal and debris / crab / aram
+PASS Ward traversal and debris / crab / titan
+PASS Ward traversal and debris / kaiser / training
+PASS Ward traversal and debris / kaiser / aram
+PASS Ward traversal and debris / kaiser / titan
+PASS Climb keep and take a direct hit / rat / training
+PASS Climb keep and take a direct hit / rat / aram
+PASS Climb keep and take a direct hit / rat / titan
+PASS Climb keep and take a direct hit / burger / training
+PASS Climb keep and take a direct hit / burger / aram
+PASS Climb keep and take a direct hit / burger / titan
+PASS Climb keep and take a direct hit / pickle / training
+PASS Climb keep and take a direct hit / pickle / aram
+PASS Climb keep and take a direct hit / pickle / titan
+PASS Climb keep and take a direct hit / crab / training
+PASS Climb keep and take a direct hit / crab / aram
+PASS Climb keep and take a direct hit / crab / titan
+PASS Climb keep and take a direct hit / kaiser / training
+PASS Climb keep and take a direct hit / kaiser / aram
+PASS Climb keep and take a direct hit / kaiser / titan
+PASS Escalation and walk-on pincer / rat / training
+PASS Escalation and walk-on pincer / rat / aram
+PASS Escalation and walk-on pincer / rat / titan
+PASS Escalation and walk-on pincer / burger / training
+PASS Escalation and walk-on pincer / burger / aram
+PASS Escalation and walk-on pincer / burger / titan
+PASS Escalation and walk-on pincer / pickle / training
+PASS Escalation and walk-on pincer / pickle / aram
+PASS Escalation and walk-on pincer / pickle / titan
+PASS Escalation and walk-on pincer / crab / training
+PASS Escalation and walk-on pincer / crab / aram
+PASS Escalation and walk-on pincer / crab / titan
+PASS Escalation and walk-on pincer / kaiser / training
+PASS Escalation and walk-on pincer / kaiser / aram
+PASS Escalation and walk-on pincer / kaiser / titan
+PASS Melee requires vertical contact with the pincer / rat / training
+PASS Melee requires vertical contact with the pincer / rat / aram
+PASS Melee requires vertical contact with the pincer / rat / titan
+PASS Melee requires vertical contact with the pincer / burger / training
+PASS Melee requires vertical contact with the pincer / burger / aram
+PASS Melee requires vertical contact with the pincer / burger / titan
+PASS Melee requires vertical contact with the pincer / pickle / training
+PASS Melee requires vertical contact with the pincer / pickle / aram
+PASS Melee requires vertical contact with the pincer / pickle / titan
+PASS Melee requires vertical contact with the pincer / crab / training
+PASS Melee requires vertical contact with the pincer / crab / aram
+PASS Melee requires vertical contact with the pincer / crab / titan
+PASS Melee requires vertical contact with the pincer / kaiser / training
+PASS Melee requires vertical contact with the pincer / kaiser / aram
+PASS Melee requires vertical contact with the pincer / kaiser / titan
+PASS Primary strike along the extended pincer / rat / training
+PASS Primary strike along the extended pincer / rat / aram
+PASS Primary strike along the extended pincer / rat / titan
+PASS Primary strike along the extended pincer / burger / training
+PASS Primary strike along the extended pincer / burger / aram
+PASS Primary strike along the extended pincer / burger / titan
+PASS Primary strike along the extended pincer / pickle / training
+PASS Primary strike along the extended pincer / pickle / aram
+PASS Primary strike along the extended pincer / pickle / titan
+PASS Primary strike along the extended pincer / crab / training
+PASS Primary strike along the extended pincer / crab / aram
+PASS Primary strike along the extended pincer / crab / titan
+PASS Primary strike along the extended pincer / kaiser / training
+PASS Primary strike along the extended pincer / kaiser / aram
+PASS Primary strike along the extended pincer / kaiser / titan
+PASS Hillside, drainage and impact / rat / training
+PASS Hillside, drainage and impact / rat / aram
+PASS Hillside, drainage and impact / rat / titan
+PASS Hillside, drainage and impact / burger / training
+PASS Hillside, drainage and impact / burger / aram
+PASS Hillside, drainage and impact / burger / titan
+PASS Hillside, drainage and impact / pickle / training
+PASS Hillside, drainage and impact / pickle / aram
+PASS Hillside, drainage and impact / pickle / titan
+PASS Hillside, drainage and impact / crab / training
+PASS Hillside, drainage and impact / crab / aram
+PASS Hillside, drainage and impact / crab / titan
+PASS Hillside, drainage and impact / kaiser / training
+PASS Hillside, drainage and impact / kaiser / aram
+PASS Hillside, drainage and impact / kaiser / titan
+PASS Hatch, evade, roll past bite / rat / training
+PASS Hatch, evade, roll past bite / rat / aram
+PASS Hatch, evade, roll past bite / rat / titan
+PASS Hatch, evade, roll past bite / burger / training
+PASS Hatch, evade, roll past bite / burger / aram
+PASS Hatch, evade, roll past bite / burger / titan
+PASS Hatch, evade, roll past bite / pickle / training
+PASS Hatch, evade, roll past bite / pickle / aram
+PASS Hatch, evade, roll past bite / pickle / titan
+PASS Hatch, evade, roll past bite / crab / training
+PASS Hatch, evade, roll past bite / crab / aram
+PASS Hatch, evade, roll past bite / crab / titan
+PASS Hatch, evade, roll past bite / kaiser / training
+PASS Hatch, evade, roll past bite / kaiser / aram
+PASS Hatch, evade, roll past bite / kaiser / titan
+PASS Independent plates, flesh and mutation / rat / training
+PASS Independent plates, flesh and mutation / rat / aram
+PASS Independent plates, flesh and mutation / rat / titan
+PASS Independent plates, flesh and mutation / burger / training
+PASS Independent plates, flesh and mutation / burger / aram
+PASS Independent plates, flesh and mutation / burger / titan
+PASS Independent plates, flesh and mutation / pickle / training
+PASS Independent plates, flesh and mutation / pickle / aram
+PASS Independent plates, flesh and mutation / pickle / titan
+PASS Independent plates, flesh and mutation / crab / training
+PASS Independent plates, flesh and mutation / crab / aram
+PASS Independent plates, flesh and mutation / crab / titan
+PASS Independent plates, flesh and mutation / kaiser / training
+PASS Independent plates, flesh and mutation / kaiser / aram
+PASS Independent plates, flesh and mutation / kaiser / titan
+PASS Stone pier blocks a roll but leaves the underpass open / rat / training
+PASS Stone pier blocks a roll but leaves the underpass open / rat / aram
+PASS Stone pier blocks a roll but leaves the underpass open / rat / titan
+PASS Stone pier blocks a roll but leaves the underpass open / burger / training
+PASS Stone pier blocks a roll but leaves the underpass open / burger / aram
+PASS Stone pier blocks a roll but leaves the underpass open / burger / titan
+PASS Stone pier blocks a roll but leaves the underpass open / pickle / training
+PASS Stone pier blocks a roll but leaves the underpass open / pickle / aram
+PASS Stone pier blocks a roll but leaves the underpass open / pickle / titan
+PASS Stone pier blocks a roll but leaves the underpass open / crab / training
+PASS Stone pier blocks a roll but leaves the underpass open / crab / aram
+PASS Stone pier blocks a roll but leaves the underpass open / crab / titan
+PASS Stone pier blocks a roll but leaves the underpass open / kaiser / training
+PASS Stone pier blocks a roll but leaves the underpass open / kaiser / aram
+PASS Stone pier blocks a roll but leaves the underpass open / kaiser / titan
+PASS Wall approach requires a deliberate jump / rat / training
+PASS Wall approach requires a deliberate jump / rat / aram
+PASS Wall approach requires a deliberate jump / rat / titan
+PASS Wall approach requires a deliberate jump / burger / training
+PASS Wall approach requires a deliberate jump / burger / aram
+PASS Wall approach requires a deliberate jump / burger / titan
+PASS Wall approach requires a deliberate jump / pickle / training
+PASS Wall approach requires a deliberate jump / pickle / aram
+PASS Wall approach requires a deliberate jump / pickle / titan
+PASS Wall approach requires a deliberate jump / crab / training
+PASS Wall approach requires a deliberate jump / crab / aram
+PASS Wall approach requires a deliberate jump / crab / titan
+PASS Wall approach requires a deliberate jump / kaiser / training
+PASS Wall approach requires a deliberate jump / kaiser / aram
+PASS Wall approach requires a deliberate jump / kaiser / titan
+PASS Slide around intact bell towers and escape overlap / rat / training
+PASS Slide around intact bell towers and escape overlap / rat / aram
+PASS Slide around intact bell towers and escape overlap / rat / titan
+PASS Slide around intact bell towers and escape overlap / burger / training
+PASS Slide around intact bell towers and escape overlap / burger / aram
+PASS Slide around intact bell towers and escape overlap / burger / titan
+PASS Slide around intact bell towers and escape overlap / pickle / training
+PASS Slide around intact bell towers and escape overlap / pickle / aram
+PASS Slide around intact bell towers and escape overlap / pickle / titan
+PASS Slide around intact bell towers and escape overlap / crab / training
+PASS Slide around intact bell towers and escape overlap / crab / aram
+PASS Slide around intact bell towers and escape overlap / crab / titan
+PASS Slide around intact bell towers and escape overlap / kaiser / training
+PASS Slide around intact bell towers and escape overlap / kaiser / aram
+PASS Slide around intact bell towers and escape overlap / kaiser / titan
+PASS Walk both hollows without losing heading or life / rat / training
+PASS Walk both hollows without losing heading or life / rat / aram
+PASS Walk both hollows without losing heading or life / rat / titan
+PASS Walk both hollows without losing heading or life / burger / training
+PASS Walk both hollows without losing heading or life / burger / aram
+PASS Walk both hollows without losing heading or life / burger / titan
+PASS Walk both hollows without losing heading or life / pickle / training
+PASS Walk both hollows without losing heading or life / pickle / aram
+PASS Walk both hollows without losing heading or life / pickle / titan
+PASS Walk both hollows without losing heading or life / crab / training
+PASS Walk both hollows without losing heading or life / crab / aram
+PASS Walk both hollows without losing heading or life / crab / titan
+PASS Walk both hollows without losing heading or life / kaiser / training
+PASS Walk both hollows without losing heading or life / kaiser / aram
+PASS Walk both hollows without losing heading or life / kaiser / titan
+PASS Ground attacks require contact / rat / training
+PASS Ground attacks require contact / rat / aram
+PASS Ground attacks require contact / rat / titan
+PASS Ground attacks require contact / burger / training
+PASS Ground attacks require contact / burger / aram
+PASS Ground attacks require contact / burger / titan
+PASS Ground attacks require contact / pickle / training
+PASS Ground attacks require contact / pickle / aram
+PASS Ground attacks require contact / pickle / titan
+PASS Ground attacks require contact / crab / training
+PASS Ground attacks require contact / crab / aram
+PASS Ground attacks require contact / crab / titan
+PASS Ground attacks require contact / kaiser / training
+PASS Ground attacks require contact / kaiser / aram
+PASS Ground attacks require contact / kaiser / titan
+PASS Uncaught claw shockwave / rat / training
+PASS Uncaught claw shockwave / rat / aram
+PASS Uncaught claw shockwave / rat / titan
+PASS Uncaught claw shockwave / burger / training
+PASS Uncaught claw shockwave / burger / aram
+PASS Uncaught claw shockwave / burger / titan
+PASS Uncaught claw shockwave / pickle / training
+PASS Uncaught claw shockwave / pickle / aram
+PASS Uncaught claw shockwave / pickle / titan
+PASS Uncaught claw shockwave / crab / training
+PASS Uncaught claw shockwave / crab / aram
+PASS Uncaught claw shockwave / crab / titan
+PASS Uncaught claw shockwave / kaiser / training
+PASS Uncaught claw shockwave / kaiser / aram
+PASS Uncaught claw shockwave / kaiser / titan
+PASS Health and crosshair clearance / rat / training
+PASS Health and crosshair clearance / rat / aram
+PASS Health and crosshair clearance / rat / titan
+PASS Health and crosshair clearance / burger / training
+PASS Health and crosshair clearance / burger / aram
+PASS Health and crosshair clearance / burger / titan
+PASS Health and crosshair clearance / pickle / training
+PASS Health and crosshair clearance / pickle / aram
+PASS Health and crosshair clearance / pickle / titan
+PASS Health and crosshair clearance / crab / training
+PASS Health and crosshair clearance / crab / aram
+PASS Health and crosshair clearance / crab / titan
+PASS Health and crosshair clearance / kaiser / training
+PASS Health and crosshair clearance / kaiser / aram
+PASS Health and crosshair clearance / kaiser / titan
+PASS Forward travel holds camera bearing / rat / training
+PASS Forward travel holds camera bearing / rat / aram
+PASS Forward travel holds camera bearing / rat / titan
+PASS Forward travel holds camera bearing / burger / training
+PASS Forward travel holds camera bearing / burger / aram
+PASS Forward travel holds camera bearing / burger / titan
+PASS Forward travel holds camera bearing / pickle / training
+PASS Forward travel holds camera bearing / pickle / aram
+PASS Forward travel holds camera bearing / pickle / titan
+PASS Forward travel holds camera bearing / crab / training
+PASS Forward travel holds camera bearing / crab / aram
+PASS Forward travel holds camera bearing / crab / titan
+PASS Forward travel holds camera bearing / kaiser / training
+PASS Forward travel holds camera bearing / kaiser / aram
+PASS Forward travel holds camera bearing / kaiser / titan
+PASS Move, roll, jump, land / rat / training
+PASS Move, roll, jump, land / rat / aram
+PASS Move, roll, jump, land / rat / titan
+PASS Move, roll, jump, land / burger / training
+PASS Move, roll, jump, land / burger / aram
+PASS Move, roll, jump, land / burger / titan
+PASS Move, roll, jump, land / pickle / training
+PASS Move, roll, jump, land / pickle / aram
+PASS Move, roll, jump, land / pickle / titan
+PASS Move, roll, jump, land / crab / training
+PASS Move, roll, jump, land / crab / aram
+PASS Move, roll, jump, land / crab / titan
+PASS Move, roll, jump, land / kaiser / training
+PASS Move, roll, jump, land / kaiser / aram
+PASS Move, roll, jump, land / kaiser / titan
+PASS Roll into run and sprint / rat / training
+PASS Roll into run and sprint / rat / aram
+PASS Roll into run and sprint / rat / titan
+PASS Roll into run and sprint / burger / training
+PASS Roll into run and sprint / burger / aram
+PASS Roll into run and sprint / burger / titan
+PASS Roll into run and sprint / pickle / training
+PASS Roll into run and sprint / pickle / aram
+PASS Roll into run and sprint / pickle / titan
+PASS Roll into run and sprint / crab / training
+PASS Roll into run and sprint / crab / aram
+PASS Roll into run and sprint / crab / titan
+PASS Roll into run and sprint / kaiser / training
+PASS Roll into run and sprint / kaiser / aram
+PASS Roll into run and sprint / kaiser / titan
+PASS Chomp, C, E, Rush / rat / training
+PASS Chomp, C, E, Rush / rat / aram
+PASS Chomp, C, E, Rush / rat / titan
+PASS saved Daniel RatTraining / StageDaniel FBX GUID, 9 clip references and 11 coat slots
+PASS Gallery slots and mode descriptions
+PASS Daniel imported stage bindings
+PASS Daniel gallery pose inputs
+PASS Shared champion HUD layout
+PASS Daniel cigarette HUD and close-up
+PASS Checklist assets and HUD / rat
+PASS Checklist assets and HUD / burger
+PASS Checklist assets and HUD / pickle
+PASS Checklist assets and HUD / crab
+PASS Checklist assets and HUD / kaiser
+PASS Frontend entry scene
+REVIEW Saved Build Settings do not start RatTraining. Use Build Windows frontend.
+PASS Shoulder and sprint cameras track forward input
+PASS Shared elevation follow, landing and relocation
+PASS Maple cutout
+PASS Maple shader
+PASS Claw muscle atlas
+PASS Claw material
+PASS Brood face paint
+PASS Stage resource / Hall
+PASS Stage resource / SkyIsles
+PASS Stage resource / Kacper/titan
+PASS Stage resource / Titan/Reach
+PASS Map model / Aram/Parish
+PASS Map model / Titan/Abbey
+PASS Map model / Titan/Escarpment
+PASS Map model / Titan/Caldera
+PASS Map model / Titan/Bell
+PASS Map model / Titan/City
+PASS Map model / Titan/Shell
+PASS Map model / Titan/Claw
+PASS Map model / Titan/Relic
+PASS Map model / Titan/Splinters
+PASS Map model / Titan/Hatchling
+PASS Map model / Titan/Oculus
+PASS Map model / Titan/Precinct
+PASS Map model / Titan/Fault
+PASS Map model / Titan/Basin
+PASS Map model / Titan/Keep
+PASS Map model / Titan/Ward
+PASS Map model / Titan/Keystone
+PASS Map model / Titan/Talon
+PASS Map model / Titan/Autumn
+PASS Map model / Titan/CastlePassage
+PASS Map model / Titan/Fragments
+
+Separate evidence required for changed inputs, HUD, animation, audio, camera, guest replication and builds. See Docs/Tools/ChangeReview.md.

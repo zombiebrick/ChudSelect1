@@ -24,19 +24,31 @@
       "Knee1": "Hip1",
       "Foot1": "Knee1"
     },
+    "BenEverydayForms": [
+      "Feast",
+      "Hungry",
+      "Inhale",
+      "Stuffed"
+    ],
     "BenEveryday": {
-      "vertices": 90421,
-      "blended": 5934,
-      "error": 3.417517291381955e-08,
+      "vertices": 64419,
+      "blended": 6006,
+      "error": 3.934837877750397e-08,
       "slots": [
         "Twill",
         "BenPaint",
         "BenFaceSkin"
       ]
     },
+    "BenGliderForms": [
+      "Feast",
+      "Hungry",
+      "Inhale",
+      "Stuffed"
+    ],
     "BenGlider": {
-      "vertices": 25324,
-      "blended": 3515,
+      "vertices": 29654,
+      "blended": 3583,
       "error": 4.470348358154297e-08,
       "slots": [
         "Twill",
@@ -44,6 +56,41 @@
         "BenFaceSkin"
       ]
     },
+    "actions": [
+      "Alarm",
+      "BrakeBack",
+      "BrakeForward",
+      "BrakeLeft",
+      "BrakeRight",
+      "Chud",
+      "Eat",
+      "Fall",
+      "Fire",
+      "GliderIdle",
+      "Idle",
+      "Jump",
+      "Land",
+      "Launch",
+      "Low",
+      "LowBack",
+      "LowLeft",
+      "LowRight",
+      "Pull",
+      "Sixth",
+      "Skate",
+      "SkateBack",
+      "SkateLeft",
+      "SkateRight",
+      "Sprint",
+      "SprintBack",
+      "SprintLeft",
+      "SprintRight",
+      "Toss",
+      "Walk",
+      "WalkBack",
+      "WalkLeft",
+      "WalkRight"
+    ],
     "loops": {
       "BEN_Idle": {
         "start": 1,
@@ -86,19 +133,31 @@
       "Knee1": "Hip1",
       "Foot1": "Knee1"
     },
+    "BenEverydayForms": [
+      "Feast",
+      "Hungry",
+      "Inhale",
+      "Stuffed"
+    ],
     "BenEveryday": {
-      "vertices": 90421,
-      "blended": 5934,
-      "error": 3.417517291381955e-08,
+      "vertices": 64419,
+      "blended": 6006,
+      "error": 3.934837877750397e-08,
       "slots": [
         "Twill",
         "BenPaint",
         "BenFaceSkin"
       ]
     },
+    "BenGliderForms": [
+      "Feast",
+      "Hungry",
+      "Inhale",
+      "Stuffed"
+    ],
     "BenGlider": {
-      "vertices": 25324,
-      "blended": 3515,
+      "vertices": 29654,
+      "blended": 3583,
       "error": 4.470348358154297e-08,
       "slots": [
         "Twill",
@@ -106,6 +165,41 @@
         "BenFaceSkin"
       ]
     },
+    "actions": [
+      "Alarm",
+      "BrakeBack",
+      "BrakeForward",
+      "BrakeLeft",
+      "BrakeRight",
+      "Chud",
+      "Eat",
+      "Fall",
+      "Fire",
+      "GliderIdle",
+      "Idle",
+      "Jump",
+      "Land",
+      "Launch",
+      "Low",
+      "LowBack",
+      "LowLeft",
+      "LowRight",
+      "Pull",
+      "Sixth",
+      "Skate",
+      "SkateBack",
+      "SkateLeft",
+      "SkateRight",
+      "Sprint",
+      "SprintBack",
+      "SprintLeft",
+      "SprintRight",
+      "Toss",
+      "Walk",
+      "WalkBack",
+      "WalkLeft",
+      "WalkRight"
+    ],
     "loops": {
       "BEN_Idle": {
         "start": 1,
@@ -138,37 +232,37 @@
     },
     "toss": {
       "BenEveryday": {
-        "moving": 3531,
-        "p99Stretch": 1.0000015497207642,
-        "maxStretch": 1.8024197816848755
+        "moving": 6962,
+        "p99Stretch": 1.0097711086273193,
+        "maxStretch": 11.916650772094727
       },
       "BenGlider": {
-        "moving": 3531,
-        "p99Stretch": 1.0045026540756226,
-        "maxStretch": 1.8024197816848755
+        "moving": 6946,
+        "p99Stretch": 1.0413299798965454,
+        "maxStretch": 9.74105453491211
       }
     },
     "stride": {
       "BenEveryday": {
-        "moving": 3930,
-        "p99Stretch": 1.0000005960464478,
-        "maxStretch": 1.7323386669158936
+        "moving": 3898,
+        "p99Stretch": 1.0000029802322388,
+        "maxStretch": 5.212094306945801
       },
       "BenGlider": {
-        "moving": 4368,
-        "p99Stretch": 1.109095573425293,
-        "maxStretch": 1.7323386669158936
+        "moving": 4348,
+        "p99Stretch": 1.137923002243042,
+        "maxStretch": 4.481646537780762
       }
     },
     "crouch": {
       "BenEveryday": {
-        "moving": 90052,
-        "p99Stretch": 1.0000455379486084,
+        "moving": 64050,
+        "p99Stretch": 1.0000563859939575,
         "maxStretch": 1.9082906246185303
       },
       "BenGlider": {
-        "moving": 25169,
-        "p99Stretch": 1.0853071212768555,
+        "moving": 29499,
+        "p99Stretch": 1.0881435871124268,
         "maxStretch": 2.2779040336608887
       }
     }

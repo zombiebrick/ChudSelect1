@@ -7,12 +7,22 @@ d=Path(__file__).parent
 b.ops.wm.read_factory_settings(use_empty=True)
 b.context.preferences.filepaths.save_version=0
 s=b.context.scene
+red='cinder' in sys.argv
+model='Cinder' if red else 'Hatchling'
+build=d.parents[2]/'Build'/('Cinder' if red else 'Brood')
+build.mkdir(exist_ok=True,parents=True)
+s.cycles.samples=8
 verts=[];colors=[];faces=[];tags=[]
 jade=(.027,.236,.181,1)
 edge=(.168,.49,.223,1)
 ink=(.009,.041,.052,1)
 fire=(1,.85,.032,0)
 amber=(.6,.31,.033,1)
+if red:
+    jade=(.87,.039,.012,1)
+    edge=(1,.275,.022,1)
+    ink=(.112,.009,.017,1)
+    fire=(1,.381,.047,.69)
 def strip(rows,n=14,tag=''):
     start=len(verts)
     for j,(x,y,z,w,h,c) in enumerate(rows):
@@ -24,6 +34,8 @@ def strip(rows,n=14,tag=''):
             if j:faces.append((a,k,k-n,a-n))
     faces.extend([tuple(range(start,start+n)),tuple(reversed(range(len(verts)-n,len(verts))))])
 def rod(points,tag='',n=9):
+    if red and tag in ('left','right'):n=6
+    if tag in ('crown','sabre','fan'):n=6
     # Parallel transport the ring axes past the knee.
     base=len(verts)
     strip([(x,y,z,r,r,c) for x,y,z,r,c in points],n,tag)
@@ -102,6 +114,35 @@ for sign in (-1,1):
     for j in range(4):
         t=.245-j*.194;u=.245-j*.179
         side([(.144,t,.315,.053,ink),(.33,t+u*.34,.295,.067,ink),(.449,t+u*.63,.357,.068,jade),(.514,t+u*.81,.457,.044,ink),(.545,t+u*.91,.48,.052,edge),(.596,t+u,.461,.067,jade),(.65,t+u*1.05,.372,.06,jade),(.708,t+u*1.09,.216,.036,ink),(.719,t+u*1.14,.106,.019,amber),(.748,t+u*1.23,.007,.005,ink)],'left' if sign*(-1)**j>0 else 'right')
+    if red:
+        # Split volcanic crown, scimitar tusks and overlapping shoulder flanges.
+        side([(.20,.11,.584,.125,ink),(.28,.074,.724,.114,jade),(.36,-.03,.841,.093,edge),(.40,-.154,1.02,.058,jade),(.401,-.219,1.18,.023,amber),(.37,-.27,1.303,.003,fire)],'crown')
+        side([(.23,.234,.357,.11,ink),(.391,.426,.325,.089,jade),(.427,.58,.354,.076,edge),(.389,.71,.425,.046,amber),(.31,.761,.51,.002,fire)],'sabre')
+        for j in range(3):
+            y=.046-.206*j
+            side([(.26-.04*j,y,.521,.108,ink),(.377-.04*j,y-.07,.565,.11,jade),(.463-.04*j,y-.19,.648,.069,edge),(.541-.04*j,y-.292,.715,.003,amber)],'fan')
+# Relief on the bridge, cheek pads and front of a large squared jaw.
+for i in range(head,center+1):
+    x,y,z=verts[i]
+    relief=max(0,min(1,(y-.42)/.17))
+    nose=.089*exp(-(x/.056)**2-((z-.443)/.083)**2)
+    cheek=.02*exp(-((abs(x)-.18)/.122)**2-((z-.436)/.065)**2)
+    verts[i]=(x,y+relief*(nose+cheek),z)
+# Spectacles are dark polished chitin following the cheeks. Join them to the
+# skull tag for the bite deformation. All the fittings share the same mesh.
+brass=(.35,.45,.067,1)
+frame=(.005,.014,.018,1)
+for sign in (-1,1):
+    lens=[(.042,.648,.506),(.055,.646,.492),(.212,.578,.488),
+          (.235,.563,.496),(.244,.543,.571),(.227,.561,.586),
+          (.057,.626,.584),(.043,.636,.575),(.042,.648,.506)]
+    rod([(x*sign,y,z,.011,frame) for x,y,z in lens],'skull',7)
+    rod([(sign*x,y,z,w,c) for x,y,z,w,c in [
+        (.233,.556,.562,.013,frame),(.291,.494,.557,.015,frame),(.356,.395,.545,.018,brass),
+        (.374,.264,.542,.011,frame)]],'skull',6)
+    rod([(sign*.30,.446,.352,.039,ink),(sign*.30,.486,.352,.047,brass),
+         (sign*.30,.517,.352,.029,brass),(sign*.30,.529,.352,.006,edge)],'skull',9)
+rod([(-.045,.634,.563,.011,frame),(0,.665,.573,.012,frame),(.045,.634,.563,.011,frame)],'skull',7)
 m=b.data.meshes.new('Chitin')
 m.from_pydata(verts,[],faces);assert not m.validate()
 bm=bmesh.new();bm.from_mesh(m)
@@ -119,7 +160,9 @@ for v in bm.verts:
         pieces[q.index]=v.index
         pending.extend(e.other_vert(q) for e in q.link_edges)
 bmesh.ops.recalc_face_normals(bm,faces=list(bm.faces));bm.to_mesh(m);bm.free()
-uv=m.uv_layers.new(name='Face')
+uv=m.uv_layers.new(name='Face',do_init=False)
+# Unpainted fittings must never receive Blender's default square UVs.
+for corner in uv.data:corner.uv=(0,0)
 for poly in m.polygons:
     if poly.material_index:
         poly.material_index=0
@@ -131,20 +174,23 @@ for poly in m.polygons:
         i=loop.vertex_index
         x,y,z=verts[i]
         if maskPoly:
-            uv.data[loop.index].uv=(max(.001,min(.999,.5-x/.738)),max(.001,min(.999,.5+(z-.439-.058*(y-.2))/.614)))
-        elif i<head or tags[i] in ('left','right'):
-            # Reuse only the textured forehead for each scute and knee.
-            u=.5+x*.87 if i<head else .5+.33*sin(18*x+4*y)
-            v=.853+.086*sin(15*y+5*z) if i<head else .978-.14*min(1,z*2)
+            # Rectify the larger lens of the actual three-quarter portrait
+            # onto both sides so the bite line lands on the painted lips.
+            px=514-abs(x)*395
+            py=338-(z-.539)*590
+            uv.data[loop.index].uv=(px/712,1-py/710)
+        elif not red and (i<head or tags[i] in ('left','right')):
+            u=.335+.097*sin(6*x+4*y)
+            v=.574+.046*sin(10*y+5*z)
             uv.data[loop.index].uv=(u,v)
 col=m.color_attributes.new(name='Color',type='FLOAT_COLOR',domain='POINT')
 for i,v in enumerate(colors):col.data[i].color=v
-o=b.data.objects.new('Hatchling',m)
+o=b.data.objects.new(model,m)
 s.collection.objects.link(o)
 mat=b.data.materials.new('Chitin');mat.use_nodes=True
 tree=mat.node_tree
 tree.links.new(tree.nodes.new('ShaderNodeVertexColor').outputs[0],tree.nodes.get('Principled BSDF').inputs[0])
-paint=d.parents[3]/'Assets/ChudSelect/Resources/Titan/BroodFace.png'
+paint=d.parents[3]/'Assets/ChudSelect/Resources/Titan/ChuddlePortrait.png'
 if paint.exists():
     tex=tree.nodes.new('ShaderNodeTexImage')
     tex.image=b.data.images.load(str(paint))
@@ -194,25 +240,56 @@ for name in ('Roll','Twist','Left','Right','Gape','Breath','Coil','Strike','Flin
         if name=='Emerge':
             p.co.x*=.59
             p.co.z*=1.24
+        if red and t in ('sabre','fan','crown'):
+            side=1 if x>0 else -1
+            w=max(0,min(1,(y-.234)*2 if t=='sabre' else (z-.5)*1.8))
+            if name=='Gape' and t=='sabre':p.co+=V((side*.154,-.043,-.17))*w
+            if name=='Strike' and t=='sabre':p.co+=V((-side*.174,.254,.034))*w
+            if name=='Coil':p.co+=V((side*.093,-.07,.054))*w
+            if name=='Strike' and t=='crown':p.co+=V((0,.245,-.07))*w
+            if name=='Breath' and t=='fan':p.co.x+=side*.068*w
         if name=='Burst':
             a=pieces[idx]*1.717
             p.co+=V((1.43*cos(a),1.43*sin(a),.15+.76*sin(5*a)))
 b.context.view_layer.objects.active=o;o.select_set(True);b.context.view_layer.update()
 print('coords',max(verts),max(v.co.x for v in m.vertices),[(k.name,k.value,max(p.co.x for p in k.data)) for k in m.shape_keys.key_blocks]);data=dict(verts=len(verts),tris=len(m.loop_triangles),keys=m.shape_keys.key_blocks.keys(),dims=list(o.dimensions))
-(d/'audit.json').write_text(json.dumps(data,indent=2),newline="\n");print(data)
+(d/('Cinder.json' if red else 'audit.json')).write_text(json.dumps(data,indent=2),newline="\n");print(data)
 assert data['tris']<5000 and 1.4<data['dims'][0]<1.6
 if 'publish' in sys.argv:
     assert paint.exists()
-    b.ops.export_scene.fbx(filepath=str(d.parents[3]/'Assets/ChudSelect/Resources/Titan/Hatchling.fbx'),axis_forward='-Z',axis_up='Y',apply_scale_options='FBX_SCALE_UNITS',object_types={'MESH'},use_mesh_modifiers=False,bake_anim=False,colors_type='LINEAR')
+    b.ops.export_scene.fbx(filepath=str(d.parents[3]/'Assets/ChudSelect/Resources/Titan'/(model+'.fbx')),axis_forward='-Z',axis_up='Y',apply_scale_options='FBX_SCALE_UNITS',object_types={'MESH'},use_mesh_modifiers=False,bake_anim=False,colors_type='LINEAR')
 s.world=b.data.worlds.new('Dusk');s.world.color=(.29,.205,.139)
 b.ops.object.camera_add(location=(.93,2.89,1.53))
 cam=s.camera=b.context.object
 cam.rotation_euler=(V((0,0,.39))-cam.location).to_track_quat('-Z','Y').to_euler()
 b.ops.object.light_add(type='AREA',location=(.81,1.2,3))
-b.context.object.data.energy=144
-s.render.engine='CYCLES';s.cycles.samples=6;s.render.resolution_x=530;s.render.resolution_y=385;s.render.resolution_percentage=100
-b.ops.wm.save_as_mainfile(filepath=str(d/'Hatchling.blend'))
-for name,pose in [('Rest',()),('Bite',('Coil','Gape')),('Burst',('Burst',))]:
-    for key in m.shape_keys.key_blocks:key.value=float(key.name in pose)
-    if name=='Burst':cam.location*=2.9
-    s.render.filepath=str(d/(name+'.png'));b.ops.render.render(write_still=True)
+b.context.object.data.energy=128
+b.ops.object.light_add(type='AREA',location=(-.9,2.5,.37))
+b.context.object.data.energy=38
+b.context.object.rotation_euler=(V((0,0,.4))-b.context.object.location).to_track_quat('-Z','Y').to_euler()
+b.ops.object.light_add(type='AREA',location=(-1,-1,2))
+b.context.object.data.energy=104
+b.context.object.data.color=(.6,.83,1)
+b.context.object.rotation_euler=(V((0,0,.4))-b.context.object.location).to_track_quat('-Z','Y').to_euler()
+s.render.engine='CYCLES';s.cycles.samples=8;s.render.use_persistent_data=True;s.render.resolution_x=530;s.render.resolution_y=385;s.render.resolution_percentage=100
+b.ops.wm.save_as_mainfile(filepath=str(d/(model+'.blend')))
+poses=[
+    ('Rest',{},(.93,2.89,1.53)),
+    ('Frontal',{'Breath':.44},(0,3.15,.77)),
+    ('Left',{'Left':.94,'Twist':.38},(-1.63,2.64,1.4)),
+    ('Right',{'Right':.94,'Roll':.58},(1.6,2.8,1.18)),
+    ('Coil',{'Gape':.28,'Coil':.94},(-.25,2.91,.91)),
+    ('Bite',{'Gape':1,'Strike':1},(.84,3.21,.76)),
+    ('Flinch',{'Flinch':.91},(-1.2,2.91,.66)),
+    ('Emerge',{'Emerge':.85,'Breath':.61},(1.85,2.9,1.21)),
+    ('Rear',{'Roll':.84,'Twist':-.45},(1.67,-2.54,1.95)),
+    ('Burst',{'Burst':1},(2.5,8.21,4.39))
+]
+if 'publish' not in sys.argv:
+    for name,pose,eye in poses:
+        if red:eye=tuple(a*1.19 for a in eye)
+        cam.location=eye
+        cam.rotation_euler=(V((0,0,.39))-cam.location).to_track_quat('-Z','Y').to_euler()
+        for key in m.shape_keys.key_blocks:key.value=pose.get(key.name,0)
+        s.render.filepath=str(build/(name+'.png'));b.ops.render.render(write_still=True)
+        if 'quick' in sys.argv:break

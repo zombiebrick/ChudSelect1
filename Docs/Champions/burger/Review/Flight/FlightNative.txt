@@ -1,0 +1,9 @@
+﻿
+﻿
+﻿
+Seven Battle damage traces, four timer traces and native assertions passed
+﻿Assets\ChudSelect\Champions\burger\BenView.cs(124,24): warning CS0649: Field 'BenView.Shield' is never assigned to, and will always have its default value 0
+Assets\ChudSelect\Champions\burger\BenView.cs(95,24): warning CS0649: Field 'BenView.Deck' is never assigned to, and will always have its default value 0
+Assets\ChudSelect\Champions\burger\BenView.cs(123,23): warning CS0649: Field 'BenView.Aiming' is never assigned to, and will always have its default value false
+﻿
+Unity assembly reference compile passed

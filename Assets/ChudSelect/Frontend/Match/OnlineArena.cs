@@ -14,7 +14,8 @@ namespace ChudSelect.Frontend
         public SharedBattle WorkshopBattle=>battle;
         public Transform WorkshopBody=>own?.Body;
         public Camera WorkshopCamera=>lens;
-        public void WorkshopLook(float heading,float elevation){yaw=heading;pitch=elevation;}
+        public void WorkshopAim(bool held)=>aimHeld=held;
+        public void WorkshopLook(float heading,float elevation){freeLook.Target(heading,elevation);ApplyLook();}
         public float LightWeight=>own?.LightWeight??0;
         public float InhaleWeight=>own?.InhaleWeight??0;
 #endif
@@ -35,16 +36,21 @@ namespace ChudSelect.Frontend
         HunterRim hunterRim;
         SwordAudition audition;
         BattleActor own;
-        ArenaGrade swordGrade;
+        ArenaGrade swordGrade,appearance;
         Camera lens;
         Transform trainingDummy;
         Material stroke;
         readonly BriarHitSparks sparks=new BriarHitSparks();
         MatchParticles particles;
         GroveAudio soundscape;
+        float masonryZoom;
         float bodyYaw,yaw,pitch=18,zoom=12f,kick;
+        Vector3 orbitAnchor;
+        void ApplyLook()=>freeLook.ApplyLook(ref yaw,ref pitch,lens?lens.transform:null,orbitAnchor);
         int previousDeaths;
         readonly VineAim vine=new VineAim();
+        public ChampionOrbit.Settings cameraSettings=new ChampionOrbit.Settings();
+        readonly ChampionOrbit.FreeLook freeLook=new ChampionOrbit.FreeLook();
         readonly ChampionOrbit.Tracker tracker=new ChampionOrbit.Tracker();
         internal SharedBattle HuntResult=>battle!=null && battle.Titan && battle.Winner>=0?battle:null;
         bool waitForRetryRelease;
@@ -68,13 +74,10 @@ namespace ChudSelect.Frontend
             }
             if(battle.Titan){vine.Titan=true;battle.CanStand=SharedBattle.InCourt;}
             ArenaGrade.Attach(gameObject,lens,battle.Me.Champion,battle.Lane);
-            if(battle.Titan)
-            {
-                GetComponent<ArenaGrade>()?.HuntLook();
-
-            }
+            appearance=GetComponent<ArenaGrade>();
+            if(appearance)appearance.BindHunt(battle);
             zoom=battle.Titan?11.5f:7.6f;
-            pitch=battle.Titan?11:14;
+            pitch=battle.Titan?7:14;
             if(battle.Me.Champion=="pickle")swordGrade=GetComponent<ArenaGrade>();
             if(battle.Lane)
             {
@@ -87,6 +90,8 @@ namespace ChudSelect.Frontend
             stroke=CombatArt.Paint(Motif.Border);
             particles=new MatchParticles(transform,stroke);
             bodyYaw=yaw=battle.Me.Yaw;
+            cameraSettings=source.cameraSettings;
+            freeLook.Reset(yaw,pitch,zoom);
             audition=gameObject.AddComponent<SwordAudition>();
             soundscape=new GroveAudio(transform);
             RenderPlayers(1f/60);
@@ -97,6 +102,7 @@ namespace ChudSelect.Frontend
         public void Shutdown()
         {
             if(battle==null)return;
+            if(appearance)appearance.Inspection(false,false,false);
             mogInset?.Dispose();mogInset=null;
             idolBeat?.Dispose();idolBeat=null;
             dancer?.Dispose();dancer=null;
@@ -152,46 +158,58 @@ namespace ChudSelect.Frontend
         void Update()
         {
             if(battle==null)return;
-            RestoreStageFrame();
             soundscape.Sample(battle.Me);
-            if(!audition.Open && !FrontPrefs.MenuOpen && battle.Winner<0 && battle.Ready)market.InputTick(battle);
-            bool canInspect=!audition.Open && battle.Ready && !FrontPrefs.MenuOpen && !market.Open && (Application.isFocused || ReviewScoreboard);
+            bool canStyle=CombatHud.CanStyle(battle,audition.Open || FrontPrefs.MenuOpen || market.Open || scoreVisible);
+            if(appearance)appearance.ReadAppearance(canStyle);
+            bool inspecting=battle.HuntPaused || battle.Flying;
+            bool styling=inspecting || appearance && appearance.ControlsBlocked;
+            if(!styling && !audition.Open && !FrontPrefs.MenuOpen && battle.Winner<0 && battle.Ready)market.InputTick(battle);
+            bool canInspect=!styling && !audition.Open && battle.Ready && !FrontPrefs.MenuOpen && !market.Open && (Application.isFocused || ReviewScoreboard);
             SetScoreboard(canInspect && (ReviewScoreboard || Input.GetKey(KeyCode.Tab)),canInspect && battle.Me.Hp>0 && battle.Winner<0);
-            bool block=market.Open || FrontPrefs.MenuOpen || !Application.isFocused || battle.Winner>=0 || battle.Me.Hp<=0;
+            bool block=styling || market.Open || FrontPrefs.MenuOpen || !Application.isFocused || battle.Winner>=0 || battle.Me.Hp<=0;
             bool sword=battle.Me.Champion=="pickle";
             if(audition && audition.Controls(!block))block=true;
             bool locked=sword && (battle.Me.Protected || battle.Me.CatchAge>=0);
             if(locked)vine.Cancel();
-            bool throwNow=!block && sword && !locked && own!=null && (battle.Me.Life>0
-                ?vine.ReadHurl(lens,own.Position):vine.Read(lens,battle.Me.EFrame,battle.Me.Cd[2]<=0));
             if(block)
             {
+                freeLook.Release();
                 vine.Cancel();
-                Cursor.lockState=CursorLockMode.None;
-                Cursor.visible=true;
+                bool flight=appearance && appearance.FlightControl;
+                Cursor.lockState=flight?CursorLockMode.Locked:CursorLockMode.None;
+                Cursor.visible=!flight;
             }
             else
             {
                 if(previousDeaths!=battle.Me.Deaths)
                 {
                     previousDeaths=battle.Me.Deaths;
-                    bodyYaw=yaw=battle.Me.Yaw;
+                    bodyYaw=battle.Me.Yaw;
                 }
                 if(!scoreVisible && (Input.GetMouseButtonDown(0)||Input.GetMouseButtonDown(1)))
                 {
                     Cursor.lockState=CursorLockMode.Locked;
                     Cursor.visible=false;
                 }
-                if(!battle.EnteringCourt && !battle.Mutating && !scoreVisible && battle.Me.ClashTicks==0)ChampionOrbit.Read(ref yaw,ref pitch,ref zoom,FrontPrefs.Sensitivity*(sword && battle.Me.Charges==1?.8f:1f),sword || battle.Me.Champion=="kaiser",battle.Titan?18f:12f);
+                if(!battle.EnteringCourt && !battle.Cinematic && !battle.Draining && !battle.Retreating && !scoreVisible && battle.Me.ClashTicks==0)
+                {
+                    freeLook.Sample(cameraSettings.lookSensitivity*FrontPrefs.Sensitivity*(battle.Me.Champion=="burger"?Lerp(1,.48f,aimBlend):1)*(sword && battle.Me.Charges==1?.8f:1f),
+                        battle.Titan?18f:12f,PresentationDelta);
+                    ApplyLook();
+                }
+                else freeLook.Release();
             }
+            bool throwNow=!block && sword && !locked && own!=null && (battle.Me.Life>0
+                ?vine.ReadHurl(lens,own.Position):vine.Read(lens,battle.Me.EFrame,battle.Me.Cd[2]<=0));
+            aimHeld=!block && !scoreVisible && (battle.Me.Champion=="burger" || battle.Me.Champion=="zombiebrick") && !battle.Cinematic &&
+                !battle.EnteringCourt && battle.Me.Stun<=0 && Input.GetMouseButton(1);
+            if(battle.HuntPaused)return;
             var move=block?Vector3.zero:CameraMove(yaw,Input.GetAxisRaw("Horizontal"),Input.GetAxisRaw("Vertical"));
             var skill=block?0:Input.GetKeyDown(KeyCode.Q)?1:(sword?throwNow:Input.GetKeyDown(KeyCode.E))?2:
                 (sword && battle.Me.Life>0 ? own!=null && vine.ReadHurl(lens,own.Position,true) : Input.GetKeyDown(KeyCode.C))?3:battle.Me.Champion!="kaiser" && Input.GetKeyDown(KeyCode.R)?4:0;
             bool spin=!block && !scoreVisible && sword && battle.Me.Life==0 && skill==0 && Input.GetMouseButtonDown(1);
             if(waitForRetryRelease && !Input.GetMouseButton(0))waitForRetryRelease=false;
             bool brick=battle.Me.Champion=="zombiebrick";
-            aimHeld=brick && !block && !scoreVisible && !battle.EnteringCourt &&
-                battle.Me.Stun<=0 && Input.GetMouseButton(1);
             bool attack=!block && !scoreVisible && !waitForRetryRelease && Input.GetMouseButton(0);
             bool stormInput=brick && (attack || battle.Me.StormCharge>0 || skill==1);
             bool guard=!block && !scoreVisible && Input.GetKey(KeyCode.F);
@@ -206,12 +224,14 @@ namespace ChudSelect.Frontend
             if(sword || mace)
                 bodyYaw=ChampionOrbit.SwordFace(bodyYaw,yaw,move.x,move.z,attack||spin||skill==1||skill==2||
                     battle.Me.Cd[0]>0 || (own?.SwordState!=null && own.SwordState.Action!=Champions.Broccosloan.ActionId.Idle),PresentationDelta);
-            else bodyYaw=ChampionOrbit.Face(bodyYaw,yaw,move.x,move.z,attack||skill!=0||battle.Me.ChompWindup,PresentationDelta);
+            else bodyYaw=ChampionOrbit.Face(bodyYaw,yaw,move.x,move.z,aimHeld||attack||skill!=0||battle.Me.ChompWindup,PresentationDelta);
             if(!block && own!=null && battle.Me.ClashTicks==0 && (mace && (attack || skill==1 || battle.Me.Charging) ||
                 sword && (skill==1 || battle.Me.Stage>0 || battle.Me.Life>0 && (attack || skill==3))))
                 bodyYaw=VineAim.StrikeYaw(lens,own.Position,yaw);
-            bool channelQ=brick && attack;
-            if(brick && (aimHeld || stormInput || skill==3 || skill==4 || battle.Me.Cd[0]>0))bodyYaw=DeltaAngle(0,lens.transform.eulerAngles.y);
+            bool channelQ=brick && attack || battle.Me.Champion=="burger" && !block && !scoreVisible && Input.GetKey(KeyCode.Q);
+            if(battle.Me.Gunner && (attack || aimHeld || channelQ ||
+                (battle.Me.Champion=="zombiebrick" && (stormInput || skill==3 || skill==4)) || battle.Me.Spewing || battle.Me.Cd[0]>0))
+                bodyYaw=DeltaAngle(0,lens.transform.eulerAngles.y);
             if(guard && !battle.Me.GuardHeld && battle.Me.RollCooldown==0)bodyYaw=yaw;
             float range=sword && (skill==2 || skill==3 && battle.Me.Life>0) && own!=null?vine.Resolve(own.Position,ref bodyYaw):0;
 #if UNITY_EDITOR
@@ -233,12 +253,14 @@ namespace ChudSelect.Frontend
 #endif
             battle.Step(PresentationDelta,move.x,move.z,battle.Me.Champion=="rat"?DeltaAngle(0,bodyYaw):bodyYaw,attack,
                 !block&&Input.GetKey(KeyCode.LeftShift),!block&&Input.GetKeyDown(KeyCode.Space),skill,
-                range,!block && !scoreVisible && (sword || mace || battle.Me.Champion=="rat" || brick) && Input.GetMouseButtonDown(0),vine.Target,spin,guard,channelQ || mace && !block && !scoreVisible && Input.GetKey(KeyCode.Q),
-                (mace || battle.Me.Champion=="rat") && !block && !scoreVisible && (Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl) || Input.GetKey(KeyCode.X)),battle.Me.Gunner?Crosshair():(SightLine?)null);
+                range,!block && !scoreVisible && Input.GetMouseButtonDown(0),vine.Target,spin,guard,channelQ || mace && !block && !scoreVisible && Input.GetKey(KeyCode.Q),
+                (mace || battle.Me.Champion=="rat" || battle.Me.Champion=="burger") && !block && !scoreVisible && (Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl) || Input.GetKey(KeyCode.X)),battle.Me.Gunner?Crosshair():(SightLine?)null);
             if(skill==2 || skill==3)vine.Cancel();
             particles.Tick(PresentationDelta);
+            if(own?.Encore!=null)own.BenAiming=aimHeld;
             RenderPlayers(Min(.08f,PresentationDelta));
             if(sugar!=null)UpdateDancer();
+            if(own?.Encore!=null)inventory.BenFace(battle.Me.ChudTicks>0?own.Encore.Mask:null);
             inventory.Tick(PresentationDelta);
             Sentries();
             if(battle.Lane)RenderLane();
@@ -254,39 +276,56 @@ namespace ChudSelect.Frontend
             var t=lens.transform;
             var delta=t.position-new Vector3(p.X,p.Deck+p.Y,p.Z);
             return new SightLine(Clamp(DeltaAngle(0,t.eulerAngles.x),-35,84),
-                Clamp(Vector3.Dot(delta,t.right),-3,3),Clamp(Vector3.Dot(delta,t.up),-5,5));
+                Clamp(Vector3.Dot(delta,t.right),-3,3),Clamp(Vector3.Dot(delta,t.up),-5,5),p.Champion=="burger" && aimHeld);
         }
 
         public static Vector3 CameraMove(float yaw,float horizontal,float vertical) =>
             Quaternion.Euler(0,yaw,0)*Vector3.ClampMagnitude(new Vector3(horizontal,0,vertical),1);
 
-        float channelShot,masonryZoom,aimBlend;
+        float channelShot,aimBlend;
         bool aimHeld;
+        public static float AimZoom(float distance,float blend)=>Lerp(distance,Max(3,distance*.61f),blend);
         void LateUpdate()
         {
             if(battle==null||own==null||!lens)return;
+            if(appearance)appearance.RestoreHunter();
+            if(battle.HuntPaused)
+            {
+                if(appearance)appearance.FlyCamera();
+                return;
+            }
+            RestoreStageFrame();
+            freeLook.AdvanceZoom(ref zoom,PresentationDelta);
             Champions.Broccosloan.HeartwoodSolo.ShakeEnabled=FrontPrefs.Shake;
             bool cinematic=own.SwordState?.Protected==true;
             foreach(var actor in actors)actor.ConcealPracticeTarget(cinematic);
             if(district)district.Focus(own.Position);
             var focus=own.Position+Vector3.up*(own.SwordState!=null?1.45f:1.47f);
             kick=FrontPrefs.Shake?Max(own.MaceKick,Max(own.SlamKick,own.HitTime-.46f)):0;
-            float viewZoom=zoom;
+            aimBlend=Lerp(aimBlend,aimHeld?1:0,1-Exp(-17*PresentationDelta));
+            if(aimBlend<.0001f)aimBlend=0;
+            float viewZoom=AimZoom(zoom,aimBlend);
             if(battle.Me.Champion=="zombiebrick")
             {
+                // Dolly along the reticle ray to frame the charging boulder.
                 var caster=battle.Me;
-                aimBlend=Lerp(aimBlend,aimHeld?1:0,1-Exp(-17*PresentationDelta));
                 float mass=caster.BrickRecall>0?caster.FieldCount:
                     caster.BoulderReady || caster.BoulderTicks>0?caster.BoulderCount:0;
                 float pull=mass>0?Min(12,1.08f*Pow(mass,1f/3)):caster.StormTicks>0?3.4f:0;
                 masonryZoom=Lerp(masonryZoom,pull,1-Exp(-(pull>0?7:4)*PresentationDelta));
-                viewZoom=Lerp(zoom+masonryZoom,Max(3,zoom*.61f),aimBlend);
+                viewZoom+=masonryZoom*(1-aimBlend);
+            }
+            if(own.Encore!=null)
+            {
+                own.BenAiming=aimHeld;
+                own.Encore.Scope=aimBlend;
+                viewZoom=Lerp(zoom,Max(3,zoom*.39f),aimBlend);
             }
             if(battle.Titan)HuntView(focus,viewZoom);
             else if(own.SwordState!=null || own.kingView)
             {
                 focus.y-=.36f*(own.Position.y-battle.Me.Deck);
-                float boom=zoom;
+                float boom=viewZoom;
                 if(own.kingView && battle.Me.MaceSwing==0 && battle.Me.MaceFrame>=0)
                 {
                     float frame=battle.Me.MaceFrame;
@@ -294,26 +333,23 @@ namespace ChudSelect.Frontend
                     focus.y+=lift*1.06f;
                     boom+=lift*1.62f;
                 }
-                focus.y=elevation.Follow(focus.y,PresentationDelta);
+                focus=freeLook.Follow(focus,cameraSettings.followSmoothTime,PresentationDelta);
+                orbitAnchor=focus+Vector3.up*.22f;
                 tracker.Tick(lens,focus,pitch,yaw,boom,kick,(own.kingView?battle.Me.Speed>6.4f:battle.Me.Speed>10 && own.SwordState.Sprinting),
                     PresentationDelta,battle.Me.Hp>0?battle.Me.DiveZoom:0,true);
 
             }
-            else if(battle.Me.Rat!=null)
-            {
-                var k=battle.Me.Rat;
-                channelShot=battle.Titan?0:ChampionOrbit.InhaleShot(channelShot,battle.Me.Hp>0?k.N.Channel:0,PresentationDelta);
-                focus.y-=k.Plunge>0?(own.Position.y-battle.Me.Deck)*.92f:0;
-                focus.y=elevation.Follow(focus.y,PresentationDelta);
-                ChampionOrbit.ShoulderView(lens,focus,pitch,yaw,zoom,channelShot,kick);
-            }
             else
             {
-                focus.y=elevation.Follow(focus.y,PresentationDelta);
-                ChampionOrbit.ShoulderView(lens,focus,pitch,yaw,viewZoom,0,kick);
+                var rat=battle.Me.Rat;
+                channelShot=rat==null?0:ChampionOrbit.InhaleShot(channelShot,battle.Me.Hp>0?rat.N.Channel:0,PresentationDelta);
+                if(rat!=null && rat.Plunge>0)focus.y-=(own.Position.y-battle.Me.Deck)*.92f;
+                focus=freeLook.Follow(focus,cameraSettings.followSmoothTime,PresentationDelta);
+                orbitAnchor=focus+Vector3.up*Lerp(.22f,4.42f,channelShot);
+                ChampionOrbit.ShoulderView(lens,focus,pitch,yaw,viewZoom,channelShot,kick);
             }
 
-
+            if(!battle.Titan)freeLook.ProtectView(lens,focus,cameraSettings,PresentationDelta);
             if(battle.Titan && hunt==null)hunt=new TitanCourt(transform,lens,battle);
             hunt?.Present();
             if(district)ClearView(focus);
@@ -322,72 +358,43 @@ namespace ChudSelect.Frontend
             foreach(var actor in actors)
             {
                 actor.FinishRoll();
+                if(battle.EnteringCourt && battle.Trial==0)TitanCourt.React(actor,battle.HuntTick);
             }
             if(own.kingView && mogInset==null && (battle.Me.Sipping || battle.Me.FlexTicks>0))mogInset=new MogInset(lens);
             mogInset?.Sample(battle.Me,PresentationDelta);
 
-            hunt?.Procession(own.Position);
-            if(battle.Titan)(hunterRim??=new HunterRim(lens)).Follow(own.Body,battle);
+            hunt?.Procession(own.Position,cameraSettings.cutsceneBlendTime,PresentationDelta);
+            (hunterRim??=new HunterRim(lens,GetComponent<ArenaGrade>())).Follow(own.Body,battle);
+            if(appearance)appearance.FlyCamera();
         }
 
-        // Move the boom, never the heading. Forward input and the optical axis
-        // share yaw even when the character is traversing a bank diagonally.
-        bool followingGround;
-        ChampionOrbit.Elevation elevation;
-        float viewDistance,viewRise,riseVelocity,boomVelocity;
-        // Sweep the near plane from the hunter toward the requested camera.
-        // CourtSolid follows destroyed structures. A deck has an underside,
-        // so an arched crossing must not be treated as a solid tower.
-        float ClearBoom(Vector3 anchor,Vector3 axis,float limit)
-        {
-            const float pad=.31f;
-            for(float d=.25f;d<limit+.25f;d+=.25f)
-            {
-                Vector3 p=anchor+axis*Min(d,limit);
-                float deck=SharedBattle.Floor(p.x,p.z,battle.RuinTick);
-                bool slab=deck>.1f && p.y>deck-1.12f-pad && p.y<deck+pad;
-                if(slab || battle.CourtSolid(p.x,p.z,p.y-pad,2*pad,pad))
-                    return Min(limit,Max(5.4f,d-.5f));
-            }
-            return limit;
-        }
+        float shoulderLift,liftVelocity;
         void HuntView(Vector3 focus,float viewZoom)
         {
-            float dt=Min(.08f,PresentationDelta);
-            float height=focus.y+.68f;
-            bool reset=!followingGround;
-            followingGround=!battle.EnteringCourt && !battle.Mutating;
-            focus.y=elevation.Follow(height,dt,reset);
-            var side=Quaternion.Euler(0,yaw,0)*Vector3.right;
-            focus+=side*(.43f*(1-InverseLerp(42,74,pitch)));
-            // Sight from the shoulders, below the reticle. Lifting just the
-            // eye leaves a steep bank between the hunter and the lens.
-            float bank=0;
-            var away=Quaternion.Euler(0,yaw,0)*Vector3.back;
-            var edge=side*.38f;
-            for(float d=.6f;d<viewZoom*Cos(pitch*Deg2Rad)+.4f;d+=.4f)
-            {
-                var point=focus+away*d;
-                float floor=Max(battle.ScarHeight(point.x,point.z),
-                    Max(battle.ScarHeight(point.x+edge.x,point.z+edge.z),battle.ScarHeight(point.x-edge.x,point.z-edge.z)));
-                float slope=Atan2(floor+.45f-(height-1.06f),d)*Rad2Deg;
-                bank=Max(bank,Min(12,slope-pitch));
-            }
-            if(reset)riseVelocity=boomVelocity=0;
-            // Ease over the crest while keeping the player's horizontal input
-            // and requested pitch intact. Restore the orbit as the bank clears.
-            viewRise=reset?bank:SmoothDamp(viewRise,bank,ref riseVelocity,bank>viewRise?.14f:.32f,54,dt);
-            var rotation=Quaternion.Euler(Min(78,pitch+viewRise),yaw,0);
+            float dt=PresentationDelta;
+            var pivot=freeLook.Follow(focus+Vector3.up*.68f,cameraSettings.followSmoothTime,dt);
+            var rotation=Quaternion.Euler(pitch,yaw,0);
             var back=rotation*Vector3.back;
-            float clear=ClearBoom(focus,back,viewZoom);
-            viewDistance=reset?clear:SmoothDamp(viewDistance,clear,ref boomVelocity,clear<viewDistance?.095f:.34f,22,dt);
-            // Limit the inward step while the obstruction dissolves in the
-            // sight corridor. A sudden orbit must never cause a full zoom cut.
-            // Keep the hunter above the HUD when masonry shortens the arm.
-            float shoulder=1-SmoothStep(0,1,InverseLerp(4.5f,9f,viewDistance));
-            var eye=focus+back*viewDistance-Vector3.up*(.86f*shoulder);
-            eye.y=Max(eye.y,battle.ScarHeight(eye.x,eye.z)+.62f);
-            lens.transform.SetPositionAndRotation(eye,rotation);
+            var shoulder=rotation*Vector3.right*(.43f*(1-InverseLerp(42,70,pitch)));
+            // Sweep from the centre so the shoulder cannot start inside a pier.
+            // The moving boss never drives either orbit angle or spring length.
+            Vector3 arm=back*viewZoom+shoulder;
+            float radius=Max(.29f,lens.nearClipPlane*1.2f);
+            float clear=TitanCamera.Clearance(battle,pivot,arm,arm.magnitude,radius,cameraSettings.sceneryMask);
+            float viewDistance=freeLook.Arm(clear-.035f,cameraSettings,dt);
+            // With the boom folded, carry the lens above the head without
+            // changing the player's look direction or steering toward the boss.
+            var eye=pivot+arm.normalized*viewDistance;
+            float close=1-SmoothStep(0,1,InverseLerp(1,4.5f,viewDistance));
+            float rise=close*(Max(1.2f,own.Height-1.7f)+Max(0,-back.y)*Min(2,viewDistance));
+            // Filter the available lift, so leaving an overhang cannot release
+            // the entire height correction on a single frame.
+            if(rise>.001f)
+                rise=TitanCamera.Clearance(battle,eye,Vector3.up,rise,.16f,cameraSettings.sceneryMask);
+            if(dt>0)shoulderLift=SmoothDamp(shoulderLift,rise,ref liftVelocity,
+                rise>shoulderLift ? .08f : .22f,Mathf.Infinity,dt);
+            orbitAnchor=pivot+Vector3.up*shoulderLift;
+            lens.transform.SetPositionAndRotation(eye+Vector3.up*shoulderLift,rotation);
         }
         void DrawRoll(float x,float h,BattlePlayer me)
         {
@@ -434,7 +441,7 @@ namespace ChudSelect.Frontend
         readonly List<Rect> nameplates=new List<Rect>(5);
         void OnGUI()
         {
-            if(battle==null || HuntResult!=null || battle.EnteringCourt || own==null || FrontPrefs.MenuOpen || audition && audition.Open)return;
+            if(battle==null || battle.Flying || (battle.SoloHunt && appearance && appearance.PanelOpen) || HuntResult!=null || battle.EnteringCourt || own==null || FrontPrefs.MenuOpen || audition && audition.Open)return;
             text??=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter,fontStyle=FontStyle.Bold,richText=false};
             var saved=GUI.matrix;
             Color color=GUI.color;
@@ -445,9 +452,17 @@ namespace ChudSelect.Frontend
             if(battle.Winner<0)market.Draw(battle,w,h);
             if(Event.current.type!=EventType.Repaint || market.Open && battle.Winner<0)
             {GUI.matrix=saved;GUI.color=color;return;}
-            if(battle.Titan && battle.Mutating && battle.Winner<0)
+            if(battle.Titan && (battle.Draining || battle.Retreating))
             {
-                Caption(x,38,540,"CHUDDLE   •   THE SECOND CLAW AWAKENS",Gold,18);
+                GUI.matrix=saved;GUI.color=color;return;
+            }
+            if(battle.Titan && battle.Cinematic && battle.Winner<0)
+            {
+                if(battle.Reacting)
+                {
+                    if(battle.ReactionAge<135)Caption(x,38,540,"CHUDDLE   •   FIRST BLOOD",Gold,18);
+                }
+                else if(battle.MutationAge<135)Caption(x,38,540,"CHUDDLE   •   THE MOLT",Gold,18);
                 GUI.matrix=saved;GUI.color=color;return;
             }
             if(scoreVisible)
@@ -463,6 +478,7 @@ namespace ChudSelect.Frontend
             {
                 GUI.matrix=saved;GUI.color=color;return;
             }
+            if(me.Hp>0 && battle.Winner<0)own.Encore?.Draw(me,w,h);
             if(battle.Winner<0 && me.Champion=="zombiebrick" && me.Hp>0)
             {
                 if(me.Overdrive || me.PawTicks>0)DrawPickleDream(me,w,h);
@@ -470,7 +486,12 @@ namespace ChudSelect.Frontend
             }
             nameplates.Clear();
             if(battle.Lane)LaneHud(w,h,scale);
-            else if(battle.Titan)HuntHud(w,h);
+            else if(battle.Titan)
+            {
+                HuntHud(w,h);
+                if(battle.ClawInReach && me.Gunner)
+                    Caption(w*.5f,h-164,450,"Full ranged damage within 5 m of the claw",Gold,13);
+            }
             else TopStrip(w,h,scale,me);
             // Reserve the local plate before placing targets, independent of party order.
             var playerHead=lens.WorldToScreenPoint(own.Position+Vector3.up*own.Height);

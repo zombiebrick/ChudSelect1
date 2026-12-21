@@ -117,7 +117,7 @@ namespace ChudSelect
             }
             else if(slash)
             {
-                Period=.295f/(N.Rush>0?2:N.Withdrawal?.75f:N.Nicotine>0?1.35f:1);
+                Period=AutoPeriod/(N.Rush>0?2:N.Withdrawal?.75f:N.Nicotine>0?1.35f:1);
                 Whip=Period;
                 SwingIndex++;
             }
@@ -135,7 +135,7 @@ namespace ChudSelect
         }
         public readonly RatNicotine N=new RatNicotine();
         public Vector2 Position, Facing=Vector2.up;
-        public float Miss,Q,E,AutoDelay,Attack,Period=.295f,Whip,Plunge,Dig,Erupt,Height,Jump,JumpCd,Feedback;
+        public float Miss,Q,E,AutoDelay,Attack,Period=AutoPeriod,Whip,Plunge,Dig,Erupt,Height,Jump,JumpCd,Feedback;
         public int Combo,Hits,Damage,LastDamage,Detonated;
         public string LastSkill;
         public bool Sprinting,Hyper;
@@ -166,6 +166,7 @@ namespace ChudSelect
         float busy,castDelay,bufferTime;
         Skill buffered;
         Vector2 bufferedBiteAim;
+        public const float AutoPeriod=.25f;
         public const float AutoRange=6.4f, BiteRange=AutoRange, BiteCos=.42f;
         public const int BiteTicks=0, DrillBiteTicks=24;
         public const float BiteWindup=BiteTicks*Dt, BiteDuration=BiteWindup+.145f;
@@ -220,7 +221,7 @@ namespace ChudSelect
         void Slash()
         {
             busy=.24f;
-            AutoDelay=Period=.295f/(N.Rush>0?2:N.Withdrawal?.75f:N.Nicotine>0?1.35f:1);
+            AutoDelay=Period=AutoPeriod/(N.Rush>0?2:N.Withdrawal?.75f:N.Nicotine>0?1.35f:1);
             Whip=Period;
             SwingIndex++;
             for(int i=0;i<Targets.Length;i++)
@@ -299,11 +300,10 @@ namespace ChudSelect
         }
         public bool BeginRoll()
         {
-            if(Jump>0 || Invincible || AirDive || Slamming || Erupt>0 || N.Channel+N.Drag>0 ||
-                Whip>0 || Attack>0 && BitePending<=3)return false;
+            if(Jump>0 || Invincible || AirDive || Slamming || Erupt>0 || N.Channel+N.Drag>0)return false;
             buffered=Skill.None;
             BitePending=0;
-            Attack=0;
+            Whip=Attack=0;
             return true;
         }
 
