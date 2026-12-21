@@ -1,0 +1,11 @@
+c 12
+hold 44
+idle 74
+q 90
+q 110
+e 190
+c 12
+hold 44
+idle 74
+q 90
+q 110

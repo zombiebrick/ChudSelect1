@@ -1,0 +1,6 @@
+tap 62 bricks=19 image=16
+q 152 bricks=16 image=61
+c 218 bricks=20 image=94
+c 294 bricks=20 image=132
+forward 344 bricks=20 image=157
+forward 404 bricks=20 image=187

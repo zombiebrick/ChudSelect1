@@ -1,0 +1,23 @@
+{
+  "triangles": 45278,
+  "vertices": 25377,
+  "bones": 65,
+  "floor": 0.0,
+  "height": 1.8027312755584717,
+  "frames": 390,
+  "ripples": [
+    1425,
+    1292
+  ],
+  "input": "12ecfc0d4a754819f92539a554a633152d5aa7815d50bed8e433c9338d7a7f40",
+  "script": "e807ba461d216f301e57d360eaf44733736bb68f975e3303093c019576fd7bc8",
+  "assets": {
+    "Chains.png": "7724e7f0df03a982bda81d7266c8e4e3f00113849dc6c7b6690fc7643fd73e71",
+    "Face.png": "8a8009a4e56caeebe406b4cc366e9cbff8af04f8d60efbe0a1e166c5e5e4e3cb",
+    "Knit.png": "0b0ddbfb9a120fafc64c3e40bc094c247a94e56e79c89d696adf94a3f469233e",
+    "Lace.png": "f61c958c8bf8f11d8fa9ba8cd9ffe1242d144cf4e91590d8f46a9c238127de22",
+    "Peace.bytes": "75a5ecf7aba46c985f0351b86c49abb3dfa1a281e15d53ccb2e4431be3bbea0d",
+    "Skin.bytes": "bc904f66799d10177b96211b26f5f6b491a72d6f5a699bab94f34e99f4b3103c",
+    "Tee.png": "48305cf4dfdab37ca873d3e0563baecc2d8c4b82193a2a6a3cb9d9bcd7a47de9"
+  }
+}
