@@ -52,6 +52,8 @@ namespace ChudSelect.Frontend
             }
             materials[1].SetTexture("_Moor",Resources.Load<Texture2D>("DanielHarbour/Moor"));
             materials[1].SetTexture("_Relief",Resources.Load<Texture2D>("DanielHarbour/Relief"));
+            foreach(string layer in new[]{"Grass","Path","Slabs","Bank"})
+                materials[1].SetTexture("_"+layer,Resources.Load<Texture2D>("Aram/Floor/"+layer));
             foreach(string ware in new[]{"Glass","Jar","Binding","Pages","Brocade"})
                 materials[10].SetTexture("_"+ware,Resources.Load<Texture2D>("Aram/Wares/"+ware));
             var canopy = materials[6] = new Material(leaves);
